@@ -2,6 +2,22 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first.
 
+## 2026-11-21 Audit, a new plan, and the 3D simulator test
+
+- Audit of the repository: it had 93 lines of agent code and 378 lines of repository rule tests. No model was called anywhere, and no eval existed. The old roadmap put the search task on the real car on 7 February 2027.
+- New plan: the agent and its evals come first, in simulation. The order of work is in `README.md`, with no dates. Decisions 0012 to 0017 record the choices.
+- Decisions 0002 and 0007 are replaced: the car is a kit, and I design only the shell.
+- I now write the parts where the behaviour of the agent lives. Decision 0015 has the list.
+- The ProcTHOR-10K house data loads in plain Python with no simulator. The file `val.jsonl.gz` has 5.1 MB. The first 200 houses have 1 to 10 rooms and 93 object types.
+- AI2-THOR 5.0.0 ran in WSL2 with a ProcTHOR house of 7 rooms. Failure first: the default run drew on the CPU (`llvmpipe`) and reached 1.4 steps per second. With `GALLIUM_DRIVER=d3d12` and `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`, the renderer was the RTX 4070 and the rate was 15.5 steps per second.
+- WSL2 has no Vulkan driver for the NVIDIA card. The headless mode of AI2-THOR needs Vulkan, so the rendered level uses the window mode.
+- The repository had no remote and one commit. The work of two days is now committed. A private GitHub repository is the next step for the backup.
+- The cap for model calls is US$50 for each month.
+- The session start hook, `scripts/claude_session_start.py`, now offers poteto mode and does not require it. Decision 0011 has the reason.
+- Not done: no part of the new plan is built. The cost estimate of about US$5 for one full eval run on Claude Haiku 5.5 and about US$90 on Claude Sonnet 5.5 is an estimate from 600 searches at 60,000 input tokens each. It is not a measurement.
+
+![The first camera frame from AI2-THOR: a dining table with chairs in a ProcTHOR house](images/ai2thor-first-frame.png)
+
 ## 2026-11-21 ROS 2 runs, and the first simulated drive
 
 - `scripts/setup-ros.sh` installed ROS 2 Jazzy, Gazebo, Nav2, and SLAM Toolbox in Ubuntu 24.04 on WSL2: 399 packages, 707 MB.

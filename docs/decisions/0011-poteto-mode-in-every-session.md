@@ -2,6 +2,8 @@
 
 Status: accepted. Date: 2026-11-21. Area: tooling.
 
+Revised on 21 November 2026, later the same day: the hook now offers poteto mode and does not require it. In one session the coding agent skipped several playbook steps and proposed a check to force them. I declined. My words: "only use skills or tools when you think you need them". The hook text now says that the skill and its playbooks are available, and the agent reads them when they help the task. The numbers under "The result" are from the first version of the hook text.
+
 ## Question
 
 How do I make each new Claude Code session in this repository start in poteto mode, without a command that I must type?

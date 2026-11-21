@@ -2,6 +2,8 @@
 
 Status: draft of 20 November 2026. Nothing is ordered. Prices are in US dollars.
 
+This list is no longer the plan. Decision 0014 of 21 November 2026 replaces the build from separate parts with a kit. The list stays as a record of the prices that I checked.
+
 - "Checked" means that a seller listed this price in November 2026.
 - "Estimate" means that no price was checked yet. Check it before the order.
 - Check every price again at the order, and find a Canadian seller (RobotShop, DigiKey, PiShop.ca, BC Robotics, CanaKit).

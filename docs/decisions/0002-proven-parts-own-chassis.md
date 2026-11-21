@@ -1,6 +1,8 @@
 # 0002 Proven parts, my own chassis
 
-Status: accepted. Date: 2026-11-20. Area: hardware.
+Status: superseded. Date: 2026-11-20. Area: hardware.
+
+Replaced on 21 November 2026 by decision 0014: I buy a kit and design only the shell.
 
 ## Question
 

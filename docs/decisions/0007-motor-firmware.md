@@ -1,6 +1,8 @@
 # 0007 Which motor firmware the car uses
 
-Status: proposed. Date: 2026-11-20. Area: firmware.
+Status: superseded. Date: 2026-11-20. Area: firmware.
+
+Replaced on 21 November 2026 by decision 0014: the car is a kit and uses the firmware of the kit.
 
 ## Question
 

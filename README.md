@@ -2,31 +2,39 @@
 
 A small robot car for my home. It takes spoken commands, drives itself on a map of the rooms, and searches for things such as my dog.
 
-Status: planning is complete. ROS 2 and the simulator run on my PC. No hardware exists yet.
+The AI agent is the centerpiece. I build it and measure it in simulation first. The car follows.
 
-## How it works
+Status: the plan was revised on 21 November 2026. ROS 2 and two simulators run on my PC. No agent, no eval, and no hardware exist yet.
 
-- **Car.** A Raspberry Pi 5 runs ROS 2 Jazzy. A lidar builds the map. Nav2 plans the paths, limits the speed, and stops for obstacles.
-- **Agent.** A Strands agent chooses goals through a small set of tools. It cannot command the motors.
+## How it will work
+
+- **Agent.** An LLM agent searches a home through a small set of tools. Code holds its belief about where an object is, and the model advises. It cannot command the motors.
+- **Simulators.** Three levels share one house: a fast house world in plain Python, a rendered 3D view with a camera, and Gazebo with the real navigation software.
+- **Evals.** Each agent version runs the same tasks several times. The results stand next to simple search programs that have no model.
 - **Models.** Claude on Amazon Bedrock makes the decisions and checks images. An object detector runs on a local GPU.
+- **Car.** A robot kit with a lidar and a camera runs ROS 2 Jazzy. Nav2 plans the paths, limits the speed, and stops for obstacles. I design and print the shell.
 
 Three rules shape the project:
 
 1. Simulation first. Every behaviour runs and is tested on a PC without the car.
-2. Measured. Each task has an eval that reports success rate, time, and cost.
+2. Measured. Each claim about the agent has an eval number behind it: success rate, path efficiency, reliability, cost, and latency.
 3. Explained. Every design choice has a decision record in [`docs/decisions/`](docs/decisions/).
 
-## Roadmap
+## Order of work
 
-| Milestone | Due | Result |
-| --- | --- | --- |
-| M0 Simulation and parts | 6 Dec 2026 | Parts and a 3D printer are ordered. A simulated car drives and maps a simulated house. |
-| M1 Agent in simulation | 20 Dec 2026 | In simulation, the typed command "go to the kitchen" works. The first eval run is complete. |
-| M2 First drive | 10 Jan 2027 | The electronics work on the bench. The chassis is printed. The car drives by keyboard. |
-| M3 Autonomous at home | 24 Jan 2027 | A map of the home exists. Nav2 drives the real car. The agent runs on the car and speaks. |
-| M4 Find my dog | 7 Feb 2027 | The search task works with the object detector and the image check. |
-| M5 Voice and shell | 21 Feb 2027 | Voice input works. The shell is printed. |
-| M6 Demo | 28 Feb 2027 | Evals on the real car, a demo video, and the write-up are complete. |
+There are no dates. Each stage ends with something that I can show.
+
+| Stage | Result |
+| --- | --- |
+| 1 Test ground | The house world, a 2D replay in the browser, three search programs with no model, and the eval runner. |
+| 2 Agent | A hand-written agent loop as a study, then the agent on Strands Agents, then the first eval numbers with a model. |
+| 3 Better agent | Belief, memory, recovery from failures, ablations, and the full results table. |
+| 4 Rendered 3D | The same houses with a camera view, a real object detector, and a Claude image check. |
+| 5 Voice in simulation | Speech from the PC microphone to the simulated car. |
+| 6 Gazebo | The kit is chosen. A model of the kit drives in Gazebo with Nav2. |
+| 7 Real car | The kit is built. A map of the home exists. The agent runs on the car, with evals on the car. |
+| 8 Shell | The shell is designed and printed. |
+| 9 Website | The showcase website. |
 
 ## Set up
 
@@ -51,7 +59,7 @@ bash scripts/verify-ros.sh        # prove that the install works
 | Path | Content |
 | --- | --- |
 | `packages/core` | `car_core`: positions, named places, and the ports. A port is a small interface between the agent and the car. |
-| `packages/sim` | `car_sim`: a fake world in plain Python that implements the ports. |
+| `packages/sim` | `car_sim`: a fake world in plain Python that implements the ports. The house world replaces it in stage 1. |
 | `packages/agent` | `car_agent`: the tools that the LLM agent calls. |
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
 | `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. |
@@ -60,7 +68,7 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `docs/devlog.md` | The dev log: dates, numbers, and failures. |
 | `docs/images/` | Images for the dev log. No other folder may hold images. |
 | `docs/conventions.md` | Facts that the code cannot state, such as units. |
-| `docs/bom.md` | The parts list (draft). |
+| `docs/bom.md` | The old parts list. Decision 0014 replaced it with a kit. |
 | `docs/stack.toml` | Every dependency and the reason for it. |
 
-Planned, not yet present: `ros2_ws/` (ROS 2 packages), `firmware/` (microcontroller code), `cad/` (chassis and shell), `infra/` (AWS resources), an evals package, and the showcase website, which comes when the project is finished.
+Planned, not yet present: an evals package, the replay viewer, `ros2_ws/` (ROS 2 packages), `cad/` (the shell), `infra/` (AWS resources), and the showcase website, which comes when the project is finished.

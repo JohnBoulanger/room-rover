@@ -2,6 +2,8 @@
 
 Status: accepted. Date: 2026-11-20. Area: tooling.
 
+Revised on 21 November 2026: the house world of decision 0012 replaces the first fake world, which had no rooms, walls, or objects. The ports stay.
+
 ## Question
 
 How does the car software run and get tested without the car?

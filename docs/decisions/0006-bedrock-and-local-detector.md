@@ -2,6 +2,8 @@
 
 Status: accepted. Date: 2026-11-20. Area: cloud.
 
+Note of 21 November 2026: the detector and the image check are not tested yet. The rendered 3D level of decision 0012 is where they first run on images. Decision 0013 compares Strands Agents with other frameworks.
+
 ## Question
 
 Where do the AI models run?
