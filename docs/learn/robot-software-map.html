@@ -1,0 +1,810 @@
+<title>Robot Software Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: a portrait diagram (programs on top, the ROS 2 bus in the middle, the world below)
+     beside one detail card. Below it: one drive step by step, words to write down, a short check. */
+  :root {
+    --paper: #fbfaf7;
+    --sunken: #f2f0ea;
+    --ink: #1c1b19;
+    --muted: #57544e;
+    --rule: #d8d4cb;
+    --accent: #1d5c86;
+    --accent-ink: #ffffff;
+    --tint: #e1ecf4;
+    --good: #2c6a3b;
+    --bad: #9a3324;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #161513;
+      --sunken: #1f1e1b;
+      --ink: #e8e5de;
+      --muted: #a9a59c;
+      --rule: #3a3834;
+      --accent: #8cbfe6;
+      --accent-ink: #10202c;
+      --tint: #1c2b37;
+      --good: #8fc79a;
+      --bad: #e7a092;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #161513;
+    --sunken: #1f1e1b;
+    --ink: #e8e5de;
+    --muted: #a9a59c;
+    --rule: #3a3834;
+    --accent: #8cbfe6;
+    --accent-ink: #10202c;
+    --tint: #1c2b37;
+    --good: #8fc79a;
+    --bad: #e7a092;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 62rem;
+    margin-inline: auto;
+    padding-block: 2rem 3.5rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 2.25rem;
+  }
+  h1, h2, h3, p, dl, dd, ol, fieldset, legend { margin: 0; padding: 0; }
+  h1 { font-size: 1.85rem; line-height: 1.2; font-weight: 600; text-wrap: balance; }
+  h2 { font-size: 1.2rem; line-height: 1.3; font-weight: 600; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .label {
+    font: 500 0.7rem/1.4 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .intro { display: flex; flex-direction: column; gap: 0.5rem; }
+  .lede { font-size: 1.1rem; color: var(--muted); max-width: 36rem; }
+
+  .mode-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+  .mode { display: inline-flex; border: 1px solid var(--muted); border-radius: 6px; overflow: hidden; }
+  .mode button { border: 0; background: var(--paper); padding: 0.45rem 0.9rem; cursor: pointer; }
+  .mode button + button { border-left: 1px solid var(--muted); }
+  .mode button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .mode-note { color: var(--muted); font-size: 0.95rem; }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: 2rem 2.5rem;
+    align-items: start;
+  }
+
+  .diagram { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.5rem; }
+  .cell { display: flex; flex-direction: column; min-width: 0; }
+  .cell.you { grid-area: 1 / 2; }
+  .cell.slam { grid-area: 2 / 1; }
+  .cell.nav2 { grid-area: 2 / 2; }
+  .cell.rviz { grid-area: 2 / 3; }
+  .cell.wide { grid-row: 4; grid-column: 1 / -1; }
+  .cell > .node { flex: 1 0 auto; }
+
+  .node {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    width: 100%;
+    min-height: 4.1rem;
+    padding: 0.55rem 0.6rem;
+    text-align: left;
+    background: var(--paper);
+    border: 1px solid var(--muted);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .node b { font-weight: 600; font-size: 0.95rem; line-height: 1.25; }
+  .node span { font-size: 0.8rem; line-height: 1.3; color: var(--muted); }
+  .node.world { min-height: 3.6rem; }
+  .node.world[data-mode="sim"] { border-style: dashed; }
+  .is-selected { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .node.is-receiver { background: var(--tint); border-color: var(--accent); }
+  .node.is-sender { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .node.is-sender span { color: var(--accent-ink); }
+  .diagram.is-lit .node:not(.is-sender):not(.is-receiver) { opacity: 0.5; }
+
+  .stem { position: relative; flex: none; height: 2.3rem; display: flex; align-items: center; justify-content: center; }
+  .stem::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--muted);
+  }
+  .stem::after { content: ""; position: absolute; left: 50%; margin-left: -5px; border: 5px solid transparent; }
+  .stem.down::after { bottom: 0; border-top-color: var(--muted); border-bottom-width: 0; }
+  .stem.up::after { top: 0; border-bottom-color: var(--muted); border-top-width: 0; }
+  .tags { position: relative; display: flex; gap: 0.35rem; background: var(--paper); padding: 0 0.25rem; }
+  .tags span { font: 500 0.72rem/1.6 var(--mono); color: var(--muted); white-space: nowrap; }
+  .tag, .chip {
+    font: 500 0.72rem/1.6 var(--mono);
+    padding: 0 0.4rem;
+    border: 1px solid var(--muted);
+    border-radius: 4px;
+    background: var(--paper);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tag.is-carried { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+  .bus {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.1rem 0.75rem;
+    width: 100%;
+    padding: 0.55rem 0.7rem;
+    text-align: left;
+    background: var(--sunken);
+    border: 1px solid var(--muted);
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .bus b { font: 500 0.95rem/1.3 var(--mono); }
+  .bus span { font-size: 0.8rem; color: var(--muted); }
+  .bus .carrying { font: 500 0.75rem/1.4 var(--mono); color: var(--accent); }
+
+  .legend { grid-row: 5; grid-column: 1 / -1; margin-top: 0.75rem; font-size: 0.85rem; color: var(--muted); }
+
+  .card {
+    background: var(--sunken);
+    border-radius: 6px;
+    padding: 1.1rem 1.25rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+  .card-kind { margin-bottom: -0.6rem; }
+  .card dl { display: flex; flex-direction: column; gap: 0.8rem; }
+  .card dd { max-width: 34rem; }
+  .card ol { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.2rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+  .chips em { font-style: normal; color: var(--muted); }
+  .rosname { font: 500 0.85rem/1.5 var(--mono); }
+
+  .section { display: flex; flex-direction: column; gap: 1rem; border-top: 1px solid var(--rule); padding-top: 1.5rem; }
+  .section-note { color: var(--muted); max-width: 38rem; }
+
+  .step-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.9rem; }
+  .step-title { font-size: 1.1rem; font-weight: 600; }
+  .step-text { font-size: 1.1rem; max-width: 40rem; }
+  .step-notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.9rem 2rem; max-width: 52rem; }
+  .step-notes > div { background: var(--sunken); border-radius: 6px; padding: 0.7rem 0.9rem; min-width: 0; }
+  .step-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
+  .step-count { font: 500 0.85rem/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 3rem; }
+  .btn {
+    border: 1px solid var(--ink);
+    background: var(--paper);
+    border-radius: 6px;
+    padding: 0.45rem 1rem;
+    cursor: pointer;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:disabled { opacity: 0.4; cursor: default; }
+
+  .words { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.9rem 2rem; }
+  .words dt { font-weight: 600; }
+  .words dd { color: var(--muted); }
+
+  .questions { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2rem; }
+  fieldset { border: 0; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+  legend { font-weight: 600; margin-bottom: 0.6rem; }
+  .options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .options button {
+    border: 1px solid var(--muted);
+    background: var(--paper);
+    border-radius: 6px;
+    padding: 0.35rem 0.8rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .options button.is-right { border-color: var(--good); color: var(--good); font-weight: 600; }
+  .options button.is-wrong { border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
+  .feedback { font-size: 0.95rem; color: var(--muted); min-height: 1.5rem; }
+  .last-task { font-size: 1.05rem; max-width: 38rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .node, .bus, .tag { transition: background-color 0.15s, border-color 0.15s, opacity 0.15s; }
+  }
+  @media (max-width: 46rem) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<main class="wrap">
+  <header class="intro">
+    <p class="label">ai-car · learning page 1</p>
+    <h1>The robot software map</h1>
+    <p class="lede">Six boxes run the car. Click a box or a message tag to see the details. The steps below say what to draw.</p>
+  </header>
+
+  <div class="mode-row">
+    <div class="mode" role="group" aria-label="Which world">
+      <button type="button" id="mode-sim" aria-pressed="true">Today: simulation</button>
+      <button type="button" id="mode-real" aria-pressed="false">Later: real car</button>
+    </div>
+    <p class="mode-note">Only the bottom box changes. Everything above ROS 2 stays the same.</p>
+  </div>
+
+  <div class="layout">
+    <section class="diagram" id="diagram" aria-label="Diagram of the robot software">
+      <div class="cell you">
+        <button type="button" class="node" id="node-you"><b>You</b><span>give a goal</span></button>
+        <div class="stem down"><div class="tags"><button type="button" class="tag" id="tag-goal">goal</button></div></div>
+      </div>
+
+      <div class="cell slam">
+        <button type="button" class="node" id="node-slam"><b>SLAM Toolbox</b><span>makes the map</span></button>
+        <div class="stem down"><div class="tags"><button type="button" class="tag" id="tag-map">map</button></div></div>
+      </div>
+      <div class="cell nav2">
+        <button type="button" class="node" id="node-nav2"><b>Nav2</b><span>plans and steers</span></button>
+        <div class="stem down"><div class="tags"><button type="button" class="tag" id="tag-cmd">velocity</button></div></div>
+      </div>
+      <div class="cell rviz">
+        <button type="button" class="node" id="node-rviz"><b>RViz</b><span>shows it all</span></button>
+        <div class="stem up"><div class="tags"><span>reads all</span></div></div>
+      </div>
+
+      <button type="button" class="bus" id="node-ros2">
+        <b>ROS 2</b>
+        <span>carries every message</span>
+        <span class="carrying" id="carrying" hidden></span>
+      </button>
+
+      <div class="cell wide">
+        <div class="stem up"><div class="tags">
+          <button type="button" class="tag" id="tag-scan">lidar scans</button>
+          <button type="button" class="tag" id="tag-odom">odometry</button>
+        </div></div>
+        <button type="button" class="node world" id="node-world" data-mode="sim"><b id="world-name">Gazebo</b><span id="world-role">a fake world with a fake robot</span></button>
+      </div>
+
+      <p class="legend">A tag is a message that the box sends. Click it. A dashed box is simulated.</p>
+    </section>
+
+    <aside class="card" aria-live="polite">
+      <p class="label card-kind" id="d-kind">Box</p>
+      <h2 id="d-name">Nav2</h2>
+      <dl id="d-rows"></dl>
+    </aside>
+  </div>
+
+  <section class="section" aria-labelledby="drive-title">
+    <h2 id="drive-title">One drive, step by step</h2>
+    <div class="step-head">
+      <span class="step-count" id="step-count">0 / 8</span>
+      <span class="step-title" id="step-title">Start</span>
+    </div>
+    <p class="step-text" id="step-text" aria-live="polite"></p>
+    <dl class="step-notes" id="step-notes" hidden>
+      <div><dt class="label">The numbers</dt><dd id="step-numbers"></dd></div>
+      <div><dt class="label">Draw this</dt><dd id="step-draw"></dd></div>
+    </dl>
+    <div class="step-row">
+      <button type="button" class="btn" id="step-back" disabled>Back</button>
+      <button type="button" class="btn primary" id="step-next">Next</button>
+      <button type="button" class="btn" id="step-reset" disabled>Start again</button>
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="words-title">
+    <h2 id="words-title">Words to write down</h2>
+    <dl class="words" id="words"></dl>
+  </section>
+
+  <section class="section" aria-labelledby="check-title">
+    <h2 id="check-title">Check yourself</h2>
+    <div class="questions" id="questions"></div>
+    <p class="last-task"><b>Last task.</b> Close this page and draw the whole map from memory: six boxes, five messages. Then open the page and compare.</p>
+  </section>
+</main>
+
+<script>
+  const BOXES = {
+    you: {
+      name: "You",
+      job: "Give the robot a goal: a position on the map and a direction to face.",
+      like: "A user who clicks a destination.",
+      saw: "Claude sent the goal \"2 m straight ahead\" from the command line.",
+      runs: { sim: "Your PC.", real: "Your voice. An AI agent turns \"go to the kitchen\" into a goal." },
+      why: "The AI agent only chooses goals. It never steers. Decisions 0001 and 0005.",
+      reads: [],
+      writes: ["goal"],
+    },
+    slam: {
+      name: "SLAM Toolbox",
+      job: "Builds the map from lidar scans while the robot drives around. You do this once and save the map.",
+      inside: [
+        "Match each new scan with the scans before it.",
+        "Add the new walls to the map.",
+        "Correct the map when the robot sees a known place again.",
+      ],
+      like: "Drawing a floor plan while you walk through a house with a tape measure.",
+      saw: "Not yet. The demo came with a finished map.",
+      runs: { sim: "Your PC, inside Ubuntu.", real: "The Raspberry Pi in the car." },
+      reads: ["scan", "odom"],
+      writes: ["map"],
+    },
+    nav2: {
+      name: "Nav2",
+      job: "Gets the robot to the goal. It has three jobs inside.",
+      inside: [
+        "Locate: compare each scan with the map to find where the robot is.",
+        "Plan: find a path on the map to the goal. The demo uses Dijkstra's algorithm.",
+        "Follow: send velocity commands to stay on the path and away from obstacles.",
+      ],
+      like: "A routing engine plus a driver.",
+      saw: "It drove the demo robot 1.77 m toward a goal 2 m away. It accepts an error of 0.25 m.",
+      runs: { sim: "Your PC, inside Ubuntu.", real: "The Raspberry Pi in the car." },
+      why: "A standard, tested program does the driving, because driving must be fast and predictable. Decision 0001.",
+      reads: ["goal", "map", "scan", "odom"],
+      writes: ["cmd"],
+    },
+    rviz: {
+      name: "RViz",
+      job: "Draws what the robot believes: the map, its own position, the scans, and the path.",
+      like: "A dashboard. It only reads.",
+      saw: "The window with the flat map. The coloured bands around walls are areas that Nav2 keeps away from.",
+      runs: { sim: "Your PC, inside Ubuntu.", real: "Your PC. It reads the car's messages over Wi-Fi." },
+      reads: ["goal", "map", "scan", "odom", "cmd"],
+      writes: [],
+    },
+    ros2: {
+      name: "ROS 2",
+      job: "Carries messages between the programs.",
+      inside: [
+        "Node: one running program.",
+        "Topic: a named channel for one kind of message.",
+        "Publish: send messages to a topic. Subscribe: receive them.",
+      ],
+      like: "A message bus between microservices.",
+      saw: "A talker program sent \"Hello World\" once per second, and a listener program received it. The Nav2 demo ran 32 nodes.",
+      runs: { sim: "Your PC, inside Ubuntu.", real: "The Raspberry Pi and your PC, on the same network." },
+      why: "ROS 2 Jazzy, a release with long support. Decision 0003.",
+      reads: [],
+      writes: [],
+    },
+  };
+
+  const WORLDS = {
+    sim: {
+      name: "Gazebo",
+      role: "a fake world with a fake robot",
+      job: "Simulates a world with physics. It stands in for the car.",
+      inside: [
+        "A physics engine moves the fake robot.",
+        "A fake lidar measures the fake walls.",
+        "Fake wheels report how far they turned.",
+      ],
+      like: "A mock for the hardware, built like a game engine.",
+      saw: "The 3D window with the warehouse. It ran at 99.95% of real time.",
+      runs: { sim: "Your PC, inside Ubuntu. It uses your graphics card." },
+      why: "No car exists yet, so the software is tested without it first. Decision 0004.",
+      reads: ["cmd"],
+      writes: ["scan", "odom"],
+    },
+    real: {
+      name: "The real car",
+      role: "the real lidar and the real motors",
+      job: "Measures the room and moves through it.",
+      inside: [
+        "Lidar: a spinning laser that measures distances.",
+        "Microcontroller and motor driver: turn each velocity command into two wheel speeds.",
+        "Encoders: count how far each wheel turned.",
+      ],
+      like: "Production, after you remove the mock.",
+      saw: "Not yet. The parts are not ordered.",
+      runs: { real: "The car itself." },
+      why: "Proven parts, with a chassis that you design. Decision 0002.",
+      reads: ["cmd"],
+      writes: ["scan", "odom"],
+    },
+  };
+
+  const MESSAGES = {
+    goal: {
+      tag: "goal",
+      name: "Goal",
+      what: "Where the robot must go: a position on the map and a direction to face.",
+      example: "x = 2.0 m, y = 0.0 m, facing straight ahead.",
+      rate: "Once per task.",
+      ros: "navigate_to_pose",
+      rosNote: "An action: it reports progress and a final result.",
+      from: "you",
+      to: ["nav2"],
+    },
+    map: {
+      tag: "map",
+      name: "Map",
+      what: "A grid picture of the floor. Each cell is free, occupied, or unknown.",
+      example: "In the demo, one cell is 5 cm by 5 cm.",
+      rate: "Once, and again when it changes.",
+      ros: "/map",
+      rosNote: "A topic.",
+      from: "slam",
+      to: ["nav2", "rviz"],
+    },
+    scan: {
+      tag: "lidar scans",
+      name: "Lidar scan",
+      what: "One sweep of the lidar: the distance to the nearest object in each direction.",
+      example: "A list of distances in metres, one for each angle around the robot.",
+      rate: "About 10 per second in the demo.",
+      ros: "/scan",
+      rosNote: "A topic.",
+      from: "world",
+      to: ["slam", "nav2", "rviz"],
+    },
+    cmd: {
+      tag: "velocity",
+      name: "Velocity command",
+      what: "How the robot must move now: a forward speed and a turn rate. It is not a wheel speed.",
+      example: "0.3 m/s forward and 0.5 rad/s to the left. The demo limit is 0.5 m/s.",
+      rate: "About 20 per second.",
+      ros: "/cmd_vel",
+      rosNote: "A topic.",
+      from: "nav2",
+      to: ["world"],
+    },
+    odom: {
+      tag: "odometry",
+      name: "Odometry",
+      what: "How far the robot has moved, counted from the wheel turns. The error grows with distance.",
+      example: "1.2 m forward and 15 degrees to the left since the start.",
+      rate: "Many times per second.",
+      ros: "/odom",
+      rosNote: "A topic.",
+      from: "world",
+      to: ["slam", "nav2", "rviz"],
+    },
+  };
+
+  const STEPS = [
+    {
+      title: "Measure",
+      from: "world", to: ["slam", "nav2"], msg: "scan",
+      sim: "Gazebo's fake lidar measures the distance to the fake walls in every direction. The scans go on ROS 2.",
+      real: "The lidar measures the distance to the walls in every direction. The scans go on ROS 2.",
+      numbers: "About 10 scans per second, on the topic /scan.",
+      draw: "The world box at the bottom and ROS 2 above it. One arrow up, with the label \"lidar scans\".",
+    },
+    {
+      title: "Map",
+      from: "slam", to: ["nav2", "rviz"], msg: "map",
+      sim: "SLAM Toolbox joins many scans into one map while the robot drives around. You do this once and save the map.",
+      numbers: "The map is a grid. In the demo, one cell is 5 cm by 5 cm.",
+      draw: "SLAM Toolbox above ROS 2. One arrow up into it (\"scans\") and one arrow down (\"map\").",
+    },
+    {
+      title: "Locate",
+      from: "nav2", to: [], msg: "",
+      sim: "Nav2 works out where the robot is on the map. It compares each scan with the map and uses the odometry.",
+      numbers: "The first test goal failed here. The start position that Claude gave was outside the map.",
+      draw: "Inside the Nav2 box, write \"1. Locate\".",
+    },
+    {
+      title: "Goal",
+      from: "you", to: ["nav2"], msg: "goal",
+      sim: "You give a goal: a position on the map and a direction to face.",
+      numbers: "The test goal was 2 m straight ahead.",
+      draw: "The You box on top. One arrow down to Nav2, with the label \"goal\".",
+    },
+    {
+      title: "Plan",
+      from: "nav2", to: [], msg: "",
+      sim: "Nav2 plans a path on the map from the robot to the goal. It keeps a distance from walls.",
+      numbers: "The demo planner uses Dijkstra's algorithm on the grid. It treats the robot as a circle with a radius of 0.22 m.",
+      draw: "Inside the Nav2 box, write \"2. Plan\".",
+    },
+    {
+      title: "Command",
+      from: "nav2", to: ["world"], msg: "cmd",
+      sim: "Nav2 sends a velocity command: a forward speed and a turn rate. Gazebo moves the fake robot.",
+      real: "Nav2 sends a velocity command: a forward speed and a turn rate. The microcontroller turns it into two wheel speeds, and the motors turn.",
+      numbers: "About 20 commands per second, on the topic /cmd_vel. The top speed in the demo is 0.5 m/s.",
+      draw: "Inside the Nav2 box, write \"3. Follow\". One arrow down to the world, with the label \"velocity command\".",
+    },
+    {
+      title: "Correct",
+      from: "world", to: ["nav2"], msg: "scan",
+      sim: "New scans and odometry come back. Nav2 corrects the command again and again, until the robot is at the goal.",
+      numbers: "The robot stopped 1.77 m from the start. Nav2 accepts an error of 0.25 m, so it reported success.",
+      draw: "A loop: Nav2 to the world and back to Nav2. Write \"control loop\" next to it.",
+    },
+    {
+      title: "Show",
+      from: null, to: ["rviz"], msg: "",
+      carrying: "everything",
+      sim: "RViz reads every message and draws the map, the robot, the scans, and the path. It sends nothing.",
+      numbers: "RViz stays on your PC, also when the real car exists.",
+      draw: "RViz at the side. One dashed arrow from ROS 2 into it.",
+    },
+  ];
+
+  const WORDS = [
+    ["Node", "One running program in ROS 2. The demo ran 32."],
+    ["Topic", "A named channel for one kind of message, such as /scan."],
+    ["Publish and subscribe", "Send messages to a topic. Receive messages from a topic."],
+    ["Pose", "A position plus the direction that the robot faces."],
+    ["Lidar", "A spinning laser that measures the distance to the objects around it."],
+    ["Odometry", "A position estimate from wheel turns. It drifts."],
+    ["Localization", "Finding where the robot is on the map."],
+    ["Costmap", "Nav2's picture of where it is unsafe to drive. The coloured bands in RViz."],
+    ["Simulation", "A program that stands in for the real world."],
+  ];
+
+  const QUESTIONS = [
+    {
+      q: "Which program was the 3D warehouse window?",
+      options: ["RViz", "Gazebo", "Nav2"],
+      answer: 1,
+      why: "Gazebo is the fake world. RViz is the flat map view.",
+    },
+    {
+      q: "Which program decides the path to the goal?",
+      options: ["SLAM Toolbox", "ROS 2", "Nav2"],
+      answer: 2,
+      why: "Nav2 plans the path and steers. SLAM Toolbox only makes the map.",
+    },
+    {
+      q: "The real car arrives. Which box goes away?",
+      options: ["Gazebo", "Nav2", "ROS 2"],
+      answer: 0,
+      why: "The real lidar and motors replace Gazebo. Everything else stays.",
+    },
+    {
+      q: "What does ROS 2 do?",
+      options: ["Draws the map", "Carries messages between programs", "Simulates physics"],
+      answer: 1,
+      why: "ROS 2 is the message bus. RViz draws, and Gazebo simulates.",
+    },
+    {
+      q: "What is inside a velocity command?",
+      options: ["The power for each motor", "A forward speed and a turn rate", "A position on the map"],
+      answer: 1,
+      why: "The world turns it into two wheel speeds.",
+    },
+    {
+      q: "Which message does SLAM Toolbox turn into a map?",
+      options: ["Lidar scans", "Velocity commands", "The goal"],
+      answer: 0,
+      why: "It joins many scans into one grid map.",
+    },
+    {
+      q: "Why did the first test goal fail?",
+      options: ["The lidar was off", "The start position was outside the map", "Nav2 was not installed"],
+      answer: 1,
+      why: "Nav2 must know where the robot is before it can plan.",
+    },
+  ];
+
+  const state = { mode: "sim", selected: { kind: "box", id: "nav2" }, step: 0 };
+  const byId = (id) => document.getElementById(id);
+  const boxIds = ["you", "slam", "nav2", "rviz", "ros2", "world"];
+  const msgIds = Object.keys(MESSAGES);
+
+  function boxData(id) {
+    return id === "world" ? WORLDS[state.mode] : BOXES[id];
+  }
+
+  function select(kind, id) {
+    state.selected = { kind, id };
+    render();
+  }
+
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function row(label, content) {
+    const wrap = el("div");
+    wrap.appendChild(el("dt", label, "label"));
+    const dd = el("dd");
+    if (typeof content === "string") dd.textContent = content;
+    else dd.appendChild(content);
+    wrap.appendChild(dd);
+    return wrap;
+  }
+
+  function messageChips(ids) {
+    const chips = el("div", undefined, "chips");
+    if (ids.length === 0) chips.appendChild(el("em", "nothing"));
+    for (const id of ids) {
+      const chip = el("button", MESSAGES[id].name.toLowerCase(), "chip");
+      chip.type = "button";
+      chip.addEventListener("click", () => select("msg", id));
+      chips.appendChild(chip);
+    }
+    return chips;
+  }
+
+  function boxChips(ids) {
+    const chips = el("div", undefined, "chips");
+    for (const id of ids) {
+      const chip = el("button", boxData(id).name, "chip");
+      chip.type = "button";
+      chip.addEventListener("click", () => select("box", id));
+      chips.appendChild(chip);
+    }
+    return chips;
+  }
+
+  function renderCard() {
+    const rows = byId("d-rows");
+    rows.textContent = "";
+    if (state.selected.kind === "box") {
+      const box = boxData(state.selected.id);
+      byId("d-kind").textContent = "Box";
+      byId("d-name").textContent = box.name;
+      rows.appendChild(row("Job", box.job));
+      if (box.inside) {
+        const list = el("ol");
+        for (const item of box.inside) list.appendChild(el("li", item));
+        rows.appendChild(row("Inside", list));
+      }
+      rows.appendChild(row("It is like", box.like));
+      rows.appendChild(row("You saw it", box.saw));
+      rows.appendChild(row("Runs on", box.runs[state.mode] || box.runs.sim || box.runs.real));
+      if (box.why) rows.appendChild(row("Design choice", box.why));
+      rows.appendChild(row("Reads", messageChips(box.reads)));
+      rows.appendChild(row("Sends", messageChips(box.writes)));
+    } else {
+      const msg = MESSAGES[state.selected.id];
+      byId("d-kind").textContent = "Message";
+      byId("d-name").textContent = msg.name;
+      rows.appendChild(row("What it is", msg.what));
+      rows.appendChild(row("Example", msg.example));
+      rows.appendChild(row("How often", msg.rate));
+      const rosName = el("span");
+      rosName.appendChild(el("span", msg.ros, "rosname"));
+      rosName.appendChild(document.createTextNode(". " + msg.rosNote));
+      rows.appendChild(row("Name in ROS 2", rosName));
+      rows.appendChild(row("Sent by", boxChips([msg.from])));
+      rows.appendChild(row("Read by", boxChips(msg.to)));
+    }
+  }
+
+  function renderMode() {
+    const world = WORLDS[state.mode];
+    byId("world-name").textContent = world.name;
+    byId("world-role").textContent = world.role;
+    byId("node-world").dataset.mode = state.mode;
+    byId("mode-sim").setAttribute("aria-pressed", String(state.mode === "sim"));
+    byId("mode-real").setAttribute("aria-pressed", String(state.mode === "real"));
+  }
+
+  function renderDiagram() {
+    const step = state.step === 0 ? null : STEPS[state.step - 1];
+    let from = null;
+    let to = [];
+    let carried = "";
+    if (step) {
+      from = step.from;
+      to = step.to;
+      carried = step.msg;
+    } else if (state.selected.kind === "msg") {
+      const msg = MESSAGES[state.selected.id];
+      from = msg.from;
+      to = msg.to;
+      carried = state.selected.id;
+    }
+    for (const id of boxIds) {
+      const node = byId("node-" + id);
+      node.classList.toggle("is-sender", from === id);
+      node.classList.toggle("is-receiver", to.includes(id));
+      node.classList.toggle("is-selected", state.selected.kind === "box" && state.selected.id === id);
+    }
+    for (const id of msgIds) {
+      const tag = byId("tag-" + id);
+      tag.classList.toggle("is-carried", carried === id);
+      tag.classList.toggle("is-selected", state.selected.kind === "msg" && state.selected.id === id);
+    }
+    byId("diagram").classList.toggle("is-lit", from !== null || to.length > 0);
+    const label = step && step.carrying ? step.carrying : (carried ? MESSAGES[carried].name.toLowerCase() : "");
+    const carrying = byId("carrying");
+    carrying.hidden = label === "";
+    carrying.textContent = label === "" ? "" : "now: " + label;
+  }
+
+  function renderStep() {
+    const step = state.step === 0 ? null : STEPS[state.step - 1];
+    byId("step-count").textContent = state.step + " / " + STEPS.length;
+    byId("step-title").textContent = step ? step.title : "Start";
+    byId("step-text").textContent = step
+      ? (state.mode === "real" && step.real ? step.real : step.sim)
+      : "Press Next. The diagram shows which box sends and which boxes receive. Draw each step on paper before you go on.";
+    byId("step-notes").hidden = step === null;
+    byId("step-numbers").textContent = step ? step.numbers : "";
+    byId("step-draw").textContent = step ? step.draw : "";
+    byId("step-back").disabled = state.step === 0;
+    byId("step-reset").disabled = state.step === 0;
+    byId("step-next").disabled = state.step === STEPS.length;
+  }
+
+  function render() {
+    renderMode();
+    renderCard();
+    renderDiagram();
+    renderStep();
+  }
+
+  function renderWords() {
+    const root = byId("words");
+    for (const [word, meaning] of WORDS) {
+      const wrap = el("div");
+      wrap.appendChild(el("dt", word));
+      wrap.appendChild(el("dd", meaning));
+      root.appendChild(wrap);
+    }
+  }
+
+  function renderQuestions() {
+    const root = byId("questions");
+    QUESTIONS.forEach((item, index) => {
+      const field = el("fieldset");
+      const options = el("div", undefined, "options");
+      const feedback = el("p", "", "feedback");
+      feedback.setAttribute("aria-live", "polite");
+      item.options.forEach((label, optionIndex) => {
+        const button = el("button", label);
+        button.type = "button";
+        button.id = "q" + index + "-o" + optionIndex;
+        button.addEventListener("click", () => {
+          const right = optionIndex === item.answer;
+          button.classList.add(right ? "is-right" : "is-wrong");
+          feedback.textContent = right ? "Yes. " + item.why : "Not that one. Try again.";
+        });
+        options.appendChild(button);
+      });
+      field.append(el("legend", item.q), options, feedback);
+      root.appendChild(field);
+    });
+  }
+
+  for (const id of boxIds) byId("node-" + id).addEventListener("click", () => select("box", id));
+  for (const id of msgIds) byId("tag-" + id).addEventListener("click", () => select("msg", id));
+  byId("mode-sim").addEventListener("click", () => { state.mode = "sim"; render(); });
+  byId("mode-real").addEventListener("click", () => { state.mode = "real"; render(); });
+  byId("step-next").addEventListener("click", () => { state.step = Math.min(STEPS.length, state.step + 1); render(); });
+  byId("step-back").addEventListener("click", () => { state.step = Math.max(0, state.step - 1); render(); });
+  byId("step-reset").addEventListener("click", () => { state.step = 0; render(); });
+
+  render();
+  renderWords();
+  renderQuestions();
+</script>

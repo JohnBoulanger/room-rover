@@ -42,7 +42,6 @@ class SayResult(TypedDict):
 
 
 class RobotTools:
-    # Expected failures return a result that the model can act on. They do not raise.
     def __init__(self, robot: Robot, *, nav_timeout_s: float = 120.0) -> None:
         self._robot = robot
         self._nav_timeout_s = nav_timeout_s

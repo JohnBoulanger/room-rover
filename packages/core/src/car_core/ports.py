@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
-from car_core.geometry import Pose2D
+from car_core.geometry import Pose2D, Seconds
 
 
 class NavStatus(StrEnum):
@@ -19,12 +19,10 @@ class NavResult:
 
 
 class Clock(Protocol):
-    # Seconds. Only the difference between two values has meaning.
-    def now(self) -> float: ...
+    def now(self) -> Seconds: ...
 
 
 class Navigator(Protocol):
-    # Blocks until the car stops.
     def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult: ...
 
 

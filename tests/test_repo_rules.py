@@ -1,13 +1,110 @@
-import json
 import re
+import subprocess
+import tokenize
 import tomllib
-from pathlib import Path
+from datetime import date
+from pathlib import Path, PurePosixPath
 from typing import Any, cast
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STACK_FILE = REPO_ROOT / "docs" / "stack.toml"
 PACKAGE_FILES = sorted((REPO_ROOT / "packages").glob("*/pyproject.toml"))
 MIN_WHY_LENGTH = 20
+
+COMMENT_FREE_FOLDERS = ("packages", "tests")
+ALLOWED_COMMENT = re.compile(
+    r"pyright: ignore\[[A-Za-z, ]+\]|noqa(: [A-Z0-9, ]+)?|type: ignore(\[[a-z, -]+\])?"
+)
+NO_COMMENTS_MESSAGE = (
+    "Comments are not allowed in Python code. Put the reason in a clearer name, a type, a test, "
+    "or docs/conventions.md. A tool directive such as '# pyright: ignore[rule]' must stand "
+    "alone, with no other text."
+)
+
+MAP_EXTENSIONS = frozenset(
+    {
+        ".pgm",
+        ".pcd",
+        ".ply",
+        ".db3",
+        ".mcap",
+        ".bag",
+        ".posegraph",
+        ".data",
+        ".pbstream",
+    }
+)
+MEDIA_EXTENSIONS = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".gif",
+        ".heic",
+        ".bmp",
+        ".tif",
+        ".tiff",
+        ".wav",
+        ".mp3",
+        ".flac",
+        ".m4a",
+        ".ogg",
+        ".mp4",
+        ".mov",
+        ".webm",
+        ".avi",
+        ".mkv",
+    }
+)
+MEDIA_FOLDERS = ("docs/images/",)
+HOME_DATA_MESSAGE = (
+    "Map and bag files are never allowed. Images, audio, and video are allowed only in "
+    "docs/images/. Recordings of the home must never enter the repository."
+)
+
+DOCS_FOLDER = REPO_ROOT / "docs"
+DOC_SUFFIXES = frozenset({".md", ".html"})
+NOT_NAMED_IN_DOCS_MESSAGE = (
+    "Each package and each script must be named in docs/: in a decision record, the conventions "
+    "file, the dev log, or a learning page. Then the owner can find what it does."
+)
+
+DECISION_FOLDER = DOCS_FOLDER / "decisions"
+DECISION_FILE_NAME = re.compile(r"[0-9]{4}-[a-z0-9-]+\.md")
+DECISION_TITLE_LINE = re.compile(r"# (?P<number>[0-9]{4}) \S.*")
+DECISION_STATUS_LINE = re.compile(
+    r"Status: (proposed|accepted|superseded)\. "
+    r"Date: (?P<date>[0-9]{4}-[0-9]{2}-[0-9]{2})\. "
+    r"Area: (?P<area>\S+)\."
+)
+STATUS_LINE_FORM = "Status: <proposed|accepted|superseded>. Date: <YYYY-MM-DD>. Area: <area>."
+DECISION_AREAS = (
+    "hardware",
+    "power",
+    "firmware",
+    "ros",
+    "navigation",
+    "perception",
+    "agent",
+    "cloud",
+    "tooling",
+    "website",
+)
+DECISION_HEADINGS = ("## Question", "## Decision", "## Options that lost")
+TEXT_SECTIONS = ("## Question", "## Decision")
+LOST_OPTIONS_SECTION = "## Options that lost"
+LOST_OPTION_START = "- **"
+LOST_OPTION_LINE = re.compile(r"- \*\*(?P<option>.+?)\*\*(?P<reason>\s*\S.*)")
+LOST_OPTION_FORM = "- **<option>** <reason>"
+DECISION_NUMBER_MESSAGE = (
+    "Decision files are named NNNN-slug.md, for example 0001-hybrid-navigation.md. The numbers "
+    "run 0001, 0002, 0003, and so on, with no gap and no duplicate."
+)
+DECISION_PARTS_MESSAGE = (
+    "Each decision record needs a numbered title, a status line, and the sections Question, "
+    "Decision, and Options that lost, in that order. Then each record says what lost and why."
+)
 
 
 def load_toml(path: Path) -> dict[str, Any]:
@@ -49,12 +146,170 @@ def direct_python_dependencies() -> set[str]:
     return names - workspace_package_names()
 
 
-def direct_web_dependencies() -> set[str]:
-    package_json = REPO_ROOT / "web" / "package.json"
-    if not package_json.exists():
-        return set()
-    manifest = json.loads(package_json.read_text(encoding="utf-8"))
-    return set(manifest.get("dependencies", {})) | set(manifest.get("devDependencies", {}))
+def is_allowed_comment(comment: str) -> bool:
+    return ALLOWED_COMMENT.fullmatch(comment.removeprefix("#").strip()) is not None
+
+
+def comment_lines(path: Path) -> list[int]:
+    with path.open("rb") as file:
+        tokens = list(tokenize.tokenize(file.readline))
+    return [
+        token.start[0]
+        for token in tokens
+        if token.type == tokenize.COMMENT and not is_allowed_comment(token.string)
+    ]
+
+
+def files_in_repository() -> list[str]:
+    listing = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    return [path for path in listing.stdout.split("\0") if path]
+
+
+def file_suffixes(path: str) -> set[str]:
+    return {suffix.lower() for suffix in PurePosixPath(path).suffixes}
+
+
+def is_home_data(path: str) -> bool:
+    suffixes = file_suffixes(path)
+    is_map = not suffixes.isdisjoint(MAP_EXTENSIONS)
+    is_media = not suffixes.isdisjoint(MEDIA_EXTENSIONS)
+    return is_map or (is_media and not path.startswith(MEDIA_FOLDERS))
+
+
+def packages_and_scripts() -> list[str]:
+    packages = [f"packages/{path.parent.name}" for path in PACKAGE_FILES]
+    scripts = sorted(
+        f"scripts/{path.name}" for path in (REPO_ROOT / "scripts").iterdir() if path.is_file()
+    )
+    return packages + scripts
+
+
+def docs_text() -> str:
+    doc_files = sorted(path for path in DOCS_FOLDER.rglob("*") if path.suffix in DOC_SUFFIXES)
+    return "\n".join(path.read_text(encoding="utf-8-sig") for path in doc_files)
+
+
+def names_whole_path(text: str, path: str) -> bool:
+    whole_path = rf"(?<![\w-]){re.escape(path)}(?![\w-])"
+    return re.search(whole_path, text) is not None
+
+
+def repo_path(path: Path) -> str:
+    return path.relative_to(REPO_ROOT).as_posix()
+
+
+def decision_files() -> list[Path]:
+    return sorted(path for path in DECISION_FOLDER.iterdir() if path.is_file())
+
+
+def has_decision_file_name(path: Path) -> bool:
+    return DECISION_FILE_NAME.fullmatch(path.name) is not None
+
+
+def decision_number(path: Path) -> str:
+    return path.name[:4]
+
+
+def has_numbered_title(path: Path, lines: list[str]) -> bool:
+    if not lines:
+        return False
+    title = DECISION_TITLE_LINE.fullmatch(lines[0])
+    return title is not None and title.group("number") == decision_number(path)
+
+
+def find_status_line(lines: list[str]) -> re.Match[str] | None:
+    for line in lines:
+        status = DECISION_STATUS_LINE.fullmatch(line)
+        if status is not None:
+            return status
+    return None
+
+
+def is_calendar_date(text: str) -> bool:
+    try:
+        date.fromisoformat(text)
+    except ValueError:
+        return False
+    return True
+
+
+def status_problems(lines: list[str]) -> list[str]:
+    status = find_status_line(lines)
+    if status is None:
+        return [f"it needs the line '{STATUS_LINE_FORM}'"]
+    problems: list[str] = []
+    if not is_calendar_date(status.group("date")):
+        problems.append(f"the date {status.group('date')} is not a real calendar date")
+    if status.group("area") not in DECISION_AREAS:
+        problems.append(
+            f"the area '{status.group('area')}' is not allowed. "
+            f"Use one of: {', '.join(DECISION_AREAS)}"
+        )
+    return problems
+
+
+def headings_are_in_order(lines: list[str]) -> bool:
+    positions = [lines.index(heading) for heading in DECISION_HEADINGS]
+    return positions == sorted(positions)
+
+
+def section_lines(lines: list[str], heading: str) -> list[str]:
+    after_heading = lines[lines.index(heading) + 1 :]
+    for index, line in enumerate(after_heading):
+        if line.startswith("## "):
+            return after_heading[:index]
+    return after_heading
+
+
+def has_text(section: list[str]) -> bool:
+    return any(line.strip() for line in section)
+
+
+def lost_option_problems(section: list[str]) -> list[str]:
+    options = [line for line in section if line.startswith(LOST_OPTION_START)]
+    if not options:
+        return [
+            f"the section '{LOST_OPTIONS_SECTION}' needs at least one line '{LOST_OPTION_FORM}'"
+        ]
+    return [
+        f"each lost option needs its reason after the bold option, as in '{LOST_OPTION_FORM}'. "
+        f"Found: '{option}'"
+        for option in options
+        if LOST_OPTION_LINE.fullmatch(option) is None
+    ]
+
+
+def section_problems(lines: list[str]) -> list[str]:
+    problems = [
+        f"the section '{heading}' has no text"
+        for heading in TEXT_SECTIONS
+        if not has_text(section_lines(lines, heading))
+    ]
+    problems.extend(lost_option_problems(section_lines(lines, LOST_OPTIONS_SECTION)))
+    return problems
+
+
+def decision_problems(path: Path) -> list[str]:
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    problems: list[str] = []
+    if not has_numbered_title(path, lines):
+        problems.append(f"line 1 must be '# {decision_number(path)} <title>'")
+    problems.extend(status_problems(lines))
+    missing_headings = [heading for heading in DECISION_HEADINGS if heading not in lines]
+    if missing_headings:
+        problems.append(f"it needs the headings {missing_headings}")
+        return problems
+    if not headings_are_in_order(lines):
+        problems.append("the headings must come in the order Question, Decision, Options that lost")
+    problems.extend(section_problems(lines))
+    return problems
 
 
 def test_every_python_dependency_has_a_reason() -> None:
@@ -63,20 +318,61 @@ def test_every_python_dependency_has_a_reason() -> None:
     assert used == documented, difference_message(used, documented)
 
 
-def test_every_web_dependency_has_a_reason() -> None:
-    used = direct_web_dependencies()
-    documented = set(stack_section("web"))
-    assert used == documented, difference_message(used, documented)
-
-
 def test_every_reason_is_a_real_sentence() -> None:
-    for section in ("python", "web"):
-        for name, entry in stack_section(section).items():
-            why = entry.get("why")
-            assert isinstance(why, str), f"[{section}.{name}] needs a 'why' string."
-            assert len(why.strip()) >= MIN_WHY_LENGTH, f"[{section}.{name}] 'why' is too short."
+    for name, entry in stack_section("python").items():
+        why = entry.get("why")
+        assert isinstance(why, str), f"[python.{name}] needs a 'why' string."
+        assert len(why.strip()) >= MIN_WHY_LENGTH, f"[python.{name}] 'why' is too short."
 
 
 def test_core_has_no_runtime_dependencies() -> None:
     core = load_toml(REPO_ROOT / "packages" / "core" / "pyproject.toml")
     assert core["project"].get("dependencies", []) == []
+
+
+def test_python_code_has_no_comments() -> None:
+    python_files = sorted(
+        path for folder in COMMENT_FREE_FOLDERS for path in (REPO_ROOT / folder).rglob("*.py")
+    )
+    offenders = [
+        f"{path.relative_to(REPO_ROOT).as_posix()}:{line}"
+        for path in python_files
+        for line in comment_lines(path)
+    ]
+    assert offenders == [], f"{NO_COMMENTS_MESSAGE} Found: {offenders}"
+
+
+def test_home_data_stays_out_of_the_repository() -> None:
+    offenders = [path for path in files_in_repository() if is_home_data(path)]
+    assert offenders == [], f"{HOME_DATA_MESSAGE} Found: {offenders}"
+
+
+def test_every_package_and_script_is_named_in_the_docs() -> None:
+    text = docs_text()
+    missing = [path for path in packages_and_scripts() if not names_whole_path(text, path)]
+    assert missing == [], f"{NOT_NAMED_IN_DOCS_MESSAGE} Missing: {missing}"
+
+
+def test_decision_files_are_numbered_without_gaps() -> None:
+    files = decision_files()
+    problems = [
+        f"{repo_path(path)} does not match NNNN-slug.md"
+        for path in files
+        if not has_decision_file_name(path)
+    ]
+    numbered_files = [path for path in files if has_decision_file_name(path)]
+    problems.extend(
+        f"{repo_path(path)} must have the number {position:04d}"
+        for position, path in enumerate(numbered_files, start=1)
+        if decision_number(path) != f"{position:04d}"
+    )
+    assert problems == [], f"{DECISION_NUMBER_MESSAGE} Found: {problems}"
+
+
+def test_every_decision_has_the_required_parts() -> None:
+    problems = [
+        f"{repo_path(path)}: {problem}"
+        for path in decision_files()
+        for problem in decision_problems(path)
+    ]
+    assert problems == [], f"{DECISION_PARTS_MESSAGE} Found: {problems}"

@@ -52,7 +52,7 @@ Subtotal: about 660 with generic motors, about 780 with Pololu motors and the la
 2. Motor driver: the choice must match a driver type in the linorobot2 firmware. Its types are: PWM plus two direction pins (example: L298), PWM plus one direction pin (example: Pololu MC33926), BTS7960, and ESC. The Cytron boards are not in its list. Check the input scheme of the board against these types.
 3. Microcontroller: linorobot2 lists the Pico 2 W as a supported target. Check the plain Pico 2 in its `platformio.ini` if the wireless version is not wanted.
 4. Battery: a 12 V lithium-ion pack gives 12.6 V when full and about 9 V when empty. The converter and the motor speed loop must both handle this range.
-5. Power budget: add the current of every part, then check the battery, the converter, the fuse, and the wire size against it. This becomes an explainer.
+5. Power budget: add the current of every part, then check the battery, the converter, the fuse, and the wire size against it. This becomes a learning page.
 6. The Pi 5 limits USB current when its supply does not announce 5 A. Check the converter and the Pi setting for this.
 
 ## Sources

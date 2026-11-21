@@ -10,11 +10,6 @@ __pycache__/
 htmlcov/
 *.egg-info/
 
-# Node
-node_modules/
-web/dist/
-web/.astro/
-
 # ROS 2 workspace output
 ros2_ws/build/
 ros2_ws/install/
@@ -44,3 +39,5 @@ captures/
 *.bag
 *.mcap
 *.db3
+*.posegraph
+*.pbstream

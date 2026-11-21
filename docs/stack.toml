@@ -21,47 +21,5 @@ why = "Checks which packages may import which. It keeps car_core free of adapter
 [python.poethepoet]
 why = "Defines the project tasks such as check and format in pyproject.toml. One command runs the same checks on Windows, Linux, and CI."
 
-[web.astro]
-why = "Builds the static website from pages and Markdown files. It checks the frontmatter of every entry against a schema, so a missing field fails the build."
-
-[web."@astrojs/rss"]
-why = "Makes the RSS feed of the dev log."
-
-[web."@fontsource/ibm-plex-sans"]
-why = "Holds the text font files. The site serves its own fonts and loads nothing from another server."
-
-[web."@fontsource/ibm-plex-mono"]
-why = "Holds the mono font for dates, ids, and labels. The site serves it in the same way."
-
-[web."@astrojs/check"]
-why = "Runs astro check, which checks the types in .astro and .ts files and checks the content against its schema."
-
-[web.typescript]
-why = "The TypeScript compiler. astro check and typescript-eslint both use it. It stays below 6.1 because typescript-eslint needs that."
-
-[web."@types/node"]
-why = "Type definitions for Node. The site config reads an environment variable and the tests read files."
-
-[web.eslint]
-why = "Runs the lint rules for the website code and fails on any warning."
-
-[web.typescript-eslint]
-why = "Adds the strict TypeScript lint rules, for example no use of the any type."
-
-[web.eslint-plugin-astro]
-why = "Lets ESLint read .astro files and adds the Astro rules and the accessibility rule set."
-
-[web.eslint-plugin-jsx-a11y-x]
-why = "The accessibility rules that eslint-plugin-astro uses, for example that an image has alt text. This version works with ESLint 10."
-
-[web.prettier]
-why = "Formats the website code and Markdown, and fails the check when a file is not formatted."
-
-[web.prettier-plugin-astro]
-why = "Lets Prettier format .astro files."
-
-[web.vitest]
-why = "Runs the website tests: file names, decision numbering, and milestone rules."
-
-[web.yaml]
-why = "Reads the frontmatter of content files in the tests, so a test can compare it with the file name."
+[python.shellcheck-py]
+why = "Lints the shell scripts, such as the ROS 2 setup script that runs as root. It finds quoting and error-handling mistakes before a script runs."

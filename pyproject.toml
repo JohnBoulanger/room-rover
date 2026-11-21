@@ -27,12 +27,12 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-socket>=0.8.1",
     "ruff>=0.17.6",
+    "shellcheck-py>=0.11.0.1",
 ]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["web"]
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -55,17 +55,33 @@ ignore = [
     # Test directories are not packages; pytest imports them in importlib mode.
     "INP001",
 ]
+"tests/test_repo_rules.py" = [
+    # The home data test runs git from PATH to list the files in the repository.
+    "S607",
+]
+"scripts/*.py" = [
+    # Hook scripts are standalone scripts that Claude Code starts, not modules of a package.
+    "INP001",
+    # The hook runs git and uv with fixed arguments that it builds itself, not with user input.
+    "S603",
+    # The hook finds git and uv on PATH, in the same way as a developer in a terminal.
+    "S607",
+]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "time.sleep".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
 "time.time".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
 "time.monotonic".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
 "time.perf_counter".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+"time.time_ns".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+"time.monotonic_ns".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+"time.perf_counter_ns".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+"datetime.datetime.now".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
 
 [tool.pyright]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
-include = ["packages", "tests"]
+include = ["packages", "tests", "scripts"]
 venvPath = "."
 venv = ".venv"
 reportUnnecessaryTypeIgnoreComment = true
@@ -144,23 +160,17 @@ sequence = [
     { cmd = "pytest" },
 ]
 
-# npm tasks use the simple executor. The default uv executor starts commands with "uv run",
-# which cannot find npm.cmd on Windows.
-[tool.poe.tasks.check-web]
-help = "Run the website checks."
-cmd = "npm --prefix web run check"
-executor = "simple"
+[tool.poe.tasks.check-shell]
+help = "Lint the shell scripts."
+cmd = "shellcheck scripts/*.sh .githooks/pre-commit"
 
 [tool.poe.tasks.check]
-help = "Run all checks for Python and the website."
+help = "Run all checks for Python and the shell scripts."
 sequence = [
     { ref = "check-python" },
-    { ref = "check-web" },
+    { ref = "check-shell" },
 ]
 
 [tool.poe.tasks.setup]
-help = "Install the website dependencies and turn on the git hooks."
-sequence = [
-    { cmd = "npm --prefix web ci", executor = "simple" },
-    { cmd = "git config core.hooksPath .githooks" },
-]
+help = "Turn on the git hooks."
+cmd = "git config core.hooksPath .githooks"

@@ -42,7 +42,6 @@ class FakeWorld:
 
 
 class SimNavigator:
-    # Known limit of this model: the car drives in a straight line and there are no walls.
     def __init__(self, world: FakeWorld) -> None:
         self._world = world
 
