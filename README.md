@@ -1,10 +1,16 @@
-# ai-car
+# room-rover
 
 A small robot car for my home. It takes spoken commands, drives itself on a map of the rooms, and searches for things such as my dog.
 
 The AI agent is the centerpiece. I build it and measure it in simulation first. The car follows.
 
 Status: the plan was revised on 21 November 2026. ROS 2 and two simulators run on my PC. No agent, no eval, and no hardware exist yet.
+
+![A camera view inside a simulated house: a dining table with chairs, a refrigerator, and a waste bin](docs/images/ai2thor-first-frame.png)
+
+The first camera frame from the rendered 3D simulator on my PC, 21 November 2026. The agent will search houses like this one.
+
+Start with the project map, [`docs/learn/robot-software-map.html`](docs/learn/robot-software-map.html). Open it in a browser. It explains each part and the order of the work on one page.
 
 ## How it will work
 
@@ -41,6 +47,8 @@ There are no dates. Each stage ends with something that I can show.
 You need Git, Python 3.12, and [uv](https://docs.astral.sh/uv/).
 
 ```sh
+git clone https://github.com/JohnBoulanger/room-rover.git
+cd room-rover
 uv run poe setup    # turn on the commit hook
 uv run poe check    # run every check that CI runs
 ```
@@ -64,9 +72,9 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
 | `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. |
 | `docs/decisions/` | Decision records: each design choice and the options that lost. |
-| `docs/learn/` | Learning pages: small interactive HTML pages, one idea each. |
+| `docs/learn/` | Learning pages: small interactive HTML pages. The first one is the project map. |
 | `docs/devlog.md` | The dev log: dates, numbers, and failures. |
-| `docs/images/` | Images for the dev log. No other folder may hold images. |
+| `docs/images/` | Images for the dev log and the decision records. No other folder may hold images. |
 | `docs/conventions.md` | Facts that the code cannot state, such as units. |
 | `docs/bom.md` | The old parts list. Decision 0014 replaced it with a kit. |
 | `docs/stack.toml` | Every dependency and the reason for it. |
