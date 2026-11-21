@@ -39,6 +39,10 @@ All on 21 November 2026, on the 1,000 houses of the ProcTHOR-10K validation file
 | Objects | 68,838 objects of 93 kinds. 41,660 of them are held by furniture. There are 1,799 remote controls and 1,790 cell phones. |
 | The same house of 7 rooms in AI2-THOR | AI2-THOR reports 1,083 positions that its agent can reach. My grid has 1,951 free cells. The difference is the furniture and the body of the agent, which my grid ignores. |
 
+![A floor plan of a house with coloured grid cells, orange openings, and a red path](../images/house-grid-distances.png)
+
+One house of 7 rooms in the house world. The colour is the drive distance from the star in the kitchen. The orange lines are the openings between rooms. The red line is the shortest path, 6.04 m, to a remote control on a TV stand.
+
 A failure in the first run: in 3 houses one room could not be reached. In those houses a wall runs exactly through a line of cell centres, at x = 3.625 m for example. A cell centre on the wall line counted as "not on the other side", so no step crossed the door. The crossing rule now accepts a step that starts or ends on the line. A test holds this case.
 
 The position of a door: a house record gives a door hole as two distances along a wall, and it does not say from which end. I compared four rules with the door positions that AI2-THOR reports, for 30 doors in 6 houses. The rule "measure from the first floor corner of `wall0`, in the order of its polygon" matched 30 of 30 within 0.12 m. The other three rules matched 19, 15, and 4 of 30.

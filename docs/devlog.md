@@ -10,7 +10,10 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 - Door positions: the house record does not say from which end of a wall a door hole is measured. A comparison with AI2-THOR for 30 doors settled it: one rule matched 30 of 30, and the other three matched 19, 15, and 4.
 - Known gap: the grid ignores furniture. For one house of 7 rooms it has 1,951 free cells, and AI2-THOR reports 1,083 positions that its agent can reach.
 - The checks pass with 111 tests. A review subagent found no correctness defect and three weak tests, which are now stronger.
+- The picture below is drawn from the real data structures: the rooms, the openings, the objects, and the distances of the grid.
 - Not done in stage 1: the car in the house, the `look_around` result, the three baselines, the eval runner, and the 2D replay.
+
+![A floor plan of a house with coloured grid cells, orange openings, and a red path](images/house-grid-distances.png)
 
 ## 2026-11-21 Audit, a new plan, and the 3D simulator test
 
