@@ -59,6 +59,10 @@ ignore = [
     # The home data test runs git from PATH to list the files in the repository.
     "S607",
 ]
+"packages/sim/src/car_sim/procthor.py" = [
+    # The typed records use the key names of the ProcTHOR house files, such as roomType.
+    "N815",
+]
 "scripts/*.py" = [
     # Hook scripts are standalone scripts that Claude Code starts, not modules of a package.
     "INP001",

@@ -4,7 +4,7 @@ A small robot car for my home. It takes spoken commands, drives itself on a map 
 
 The AI agent is the centerpiece. I build it and measure it in simulation first. The car follows.
 
-Status: the plan was revised on 21 November 2026. ROS 2 and two simulators run on my PC. No agent, no eval, and no hardware exist yet.
+Status: stage 1 has started. The house world can load a house and measure a path. ROS 2 and two simulators run on my PC. No agent, no eval, and no hardware exist yet.
 
 ![A camera view inside a simulated house: a dining table with chairs, a refrigerator, and a waste bin](docs/images/ai2thor-first-frame.png)
 
@@ -66,8 +66,8 @@ bash scripts/verify-ros.sh        # prove that the install works
 
 | Path | Content |
 | --- | --- |
-| `packages/core` | `car_core`: positions, named places, and the ports. A port is a small interface between the agent and the car. |
-| `packages/sim` | `car_sim`: a fake world in plain Python that implements the ports. The house world replaces it in stage 1. |
+| `packages/core` | `car_core`: positions, named places, the house types, and the ports. A port is a small interface between the agent and the car. |
+| `packages/sim` | `car_sim`: the loader for ProcTHOR houses and the path grid, which are the first parts of the house world. Also the first fake world, which the house world replaces in stage 1. |
 | `packages/agent` | `car_agent`: the tools that the LLM agent calls. |
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
 | `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. |

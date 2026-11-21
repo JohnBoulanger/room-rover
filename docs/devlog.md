@@ -2,6 +2,16 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first.
 
+## 2026-11-21 Stage 1 starts: the house model and the path grid
+
+- New code: the house types in `packages/core`, and in `packages/sim` the loader for ProcTHOR house records and a grid of 0.25 m cells that gives path lengths. Decision 0018 records the design.
+- Result: all 1,000 houses of the validation file load in 0.6 seconds. Each room can be reached in 1,000 of 1,000 houses. The grid of one house builds in 1 ms at the median.
+- Failure first: in the first run, one room could not be reached in 3 of the 1,000 houses. A wall ran exactly through a line of cell centres, and no step crossed the door there. The crossing rule is corrected and a test holds the case.
+- Door positions: the house record does not say from which end of a wall a door hole is measured. A comparison with AI2-THOR for 30 doors settled it: one rule matched 30 of 30, and the other three matched 19, 15, and 4.
+- Known gap: the grid ignores furniture. For one house of 7 rooms it has 1,951 free cells, and AI2-THOR reports 1,083 positions that its agent can reach.
+- The checks pass with 111 tests. A review subagent found no correctness defect and three weak tests, which are now stronger.
+- Not done in stage 1: the car in the house, the `look_around` result, the three baselines, the eval runner, and the 2D replay.
+
 ## 2026-11-21 Audit, a new plan, and the 3D simulator test
 
 - Audit of the repository: it had 93 lines of agent code and 378 lines of repository rule tests. No model was called anywhere, and no eval existed. The old roadmap put the search task on the real car on 7 February 2027.

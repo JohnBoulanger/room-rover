@@ -1,0 +1,3 @@
+procthor_sample.jsonl holds three houses from the ProcTHOR-10K dataset, validation split, lines 7, 3, and 1 of val.jsonl.gz.
+Source: https://github.com/allenai/procthor-10k, Allen Institute for AI, Apache License 2.0.
+Changes: each record keeps only the rooms, walls, doors, and objects, and in them only the ids, the room types, the corner points, the door holes, and the positions. All other fields are removed.
