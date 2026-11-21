@@ -1,6 +1,6 @@
 # Dev log
 
-Short entries: the date, what happened, the numbers, and what failed. The newest entry is first.
+Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
 ## 2026-11-21 Stage 1 starts: the house model and the path grid
 
@@ -49,3 +49,4 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 - Decisions 0001 to 0007: hybrid navigation, proven parts with an own chassis, ROS 2 Jazzy, a fake world for tests, no motor access for the agent, a cloud model with a local detector, and a proposal for the motor firmware.
 - The repository was set up with tests, lint, and CI. The car code runs in a fake world without hardware.
 - Expected hard parts: speech recognition on a moving robot, the search task, and odometry drift.
+- No picture: this entry is a plan, and nothing was built.

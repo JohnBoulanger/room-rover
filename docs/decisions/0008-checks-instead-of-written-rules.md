@@ -28,6 +28,8 @@ So I moved each rule that a tool can check out of CLAUDE.md and into a tool:
 2. `test_home_data_stays_out_of_the_repository` lists the files that git tracks or would track. It fails on map and bag files anywhere, and on image, audio, and video files outside `docs/images/`.
 3. A Stop hook in `.claude/settings.json` runs `uv run poe check` when the agent tries to end its turn. If the check fails, the agent gets the errors and must continue. The script is `scripts/claude_stop_check.py`.
 
+Added on 21 November 2026: two more checks in `tests/test_repo_rules.py`. `test_every_dev_log_entry_has_a_picture_or_says_why_not` fails when a dev log entry has no picture and no line "No picture:" with a reason. `test_every_picture_link_points_to_a_file` fails on a picture link to a file that does not exist. I asked for a picture with each result, and a written rule for that was already missed once.
+
 ## The result
 
 - I removed 5 comments from the Python code. The facts from them are now in units such as `Metres` and `Seconds`, in tests, and in `docs/conventions.md`. Three `# pyright: ignore` comments stay, because they are instructions to a tool.

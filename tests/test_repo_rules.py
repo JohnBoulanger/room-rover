@@ -106,6 +106,17 @@ DECISION_PARTS_MESSAGE = (
     "Decision, and Options that lost, in that order. Then each record says what lost and why."
 )
 
+DEVLOG_FILE = DOCS_FOLDER / "devlog.md"
+DEVLOG_ENTRY_HEADING = re.compile(r"## [0-9]{4}-[0-9]{2}-[0-9]{2} \S.*")
+PICTURE_LINK = re.compile(r"!\[[^\]]*\]\((?P<target>[^)\s]+)\)")
+NO_PICTURE_LINE = re.compile(r"(- )?No picture: \S.*")
+DEVLOG_PICTURE_MESSAGE = (
+    "Each dev log entry shows its result with a picture from docs/images/. Draw the picture from "
+    "the real data or the real run, and look at it before you link it. When an entry has nothing "
+    "to show, add the line 'No picture: <reason>.'"
+)
+BROKEN_PICTURE_MESSAGE = "A picture link points to a file that does not exist."
+
 
 def load_toml(path: Path) -> dict[str, Any]:
     with path.open("rb") as file:
@@ -312,6 +323,33 @@ def decision_problems(path: Path) -> list[str]:
     return problems
 
 
+def devlog_entries() -> dict[str, list[str]]:
+    entries: dict[str, list[str]] = {}
+    entry: list[str] | None = None
+    for line in DEVLOG_FILE.read_text(encoding="utf-8-sig").splitlines():
+        if DEVLOG_ENTRY_HEADING.fullmatch(line):
+            entry = entries.setdefault(line, [])
+        elif entry is not None:
+            entry.append(line)
+    return entries
+
+
+def has_picture_or_reason(entry: list[str]) -> bool:
+    return any(
+        PICTURE_LINK.search(line) is not None or NO_PICTURE_LINE.fullmatch(line) is not None
+        for line in entry
+    )
+
+
+def picture_links() -> list[tuple[Path, str]]:
+    documents = [REPO_ROOT / "README.md", *sorted(DOCS_FOLDER.rglob("*.md"))]
+    return [
+        (document, link.group("target"))
+        for document in documents
+        for link in PICTURE_LINK.finditer(document.read_text(encoding="utf-8-sig"))
+    ]
+
+
 def test_every_python_dependency_has_a_reason() -> None:
     used = direct_python_dependencies()
     documented = set(stack_section("python"))
@@ -376,3 +414,19 @@ def test_every_decision_has_the_required_parts() -> None:
         for problem in decision_problems(path)
     ]
     assert problems == [], f"{DECISION_PARTS_MESSAGE} Found: {problems}"
+
+
+def test_every_dev_log_entry_has_a_picture_or_says_why_not() -> None:
+    entries = devlog_entries()
+    missing = [heading for heading, entry in entries.items() if not has_picture_or_reason(entry)]
+    assert entries, "The dev log has no dated entries."
+    assert missing == [], f"{DEVLOG_PICTURE_MESSAGE} Missing: {missing}"
+
+
+def test_every_picture_link_points_to_a_file() -> None:
+    broken = [
+        f"{repo_path(document)}: {target}"
+        for document, target in picture_links()
+        if not (document.parent / target).is_file()
+    ]
+    assert broken == [], f"{BROKEN_PICTURE_MESSAGE} Found: {broken}"
