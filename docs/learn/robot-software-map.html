@@ -252,7 +252,7 @@
     white-space: nowrap;
   }
   .jump a:hover { border-color: var(--accent); color: var(--accent); }
-  .mode.wrap { flex-wrap: wrap; }
+  .mode.multi { flex-wrap: wrap; }
 
   .stack { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
   .layer {
@@ -380,7 +380,7 @@
     <h2 id="bp-title">The big picture</h2>
     <p class="section-note">Five layers. A task goes down, and results come back up. Only the bottom layer changes between the three simulators and the real car. Select a bottom layer.</p>
     <div class="mode-row">
-      <div class="mode wrap" role="group" aria-label="Which world is the bottom layer">
+      <div class="mode multi" role="group" aria-label="Which world is the bottom layer">
         <button type="button" id="world-house" data-world="house" aria-pressed="true">House world</button>
         <button type="button" id="world-thor" data-world="thor" aria-pressed="false">Rendered 3D</button>
         <button type="button" id="world-gazebo" data-world="gazebo" aria-pressed="false">Gazebo</button>
@@ -402,7 +402,7 @@
         <li class="layer">
           <b>3 Tools</b>
           <span>The only things that the model can ask for.</span>
-          <div class="toolchips"><code>go_to</code><code>look_around</code><code>inspect</code><code>recall</code><code>say</code><code>report_found</code></div>
+          <div class="toolchips"><code>go_to</code><code>look_around</code><code>inspect</code><code>recall</code><code>say</code><code>report_found</code><code>give_up</code></div>
         </li>
         <li class="layer ports"><b>4 Ports</b><span>Small interfaces. The agent cannot see what is below this line, and it cannot command the motors.</span></li>
         <li class="layer swap" id="bp-world" data-sim="true"><b id="bp-world-name"></b><span id="bp-world-role"></span></li>
@@ -465,9 +465,9 @@
       <text class="map-dist" x="218" y="88" text-anchor="middle">9 m</text>
       <circle class="map-target" cx="322" cy="72" r="5"></circle>
       <text class="map-dist" x="322" y="60" text-anchor="end">remote</text>
-      <text class="map-dist" x="170" y="126" text-anchor="middle">car starts here</text>
+      <text class="map-dist" x="180" y="70" text-anchor="start">car starts here</text>
     </svg>
-    <p class="prose">Each room connects to the hall only. The remote control is in the living room, so the shortest path is 9 m.</p>
+    <p class="prose">This is a smaller house than the one in the search above. Each room connects to the hall only. The remote control is in the living room, so the shortest path is 9 m.</p>
     <div class="table-wrap">
       <table>
         <thead><tr><th>Searcher</th><th>Its rule</th><th>Rooms in order</th><th>Metres driven</th><th>Path efficiency</th></tr></thead>
@@ -513,7 +513,7 @@
       </div>
       <figure>
         <img id="thor-frame" src="ai2thor-first-frame.png" width="640" height="480" alt="A camera view inside a simulated house: a dining table with four chairs, a refrigerator, and a waste bin on a tiled floor.">
-        <figcaption>Measured: the first camera frame from level 2. The house world of level 1 holds this same house as plain data.</figcaption>
+        <figcaption>Measured: the first camera frame from level 2. The house world of level 1 will hold this same house as plain data.</figcaption>
       </figure>
     </div>
     <p class="prose"><b>Options that lost.</b> Habitat with scanned houses is the benchmark of most research papers, but it has no Windows support and its scans need a licence. Gazebo alone runs in real time, so hundreds of searches would take hours.</p>
@@ -583,7 +583,7 @@
         <thead><tr><th>Metric</th><th>Meaning</th><th>Example</th></tr></thead>
         <tbody>
           <tr><td>Success rate</td><td>The share of trials with the correct object at the correct place.</td><td class="num">35 of 50 = 70%</td></tr>
-          <tr><td>Path efficiency (SPL)</td><td>0 on a failure. On a success: the shortest path divided by the path that the car drove.</td><td class="num">6 m / 21 m = 0.29</td></tr>
+          <tr><td>Path efficiency (SPL)</td><td>0 on a failure. On a success: the shortest path divided by the path that the car drove. It is never above 1.</td><td class="num">6 m / 21 m = 0.29</td></tr>
           <tr><td>Reliability (pass^k)</td><td>The chance that all k trials of a task succeed.</td><td class="num">0.75 x 0.75 x 0.75 = 42%</td></tr>
           <tr><td>False-find rate</td><td>The share of trials where the agent said "found" and was wrong.</td><td class="num">3 of 50 = 6%</td></tr>
           <tr><td>Cost</td><td>US dollars for each task, computed from the tokens.</td><td class="num">tokens x price</td></tr>
@@ -591,7 +591,7 @@
         </tbody>
       </table>
     </div>
-    <p class="prose"><b>Money.</b> The cap for model calls is US$50 for each month. The eval runner prints a cost estimate before a run and stops at a hard limit. A single run above US$10 needs your approval. Stage 1 costs nothing, because it has no model.</p>
+    <p class="prose"><b>Money.</b> The cap for model calls is US$50 for each month. The eval runner prints a cost estimate before a run and stops at a hard limit. A single run above US$10 needs your approval. One full run on the larger model, Claude Sonnet 5.5, is estimated at about US$90. That is above the cap, so the larger model runs on a sample of the tasks, unless you raise the cap for one month. Stage 1 costs nothing, because it has no model.</p>
     <p class="prose"><b>Honest results.</b> A result where the model does not beat nearest-first is possible. The dev log reports it as it is.</p>
   </section>
 
@@ -1347,7 +1347,7 @@
       call: "inspect(\"remote control on the sofa\")  ->  not a remote control: a phone",
       why: "This is recovery from a false detection. Without inspect, the agent reports a wrong find.",
       write: "False find: the agent says \"found\" and is wrong.",
-      belief: [10, 50, 28, 12],
+      belief: [10, 46, 26, 18],
       at: 0,
       note: "Down for the living room. The car looked there and the candidate was wrong.",
     },
@@ -1358,7 +1358,7 @@
       call: "go_to(\"bedroom\")  ->  arrived, 12 m, 24 s",
       why: "The belief stops a second search of the same room.",
       write: "Search the most probable place first.",
-      belief: [10, 50, 28, 12],
+      belief: [10, 46, 26, 18],
       at: 1,
       note: "No change. The car only moved.",
     },

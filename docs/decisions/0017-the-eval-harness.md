@@ -29,7 +29,7 @@ The metrics:
 | Cost | US dollars for each task, computed from the tokens. |
 | Latency | Time in model calls and simulated drive time, for each task. |
 
-The cap for model calls is US$50 for each month. The eval runner prints a cost estimate before a run and stops at a hard limit. I approve each single run that can cost more than US$10.
+The cap for model calls is US$50 for each month. The eval runner prints a cost estimate before a run and stops at a hard limit. I approve each single run that can cost more than US$10. My estimate for one full run on Claude Sonnet 5.5 is about US$90, which is above the cap. So the larger model runs on a sample of the tasks, unless I raise the cap for one month. The estimate is not a measurement: it assumes 600 searches at 60,000 input tokens each.
 
 ## Options that lost
 

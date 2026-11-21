@@ -32,4 +32,4 @@ Coding agents write all other code: the simulators, the adapters, the replay vie
 
 ## How I explain it
 
-I wrote the prompt, the tools, and the graders, because those are the decisions. I directed coding agents for the rest, and I can read what they wrote.
+I write the prompt, the tools, and the graders, because those are the decisions. I direct coding agents for the rest, and I must be able to read what they write.

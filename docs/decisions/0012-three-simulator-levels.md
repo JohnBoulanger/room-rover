@@ -10,7 +10,7 @@ Where does the search agent run, and where is it measured, before the real car e
 
 Three levels, built in this order. Each level answers a different question.
 
-1. **House world.** A plain Python program on the ProcTHOR-10K house data, with a 2D replay in the browser. It answers "does the agent decide well?" It runs hundreds of searches with no simulator program and no GPU.
+1. **House world.** A plain Python program on the ProcTHOR-10K house data, with a 2D replay in the browser. It answers "does the agent decide well?" It is designed to run hundreds of searches with no simulator program and no GPU. It is not built yet.
 2. **Rendered 3D.** The same houses in the AI2-THOR simulator, with a first-person camera. It answers "does perception work on images?" A real object detector and a Claude image check run here.
 3. **Gazebo with Nav2.** The simulated car with the real navigation software. It answers "will this drive on hardware?"
 

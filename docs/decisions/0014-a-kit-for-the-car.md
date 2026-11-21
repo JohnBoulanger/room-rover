@@ -26,4 +26,4 @@ The kit is not chosen yet. I choose it when the Gazebo stage starts, because the
 
 ## How I explain it
 
-I moved my effort to the part that matters for the jobs that I want. The car is the stage, and the agent is the act. I can still explain the kit down to the motor power, because I studied it.
+I moved my effort to the part that matters for the jobs that I want. The car is the stage, and the agent is the act. I must still be able to explain the kit down to the motor power. The learning pages are how I get there.

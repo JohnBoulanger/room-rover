@@ -8,7 +8,7 @@ Which software runs the agent loop? The agent loop is the code that sends the ta
 
 ## Decision
 
-Two steps.
+Two steps. Neither is built yet.
 
 1. I write a minimal loop of about 100 lines with no framework. It is a study. It calls the model, runs one tool in the house world, and repeats.
 2. The real agent runs on Strands Agents, with Claude on Amazon Bedrock.
@@ -43,7 +43,7 @@ Read on 21 November 2026.
 
 ## How I explain it
 
-I built the loop by hand first, so I know what a framework does inside. Then I moved to Strands for the parts that are work but not insight: traces, history, hooks, and the link to Bedrock.
+I build the loop by hand first, so that I know what a framework does inside. Then I move to Strands for the parts that are work but not insight: traces, history, hooks, and the link to Bedrock.
 
 ## Sources
 
