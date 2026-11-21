@@ -1,0 +1,4 @@
+#!/bin/sh
+# Runs every check before a commit. Turn the hook on with: uv run poe setup
+uv run poe check
+exit $?

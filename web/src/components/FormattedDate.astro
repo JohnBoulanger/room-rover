@@ -1,0 +1,12 @@
+---
+import { formatDate, isoDate } from "../lib/dates";
+
+interface Props {
+  date: Date;
+  style?: "short" | "long";
+}
+
+const { date, style = "short" } = Astro.props;
+---
+
+<time datetime={isoDate(date)}>{formatDate(date, style)}</time>

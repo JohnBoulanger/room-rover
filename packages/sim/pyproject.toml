@@ -1,0 +1,13 @@
+[project]
+name = "car-sim"
+version = "0.0.0"
+description = "Deterministic fake world that stands in for the car in tests."
+requires-python = ">=3.12,<3.13"
+dependencies = ["car-core"]
+
+[tool.uv.sources]
+car-core = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

@@ -1,0 +1,215 @@
+---
+import EntryList from "../components/EntryList.astro";
+import FormattedDate from "../components/FormattedDate.astro";
+import MilestoneList from "../components/MilestoneList.astro";
+import StatusLabel from "../components/StatusLabel.astro";
+import {
+  activeMilestone,
+  finalMilestone,
+  milestones,
+} from "../data/milestones";
+import Base from "../layouts/Base.astro";
+import { getLogEntries } from "../lib/content";
+import { parseIsoDate } from "../lib/dates";
+import { site } from "../site.config";
+
+const lede =
+  "A small robot car for my home. It takes spoken commands, drives itself on a map of the rooms, and searches for things such as my dog.";
+
+const active = activeMilestone();
+const final = finalMilestone();
+const latest = (await getLogEntries()).slice(0, 3);
+
+const parts = [
+  {
+    name: "Car",
+    text: "A Raspberry Pi 5 runs ROS 2 Jazzy. A lidar builds the map. Nav2 plans the paths, limits the speed, and stops for obstacles.",
+  },
+  {
+    name: "Agent",
+    text: "A Strands agent chooses goals through a small set of tools. It cannot command the motors.",
+  },
+  {
+    name: "Models",
+    text: "Claude on Amazon Bedrock makes the decisions and checks images. An object detector runs on a local GPU.",
+  },
+] as const;
+
+const rules = [
+  {
+    name: "Simulation first.",
+    text: "Every behaviour runs and is tested on a PC without the car.",
+  },
+  {
+    name: "Measured.",
+    text: "Each task has an eval that reports success rate, time, and cost.",
+  },
+  {
+    name: "Explained.",
+    text: "Every design choice has a decision record. Every part has an explainer.",
+  },
+] as const;
+---
+
+<Base title={site.name} description={lede} wide>
+  <header class="intro">
+    <h1>{site.name}</h1>
+    <p class="lede">{lede}</p>
+    {active !== undefined && (
+      <p class="status-line">
+        <StatusLabel status="active" emphasis />
+        <span class="mono">{active.id}</span>
+        <span>{active.title}</span>
+        <span class="due">
+          due <FormattedDate date={parseIsoDate(active.due)} />
+        </span>
+      </p>
+    )}
+  </header>
+
+  <section aria-labelledby="first-version">
+    <h2 id="first-version">First version</h2>
+    {final !== undefined && (
+      <p class="note">
+        Target: <FormattedDate date={parseIsoDate(final.due)} style="long" />
+      </p>
+    )}
+    <ul class="tasks">
+      <li>
+        <q>Go to the kitchen.</q> The car drives there on a saved map and says
+        that it arrived.
+      </li>
+      <li>
+        <q>Find my dog.</q> The car visits search points in each room, detects
+        the dog, and says which room.
+      </li>
+      <li>Each task has a measured success rate, time, and cost.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="how-it-works">
+    <h2 id="how-it-works">How it works</h2>
+    <dl class="parts">
+      {parts.map((part) => (
+        <div>
+          <dt>{part.name}</dt>
+          <dd>{part.text}</dd>
+        </div>
+      ))}
+    </dl>
+    <p class="more">
+      <a href="/how-it-works/">All explainers</a>
+    </p>
+  </section>
+
+  <section aria-labelledby="rules">
+    <h2 id="rules">Rules of the build</h2>
+    <ol class="rules">
+      {rules.map((rule) => (
+        <li>
+          <strong>{rule.name}</strong> {rule.text}
+        </li>
+      ))}
+    </ol>
+    <p class="more">
+      <a href="/decisions/">All decision records</a>
+    </p>
+  </section>
+
+  <section aria-labelledby="roadmap">
+    <h2 id="roadmap">Roadmap</h2>
+    <MilestoneList milestones={milestones} />
+  </section>
+
+  <section aria-labelledby="latest">
+    <h2 id="latest">Latest log entries</h2>
+    <EntryList entries={latest} headingLevel={3} />
+    <p class="more">
+      <a href="/log/">Full log</a>
+    </p>
+  </section>
+</Base>
+
+<style>
+  .intro {
+    padding-bottom: var(--space-6);
+  }
+
+  h1 {
+    font-family: var(--font-mono);
+    font-weight: 400;
+  }
+
+  .lede {
+    margin-top: var(--space-4);
+    font-size: var(--text-lg);
+    max-width: var(--measure);
+  }
+
+  .status-line {
+    margin-top: var(--space-5);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+  }
+
+  .due {
+    color: var(--ink-muted);
+  }
+
+  section {
+    border-top: var(--hairline);
+    padding-block: var(--space-6);
+  }
+
+  section > h2 {
+    font-size: var(--text-lg);
+    margin-bottom: var(--space-4);
+  }
+
+  .note {
+    color: var(--ink-muted);
+    margin-top: calc(-1 * var(--space-3));
+    margin-bottom: var(--space-4);
+  }
+
+  .tasks,
+  .rules {
+    padding-left: 1.5rem;
+    max-width: var(--measure);
+  }
+
+  .tasks li + li,
+  .rules li + li {
+    margin-top: var(--space-2);
+  }
+
+  .tasks li::marker,
+  .rules li::marker {
+    color: var(--ink-muted);
+  }
+
+  .parts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: var(--space-5);
+  }
+
+  dt {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+    padding-bottom: var(--space-1);
+    border-bottom: var(--hairline);
+    margin-bottom: var(--space-2);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  .more {
+    margin-top: var(--space-4);
+  }
+</style>

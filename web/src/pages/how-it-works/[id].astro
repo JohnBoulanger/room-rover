@@ -1,0 +1,90 @@
+---
+import type { GetStaticPaths } from "astro";
+import { getCollection, render } from "astro:content";
+import FormattedDate from "../../components/FormattedDate.astro";
+import Prose from "../../components/Prose.astro";
+import QuestionList from "../../components/QuestionList.astro";
+import StatusLabel from "../../components/StatusLabel.astro";
+import Base from "../../layouts/Base.astro";
+import type { ExplainerEntry } from "../../lib/content";
+
+export const getStaticPaths = (async () => {
+  const entries = await getCollection("explainers");
+  return entries.map((entry) => ({
+    params: { id: entry.id },
+    props: { entry },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  entry: ExplainerEntry;
+}
+
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+---
+
+<Base title={data.title} description={data.summary}>
+  <article>
+    <header>
+      <p class="label">
+        <a href="/how-it-works/">How it works</a> / {data.area}
+      </p>
+      <h1>
+        {data.title}
+        {data.status === "draft" && (
+          <>
+            {" "}
+            <StatusLabel status="Draft" />
+          </>
+        )}
+      </h1>
+      <p class="summary">{data.summary}</p>
+      <p class="label">
+        Updated <FormattedDate date={data.updated} />
+      </p>
+    </header>
+
+    <Prose>
+      <Content />
+    </Prose>
+
+    <section aria-labelledby="questions">
+      <h2 id="questions">Questions I must be able to answer</h2>
+      <QuestionList questions={data.questions} />
+    </section>
+  </article>
+</Base>
+
+<style>
+  header {
+    margin-bottom: var(--space-6);
+  }
+
+  h1 {
+    margin-top: var(--space-2);
+  }
+
+  h1 :global(.status) {
+    vertical-align: middle;
+    font-weight: 400;
+  }
+
+  .summary {
+    margin-block: var(--space-3);
+    font-size: var(--text-lg);
+    max-width: var(--measure);
+  }
+
+  section {
+    margin-top: var(--space-7);
+    padding-top: var(--space-5);
+    border-top: var(--hairline);
+  }
+
+  section h2 {
+    font-size: var(--text-lg);
+    margin-bottom: var(--space-4);
+  }
+</style>

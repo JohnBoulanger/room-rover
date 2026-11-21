@@ -1,0 +1,125 @@
+---
+import type { GetStaticPaths } from "astro";
+import { render } from "astro:content";
+import AlternativesTable from "../../components/AlternativesTable.astro";
+import FormattedDate from "../../components/FormattedDate.astro";
+import Prose from "../../components/Prose.astro";
+import StatusLabel from "../../components/StatusLabel.astro";
+import Base from "../../layouts/Base.astro";
+import {
+  decisionNumber,
+  getDecisions,
+  type DecisionEntry,
+} from "../../lib/content";
+
+export const getStaticPaths = (async () => {
+  const entries = await getDecisions();
+  return entries.map((entry) => ({
+    params: { id: entry.id },
+    props: { entry },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  entry: DecisionEntry;
+}
+
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+---
+
+<Base
+  title={`${decisionNumber(entry)} ${data.title}`}
+  description={data.question}
+>
+  <article>
+    <header>
+      <p class="label">
+        <a href="/decisions/">Decisions</a> /{" "}
+        <span class="mono">{decisionNumber(entry)}</span>
+      </p>
+      <h1>{data.title}</h1>
+      <p class="meta">
+        <StatusLabel
+          status={data.status}
+          emphasis={data.status === "accepted"}
+        />
+        <span class="label">{data.area}</span>
+        <FormattedDate date={data.date} />
+      </p>
+      {data.supersededBy !== undefined && (
+        <p class="superseded">
+          Superseded by{" "}
+          <a href={`/decisions/${data.supersededBy}/`}>{data.supersededBy}</a>.
+        </p>
+      )}
+    </header>
+
+    <section aria-labelledby="question">
+      <h2 id="question" class="label">
+        Question
+      </h2>
+      <p class="statement">{data.question}</p>
+    </section>
+
+    <section aria-labelledby="decision">
+      <h2 id="decision" class="label">
+        Decision
+      </h2>
+      <p class="statement">{data.decision}</p>
+    </section>
+
+    <section aria-labelledby="alternatives">
+      <h2 id="alternatives" class="label">
+        Options that lost
+      </h2>
+      <AlternativesTable alternatives={data.alternatives} />
+    </section>
+
+    <Prose>
+      <Content />
+    </Prose>
+  </article>
+</Base>
+
+<style>
+  header {
+    margin-bottom: var(--space-6);
+  }
+
+  h1 {
+    margin-top: var(--space-2);
+  }
+
+  .meta {
+    margin-top: var(--space-4);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2) var(--space-4);
+  }
+
+  .meta time {
+    color: var(--ink-muted);
+  }
+
+  .superseded {
+    margin-top: var(--space-3);
+  }
+
+  section {
+    border-top: var(--hairline);
+    padding-block: var(--space-4) var(--space-5);
+  }
+
+  section h2 {
+    font-weight: 400;
+    margin-bottom: var(--space-2);
+  }
+
+  .statement {
+    font-size: var(--text-lg);
+    max-width: var(--measure);
+  }
+</style>

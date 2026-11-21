@@ -1,0 +1,67 @@
+# Every direct dependency and the reason for it. tests/test_repo_rules.py keeps this file in sync.
+
+[python.ruff]
+why = "Formats the Python code and runs hundreds of lint rules in one fast tool. It replaces black, isort, and flake8 with one config."
+
+[python.pyright]
+why = "Checks the Python types in strict mode. It proves that the sim adapters match the car_core ports before any code runs."
+
+[python.pytest]
+why = "Runs the tests. It is the standard Python test runner and its plain assert statements keep the tests easy to read."
+
+[python.pytest-cov]
+why = "Measures test coverage while pytest runs and fails the run when line or branch coverage drops below 95 percent."
+
+[python.pytest-socket]
+why = "Blocks network sockets during tests. The tests must run on a PC with no car and no network, so a test that tries to connect fails."
+
+[python.import-linter]
+why = "Checks which packages may import which. It keeps car_core free of adapters and stops car_agent from importing ROS or hardware modules."
+
+[python.poethepoet]
+why = "Defines the project tasks such as check and format in pyproject.toml. One command runs the same checks on Windows, Linux, and CI."
+
+[web.astro]
+why = "Builds the static website from pages and Markdown files. It checks the frontmatter of every entry against a schema, so a missing field fails the build."
+
+[web."@astrojs/rss"]
+why = "Makes the RSS feed of the dev log."
+
+[web."@fontsource/ibm-plex-sans"]
+why = "Holds the text font files. The site serves its own fonts and loads nothing from another server."
+
+[web."@fontsource/ibm-plex-mono"]
+why = "Holds the mono font for dates, ids, and labels. The site serves it in the same way."
+
+[web."@astrojs/check"]
+why = "Runs astro check, which checks the types in .astro and .ts files and checks the content against its schema."
+
+[web.typescript]
+why = "The TypeScript compiler. astro check and typescript-eslint both use it. It stays below 6.1 because typescript-eslint needs that."
+
+[web."@types/node"]
+why = "Type definitions for Node. The site config reads an environment variable and the tests read files."
+
+[web.eslint]
+why = "Runs the lint rules for the website code and fails on any warning."
+
+[web.typescript-eslint]
+why = "Adds the strict TypeScript lint rules, for example no use of the any type."
+
+[web.eslint-plugin-astro]
+why = "Lets ESLint read .astro files and adds the Astro rules and the accessibility rule set."
+
+[web.eslint-plugin-jsx-a11y-x]
+why = "The accessibility rules that eslint-plugin-astro uses, for example that an image has alt text. This version works with ESLint 10."
+
+[web.prettier]
+why = "Formats the website code and Markdown, and fails the check when a file is not formatted."
+
+[web.prettier-plugin-astro]
+why = "Lets Prettier format .astro files."
+
+[web.vitest]
+why = "Runs the website tests: file names, decision numbering, and milestone rules."
+
+[web.yaml]
+why = "Reads the frontmatter of content files in the tests, so a test can compare it with the file name."

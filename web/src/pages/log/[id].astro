@@ -1,0 +1,99 @@
+---
+import type { GetStaticPaths } from "astro";
+import { render } from "astro:content";
+import FormattedDate from "../../components/FormattedDate.astro";
+import Prose from "../../components/Prose.astro";
+import TagList from "../../components/TagList.astro";
+import { milestoneById } from "../../data/milestones";
+import Base from "../../layouts/Base.astro";
+import { getLogEntries, type LogEntry } from "../../lib/content";
+
+export const getStaticPaths = (async () => {
+  const entries = await getLogEntries();
+  return entries.map((entry) => ({
+    params: { id: entry.id },
+    props: { entry },
+  }));
+}) satisfies GetStaticPaths;
+
+interface Props {
+  entry: LogEntry;
+}
+
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const milestone =
+  entry.data.milestone === undefined
+    ? undefined
+    : milestoneById(entry.data.milestone);
+---
+
+<Base title={entry.data.title} description={entry.data.summary}>
+  <article>
+    <header>
+      <p class="label">
+        <a href="/log/">Dev log</a>
+      </p>
+      <h1>{entry.data.title}</h1>
+      <dl class="meta">
+        <div>
+          <dt>Date</dt>
+          <dd>
+            <FormattedDate date={entry.data.date} />
+          </dd>
+        </div>
+        {milestone !== undefined && (
+          <div>
+            <dt>Milestone</dt>
+            <dd>
+              <span class="mono">{milestone.id}</span> {milestone.title}
+            </dd>
+          </div>
+        )}
+        {entry.data.hours !== undefined && (
+          <div>
+            <dt>Hours</dt>
+            <dd class="mono">{entry.data.hours}</dd>
+          </div>
+        )}
+        {entry.data.draft && (
+          <div>
+            <dt>Status</dt>
+            <dd class="mono">draft</dd>
+          </div>
+        )}
+      </dl>
+      <TagList tags={entry.data.tags} />
+    </header>
+    <Prose>
+      <Content />
+    </Prose>
+  </article>
+</Base>
+
+<style>
+  header {
+    margin-bottom: var(--space-6);
+  }
+
+  h1 {
+    margin-top: var(--space-2);
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-5);
+    margin-block: var(--space-4) var(--space-2);
+  }
+
+  .meta dt {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--ink-muted);
+  }
+
+  .meta dd {
+    margin: 0;
+  }
+</style>

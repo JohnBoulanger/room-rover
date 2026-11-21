@@ -1,0 +1,166 @@
+[project]
+name = "ai-car"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+car-core = { workspace = true }
+car-sim = { workspace = true }
+car-agent = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "car-agent",
+    "car-core",
+    "car-sim",
+    "import-linter>=2.17",
+    "poethepoet>=0.49.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "pytest-socket>=0.8.1",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["web"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = [
+    # Docstrings are not required in this project.
+    "D",
+    # These two rules conflict with the ruff formatter.
+    "COM812",
+    "ISC001",
+    # Source files do not carry a copyright header.
+    "CPY",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = [
+    # pytest uses plain assert statements.
+    "S101",
+    # Tests compare results with literal expected values.
+    "PLR2004",
+    # Test directories are not packages; pytest imports them in importlib mode.
+    "INP001",
+]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"time.sleep".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+"time.time".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+"time.monotonic".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+"time.perf_counter".msg = "Take a Clock (car_core.ports) so the code also runs in simulated time."
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+include = ["packages", "tests"]
+venvPath = "."
+venv = ".venv"
+reportUnnecessaryTypeIgnoreComment = true
+
+[tool.pytest]
+# --cov takes an optional value. If it were the last item, it would swallow a test path
+# given on the command line, so it stays first.
+addopts = [
+    "--cov",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+    "--disable-socket",
+]
+strict_xfail = true
+filterwarnings = ["error"]
+testpaths = ["packages", "tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["car_core", "car_sim", "car_agent"]
+
+[tool.coverage.report]
+fail_under = 95
+show_missing = true
+
+[tool.importlinter]
+root_packages = ["car_core", "car_sim", "car_agent"]
+include_external_packages = true
+
+# The core holds the domain and the ports, so it must not depend on any adapter or caller.
+[[tool.importlinter.contracts]]
+name = "car_core does not import car_sim or car_agent"
+type = "forbidden"
+source_modules = ["car_core"]
+forbidden_modules = ["car_sim", "car_agent"]
+
+# The agent must work with any car, and the simulator must work without the agent.
+[[tool.importlinter.contracts]]
+name = "car_sim and car_agent are independent"
+type = "independence"
+modules = ["car_sim", "car_agent"]
+
+# An LLM agent must never command motors. It reaches the car only through car_core ports,
+# and Nav2 keeps the speed limit and the obstacle stop.
+[[tool.importlinter.contracts]]
+name = "car_agent does not import ROS or hardware modules"
+type = "forbidden"
+source_modules = ["car_agent"]
+forbidden_modules = [
+    "rclpy",
+    "geometry_msgs",
+    "nav_msgs",
+    "nav2_msgs",
+    "sensor_msgs",
+    "serial",
+    "RPi",
+    "gpiozero",
+    "smbus2",
+]
+
+[tool.poe.tasks.format]
+help = "Format the Python code and apply safe lint fixes."
+sequence = [
+    { cmd = "ruff format ." },
+    { cmd = "ruff check --fix ." },
+]
+
+[tool.poe.tasks.check-python]
+help = "Run all Python checks. Stop at the first failure."
+sequence = [
+    { cmd = "ruff format --check ." },
+    { cmd = "ruff check ." },
+    { cmd = "pyright" },
+    { cmd = "lint-imports" },
+    { cmd = "pytest" },
+]
+
+# npm tasks use the simple executor. The default uv executor starts commands with "uv run",
+# which cannot find npm.cmd on Windows.
+[tool.poe.tasks.check-web]
+help = "Run the website checks."
+cmd = "npm --prefix web run check"
+executor = "simple"
+
+[tool.poe.tasks.check]
+help = "Run all checks for Python and the website."
+sequence = [
+    { ref = "check-python" },
+    { ref = "check-web" },
+]
+
+[tool.poe.tasks.setup]
+help = "Install the website dependencies and turn on the git hooks."
+sequence = [
+    { cmd = "npm --prefix web ci", executor = "simple" },
+    { cmd = "git config core.hooksPath .githooks" },
+]
