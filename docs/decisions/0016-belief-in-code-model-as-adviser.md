@@ -24,6 +24,8 @@ The task kinds, in the order that I build them: find one object, find several ob
 - **Fixed rules only, with no model.** Rules such as "nearest room first" cannot use common sense about where objects are, and they cannot answer a question from memory. They stay in the project as baselines.
 - **A vision-language model scores each direction from camera images at each step.** The VLFM method does this and reports 52.5% success on the HM3D houses. It needs an image at each step. The house world has no images. I look at this again at the rendered 3D level.
 
+- **The car searches a home that it does not know.** Research methods such as VLFM do this: the car explores toward the border of the area that it has seen. It is a harder task, and it does not match a home robot, which lives in one home and makes its map once. Nav2 also needs a map before it can plan a path. So the car knows the floor map, the named areas, and the large furniture before a search, and it does not know where the small objects are. An unknown home can come back later as one more task kind.
+
 ## What follows from the data
 
 - The car has no arm. An object inside closed furniture is not a valid target.
