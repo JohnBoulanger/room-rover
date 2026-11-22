@@ -11,6 +11,7 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 - Known gap: the grid ignores furniture. For one house of 7 rooms it has 1,951 free cells, and AI2-THOR reports 1,083 positions that its agent can reach.
 - The checks pass with 111 tests. A review subagent found no correctness defect and three weak tests, which are now stronger.
 - The picture below is drawn from the real data structures: the rooms, the openings, the objects, and the distances of the grid.
+- The project map is now one short page of notes, `docs/learn/project-map.html`: the five layers, the main idea, the nine stages, and ten words. The first long version took too long to copy by hand. The car software page, `docs/learn/robot-software-map.html`, is again a page of its own for stages 6 and 7.
 - Not done in stage 1: the car in the house, the `look_around` result, the three baselines, the eval runner, and the 2D replay.
 
 ![A floor plan of a house with coloured grid cells, orange openings, and a red path](images/house-grid-distances.png)

@@ -1,0 +1,414 @@
+<title>AI Car Project Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: one short column for one page of hand-written notes. The architecture is a stack of five
+     layers beside one detail card. Then the main idea, the nine stages as one table, and ten words. */
+  :root {
+    --paper: #fbfaf7;
+    --sunken: #f2f0ea;
+    --ink: #1c1b19;
+    --muted: #57544e;
+    --rule: #d8d4cb;
+    --accent: #1d5c86;
+    --accent-ink: #ffffff;
+    --tint: #e1ecf4;
+    --good: #2c6a3b;
+    --bad: #9a3324;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #161513;
+      --sunken: #1f1e1b;
+      --ink: #e8e5de;
+      --muted: #a9a59c;
+      --rule: #3a3834;
+      --accent: #8cbfe6;
+      --accent-ink: #10202c;
+      --tint: #1c2b37;
+      --good: #8fc79a;
+      --bad: #e7a092;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #161513;
+    --sunken: #1f1e1b;
+    --ink: #e8e5de;
+    --muted: #a9a59c;
+    --rule: #3a3834;
+    --accent: #8cbfe6;
+    --accent-ink: #10202c;
+    --tint: #1c2b37;
+    --good: #8fc79a;
+    --bad: #e7a092;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 58rem;
+    margin-inline: auto;
+    padding-block: 2rem 3.5rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+  h1, h2, h3, p, dl, dd, ol, ul, fieldset, legend { margin: 0; padding: 0; }
+  h1 { font-size: 1.85rem; line-height: 1.2; font-weight: 600; text-wrap: balance; }
+  h2 { font-size: 1.2rem; line-height: 1.3; font-weight: 600; }
+  h3 { font-size: 1rem; line-height: 1.3; font-weight: 600; }
+  button { font: inherit; color: inherit; }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  code { font: 500 0.85em/1.5 var(--mono); }
+
+  .label {
+    font: 500 0.7rem/1.4 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .intro { display: flex; flex-direction: column; gap: 0.5rem; }
+  .lede { font-size: 1.1rem; color: var(--muted); max-width: 38rem; }
+  .note { color: var(--muted); max-width: 40rem; }
+  .prose { max-width: 40rem; }
+  .section { display: flex; flex-direction: column; gap: 1rem; border-top: 1px solid var(--rule); padding-top: 1.5rem; }
+
+  .picker { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--muted); border-radius: 6px; overflow: hidden; align-self: flex-start; }
+  .picker button { border: 0; background: var(--paper); padding: 0.45rem 0.9rem; cursor: pointer; }
+  .picker button + button { border-left: 1px solid var(--muted); }
+  .picker button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+    gap: 1.5rem 2.5rem;
+    align-items: start;
+  }
+  .stack { list-style: none; display: flex; flex-direction: column; gap: 0.5rem; }
+  .layer {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.6rem 0.75rem;
+    background: var(--paper);
+    border: 1px solid var(--muted);
+    border-radius: 6px;
+  }
+  .layer > b { font-weight: 600; }
+  .layer > span { font-size: 0.9rem; line-height: 1.4; color: var(--muted); }
+  .layer.ports { background: var(--sunken); }
+  .layer.swap { background: var(--tint); border-color: var(--accent); }
+  .layer.swap[data-sim="true"] { border-style: dashed; }
+  .toolchips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .toolchips code { padding: 0 0.4rem; border: 1px solid var(--rule); border-radius: 4px; background: var(--sunken); }
+
+  .card {
+    background: var(--sunken);
+    border-radius: 6px;
+    padding: 1rem 1.25rem 1.2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    min-width: 0;
+  }
+  .card dl { display: flex; flex-direction: column; gap: 0.7rem; }
+  .card dd { max-width: 34rem; }
+
+  .two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem 2rem; align-items: start; }
+  .two-col > div { background: var(--sunken); border-radius: 6px; padding: 0.8rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+  ul.plain { padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.25rem; }
+
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 30rem; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.5rem 1rem 0.5rem 0; border-bottom: 1px solid var(--rule); }
+  th { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  td.num { font: 500 1rem/1.5 var(--mono); color: var(--accent); width: 2rem; }
+  td.name { font-weight: 600; white-space: nowrap; }
+  .flag { font: 500 0.7rem/1.7 var(--mono); padding: 0 0.45rem; border: 1px solid var(--good); border-radius: 4px; color: var(--good); white-space: nowrap; margin-left: 0.4rem; }
+  .flag.now { border-color: var(--accent); color: var(--accent); }
+
+  .words { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.8rem 2rem; }
+  .words dt { font-weight: 600; }
+  .words dd { color: var(--muted); }
+
+  .questions { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2rem; }
+  fieldset { border: 0; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+  legend { font-weight: 600; margin-bottom: 0.6rem; }
+  .options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .options button {
+    border: 1px solid var(--muted);
+    background: var(--paper);
+    border-radius: 6px;
+    padding: 0.35rem 0.8rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .options button.is-right { border-color: var(--good); color: var(--good); font-weight: 600; }
+  .options button.is-wrong { border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
+  .feedback { font-size: 0.95rem; color: var(--muted); min-height: 1.5rem; }
+
+  @media (max-width: 46rem) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+
+<main class="wrap">
+  <header class="intro">
+    <p class="label">ai-car · project map</p>
+    <h1>The project map</h1>
+    <p class="lede">A robot car that searches a home. The AI agent is the centerpiece, and it is built and measured in simulation first.</p>
+    <p class="note">This page is one page of notes: the architecture, the main idea, and the plan. A deeper page comes for each part when that part is built.</p>
+  </header>
+
+  <section class="section" aria-labelledby="arch-title">
+    <h2 id="arch-title">1. The architecture: five layers</h2>
+    <p class="note">A task goes down, and results come back up. Only the bottom layer changes between the simulators and the real car. Select a bottom layer.</p>
+    <div class="picker" role="group" aria-label="Which world is the bottom layer">
+      <button type="button" id="world-house" aria-pressed="true">House world</button>
+      <button type="button" id="world-thor" aria-pressed="false">Rendered 3D</button>
+      <button type="button" id="world-gazebo" aria-pressed="false">Gazebo</button>
+      <button type="button" id="world-car" aria-pressed="false">Real car</button>
+    </div>
+    <div class="layout">
+      <ol class="stack" aria-label="The five layers">
+        <li class="layer"><b>1 You</b><span>Speak or type a task: "Find the remote control."</span></li>
+        <li class="layer"><b>2 The agent</b><span>The model (Claude) picks the next step. Code around it runs the loop, holds the belief and the memory, and enforces the limits.</span></li>
+        <li class="layer">
+          <b>3 Tools</b>
+          <span>The only things that the model can ask for.</span>
+          <div class="toolchips"><code>go_to</code><code>look_around</code><code>inspect</code><code>recall</code><code>say</code><code>report_found</code></div>
+        </li>
+        <li class="layer ports"><b>4 Ports</b><span>Small interfaces. The agent cannot see below this line, and it cannot command the motors.</span></li>
+        <li class="layer swap" id="world-layer" data-sim="true"><b id="world-name"></b><span id="world-role"></span></li>
+      </ol>
+      <aside class="card" aria-live="polite">
+        <p class="label">Bottom layer</p>
+        <h3 id="card-name"></h3>
+        <dl>
+          <div><dt class="label">What it is</dt><dd id="card-what"></dd></div>
+          <div><dt class="label">The question it answers</dt><dd id="card-question"></dd></div>
+        </dl>
+      </aside>
+    </div>
+    <p class="prose"><b>Beside the stack.</b> The eval runner starts many tasks and grades each result. The 2D replay plays one recorded search in the browser.</p>
+    <p class="prose"><span class="label">Draw this</span><br>Five boxes in a column: You, Agent, Tools, Ports, World. Draw a thick line at the ports. Next to the World box, write its four versions.</p>
+  </section>
+
+  <section class="section" aria-labelledby="idea-title">
+    <h2 id="idea-title">2. The main idea: the model advises, code keeps the numbers</h2>
+    <div class="two-col">
+      <div>
+        <h3>The model does</h3>
+        <ul class="plain">
+          <li>The first guess from common sense: where is a remote control usually?</li>
+          <li>The choice of the next tool.</li>
+          <li>The decision after a failure.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Code does</h3>
+        <ul class="plain">
+          <li>The arithmetic of the belief: one probability for each place.</li>
+          <li>The step limit and the cost limit.</li>
+          <li>All driving, and the grade of each result.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="prose">Each claim about the agent needs a number. The evals run the agent and simple search programs with no AI on the same tasks, and compare them.</p>
+  </section>
+
+  <section class="section" aria-labelledby="plan-title">
+    <h2 id="plan-title">3. The plan: nine stages</h2>
+    <p class="note">There are no dates. Each stage ends with something that you can show.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>Stage</th><th>You can show</th></tr></thead>
+        <tbody id="stage-rows"></tbody>
+      </table>
+    </div>
+    <p class="prose"><b>Your part.</b> You write the small parts that decide the behaviour: the loop study, the prompt, the tool descriptions, the eval tasks, and the graders. Coding agents write the rest.</p>
+  </section>
+
+  <section class="section" aria-labelledby="words-title">
+    <h2 id="words-title">4. Ten words to write down</h2>
+    <dl class="words" id="words"></dl>
+  </section>
+
+  <section class="section" aria-labelledby="check-title">
+    <h2 id="check-title">Check yourself</h2>
+    <div class="questions" id="questions"></div>
+  </section>
+</main>
+
+<script>
+  const WORLDS = {
+    house: {
+      name: "House world",
+      role: "plain Python on real house layouts",
+      sim: true,
+      what: "A fast Python program that holds one house: rooms, doors, and objects. It has no images.",
+      question: "Does the agent decide well?",
+    },
+    thor: {
+      name: "Rendered 3D",
+      role: "the same houses with a camera",
+      sim: true,
+      what: "A 3D simulator (AI2-THOR) that draws the same houses and gives the car a camera image.",
+      question: "Does perception work on images?",
+    },
+    gazebo: {
+      name: "Gazebo with Nav2",
+      role: "a simulated car with real navigation",
+      sim: true,
+      what: "A physics simulator with a model of the kit. The real navigation software, Nav2, drives it.",
+      question: "Will this drive on hardware?",
+    },
+    car: {
+      name: "The real car",
+      role: "a kit with a lidar, a camera, and your shell",
+      sim: false,
+      what: "A robot kit that runs ROS 2, with the shell that you design and print.",
+      question: "Does it work in your home?",
+    },
+  };
+
+  const STAGES = [
+    ["Test ground", "A search in the house world, a 2D replay, and the numbers of three simple searchers with no AI.", "in progress", "now"],
+    ["The agent", "A loop that you write by hand, then the agent on Strands Agents, then its first eval numbers.", "", ""],
+    ["A better agent", "Belief, memory, recovery from failures, and the full results table.", "resume-ready", ""],
+    ["Rendered 3D", "The agent finds objects from camera images.", "", ""],
+    ["Voice in simulation", "You speak, and the simulated car obeys.", "", ""],
+    ["Gazebo", "You choose the kit. A model of it drives with Nav2.", "", ""],
+    ["The real car", "The car searches your home.", "", ""],
+    ["The shell", "Your printed shell on the kit.", "", ""],
+    ["The website", "The showcase site that you design.", "", ""],
+  ];
+
+  const WORDS = [
+    ["Agent", "A model in a loop with tools. It decides its own next step."],
+    ["Agent loop", "The code that sends text to the model, runs the tool that the model picks, and returns the result."],
+    ["Tool", "A function that the model can ask for, such as go_to."],
+    ["Port", "A small interface between the agent and a world."],
+    ["Belief", "One probability for each place where the object can be. Code updates it after each look."],
+    ["Simulator level", "One of three test worlds: the house world, rendered 3D, and Gazebo."],
+    ["Eval", "A test for an AI system: an input, then a grade of the outcome."],
+    ["Baseline", "A simple search program with no AI. Its numbers are the measuring stick."],
+    ["Ablation", "A run with one part turned off, to measure the value of that part."],
+    ["Nav2", "The navigation software that drives the real car. The agent only names a goal."],
+  ];
+
+  const QUESTIONS = [
+    {
+      q: "The real car arrives. Which layer changes?",
+      options: ["The agent", "The tools", "Only the bottom layer"],
+      answer: 2,
+      why: "Everything above the ports stays the same.",
+    },
+    {
+      q: "Who updates the belief numbers after a look?",
+      options: ["The model", "Code", "The simulator"],
+      answer: 1,
+      why: "The model gives the first guess. Code does the arithmetic.",
+    },
+    {
+      q: "What is a baseline for?",
+      options: ["To make the agent faster", "To give a number that the agent must beat", "To train the model"],
+      answer: 1,
+      why: "A success rate means nothing alone.",
+    },
+    {
+      q: "At which stage is the project ready for your resume?",
+      options: ["Stage 1", "Stage 3", "Stage 7"],
+      answer: 1,
+      why: "Stage 3 ends with the full results table.",
+    },
+  ];
+
+  const byId = (id) => document.getElementById(id);
+
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function showWorld(worldId) {
+    const world = WORLDS[worldId];
+    for (const id of Object.keys(WORLDS)) {
+      byId("world-" + id).setAttribute("aria-pressed", String(id === worldId));
+    }
+    byId("world-name").textContent = "5 " + world.name;
+    byId("world-role").textContent = world.role;
+    byId("world-layer").dataset.sim = String(world.sim);
+    byId("card-name").textContent = world.name;
+    byId("card-what").textContent = world.what;
+    byId("card-question").textContent = world.question;
+  }
+
+  function renderStages() {
+    const root = byId("stage-rows");
+    STAGES.forEach(([name, result, flag, flagKind], index) => {
+      const line = el("tr");
+      line.appendChild(el("td", String(index + 1), "num"));
+      const nameCell = el("td", name, "name");
+      if (flag) nameCell.appendChild(el("span", flag, flagKind ? "flag " + flagKind : "flag"));
+      line.appendChild(nameCell);
+      line.appendChild(el("td", result));
+      root.appendChild(line);
+    });
+  }
+
+  function renderWords() {
+    const root = byId("words");
+    for (const [word, meaning] of WORDS) {
+      const wrap = el("div");
+      wrap.appendChild(el("dt", word));
+      wrap.appendChild(el("dd", meaning));
+      root.appendChild(wrap);
+    }
+  }
+
+  function renderQuestions() {
+    const root = byId("questions");
+    QUESTIONS.forEach((item, index) => {
+      const field = el("fieldset");
+      const options = el("div", undefined, "options");
+      const feedback = el("p", "", "feedback");
+      feedback.setAttribute("aria-live", "polite");
+      item.options.forEach((label, optionIndex) => {
+        const button = el("button", label);
+        button.type = "button";
+        button.id = "q" + index + "-o" + optionIndex;
+        button.addEventListener("click", () => {
+          const right = optionIndex === item.answer;
+          button.classList.add(right ? "is-right" : "is-wrong");
+          feedback.textContent = right ? "Yes. " + item.why : "Not that one. Try again.";
+        });
+        options.appendChild(button);
+      });
+      field.append(el("legend", item.q), options, feedback);
+      root.appendChild(field);
+    });
+  }
+
+  for (const id of Object.keys(WORLDS)) {
+    byId("world-" + id).addEventListener("click", () => showWorld(id));
+  }
+  showWorld("house");
+  renderStages();
+  renderWords();
+  renderQuestions();
+</script>

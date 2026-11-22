@@ -10,7 +10,7 @@ Status: stage 1 has started. The house world can load a house and measure a path
 
 The first camera frame from the rendered 3D simulator on my PC, 21 November 2026. The agent will search houses like this one.
 
-Start with the project map, [`docs/learn/robot-software-map.html`](docs/learn/robot-software-map.html). Open it in a browser. It explains each part and the order of the work on one page.
+Start with the project map, [`docs/learn/project-map.html`](docs/learn/project-map.html). Open it in a browser. It shows the architecture and the order of the work on one short page.
 
 ## How it will work
 
@@ -72,7 +72,7 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
 | `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. |
 | `docs/decisions/` | Decision records: each design choice and the options that lost. |
-| `docs/learn/` | Learning pages: small interactive HTML pages. The first one is the project map. |
+| `docs/learn/` | Learning pages: small interactive HTML pages. `project-map.html` is the short overview. Each other page goes deeper into one part. |
 | `docs/devlog.md` | The dev log: dates, numbers, and failures. |
 | `docs/images/` | Images for the dev log and the decision records. No other folder may hold images. |
 | `docs/conventions.md` | Facts that the code cannot state, such as units. |
