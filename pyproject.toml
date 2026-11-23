@@ -168,6 +168,10 @@ sequence = [
     { cmd = "ruff check --fix ." },
 ]
 
+[tool.poe.tasks.learn]
+help = "Fill the search agent lesson from the agent code and from one scripted search."
+cmd = "python scripts/fill_search_agent_page.py"
+
 [tool.poe.tasks.check-python]
 help = "Run all Python checks. Stop at the first failure."
 sequence = [

@@ -1,3 +1,4 @@
+import html
 import re
 import socket
 import subprocess
@@ -145,6 +146,14 @@ CODE_BLOCK = "<pre"
 UNDER_THE_HOOD_MARK = 'data-lecture="under-the-hood"'
 WAYS_TO_RUN_MARK = 'data-lecture="ways-to-run"'
 PAGES_WITH_ANOTHER_FORM = frozenset({"project-map.html", "robot-software-map.html"})
+SOURCE_BLOCK = re.compile(
+    r'<pre class="code" data-source="(?P<path>[^"]+)">(?P<code>.*?)</pre>', re.DOTALL
+)
+SOURCE_BLOCK_MESSAGE = (
+    "A code block with a data-source mark on a learning page must hold the exact text of that "
+    "file. Run 'uv run poe learn' to fill the blocks again, then read the notes below each "
+    "changed block and correct them."
+)
 LECTURE_MESSAGE = (
     "Each learning page is a short lecture in sentences, not in bullet lists. Its sections carry "
     "data-lecture marks in this order: purpose, idea, how, under-the-hood (what the code does "
@@ -509,3 +518,13 @@ def test_a_test_cannot_connect_to_a_host_outside_this_pc() -> None:
         pytest.raises(SocketConnectBlockedError),
     ):
         socket.create_connection(("192.0.2.1", 443), timeout=1)
+
+
+def test_a_code_block_on_a_learning_page_is_the_code_in_the_repository() -> None:
+    stale = [
+        f"{repo_path(page)}: {block['path']}"
+        for page in sorted(LEARN_FOLDER.glob("*.html"))
+        for block in SOURCE_BLOCK.finditer(page.read_text(encoding="utf-8-sig"))
+        if html.unescape(block["code"]) != (REPO_ROOT / block["path"]).read_text("utf-8").rstrip()
+    ]
+    assert stale == [], f"{SOURCE_BLOCK_MESSAGE} Stale: {stale}"
