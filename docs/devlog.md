@@ -2,6 +2,25 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-23 The first search agent on Strands Agents, with a scripted model
+
+- New in `packages/agent`: the search agent on Strands Agents 1.65.0. It has six files and 435 lines: a table of names, the system prompt, four tools, the search function with its limits, and a scripted model. Decision 0023 records the choices.
+- Change of plan: the loop study is not built. I stopped the loop assignment and asked for the Strands agent directly. The assignment file is removed.
+- Not run with a real model: this PC has no AWS credentials. No eval number with a model exists.
+- Run: one scripted search in house 2 of the sample file. The task is to find the coffee machine from the bed in bedroom 1. The script drives to the dining table, looks, drives to the counter top, looks, and reports `CoffeeMachine_1`. The car drove 9.2 m in 43.4 s of simulated time, with 5 model calls, and the grader calls it a success. A script chose the tool calls, so this shows that the harness works. It does not show how a model searches.
+- New in `packages/evals`: `--agent` adds the model agent as a fourth entrant. The table has four new columns: model calls, input tokens, output tokens, and cost. The three baselines print the same numbers on the sample file as before: an SPL of 0.311, 0.333, and 1.000 on 9 tasks.
+- Failure: a review subagent found that a report of the wrong thing was a success. The report held only a position, and the grader checked that a target was within 0.5 m. A scripted report of the sofa under the remote control got a success. Another kind of thing lies within 0.5 m of the target in 9 of the 9 sample tasks. A report now holds the kind and the position, and the grader checks both.
+- Failure: one error from the model ended a full eval run with no table. A search now ends with the stop value `error`, and the run continues.
+- Failure: the first cost guard used the input price, and an output token costs 5 times more. The guard now uses the output price. The first cost code also priced a cache read for Claude Sonnet 5.5 at US$0.20 for each million tokens, and the list price is US$0.10.
+- Failure: three mutations of the agent passed all tests: no end check in `give_up`, no end check in `look_around`, and the default tool executor, which runs tools at the same time. Each one now fails a test.
+- Failure: with all sockets blocked, each Strands test failed on Windows and 21 tests failed on Ubuntu, because asyncio joins two local sockets. The tests may now connect to 127.0.0.1 only, and a new test proves that a connect to another host is blocked.
+- Removed: the old tools of the fake world, `RobotTools` and `PlaceRegistry`. The new agent replaces them.
+- New learning page: `docs/learn/search-agent.html` shows each file of the agent in full, with notes. `scripts/fill_search_agent_page.py` copies the code into the page, and a new test fails when the page and the code differ.
+- The checks pass with 225 tests.
+- Not done: a run with a real model, the first eval numbers with a model, and 3 to 5 trials for each task.
+
+![A floor plan with the path of the car from a bedroom to the kitchen, two look circles, and a star at the coffee machine](images/scripted-search-coffee-machine.png)
+
 ## 2026-11-23 Stage 2 starts with an assignment, and two changes of plan
 
 - I answered Part 1 of `docs/learn/agent-loop-assignment.md`, the tools of the agent. My answer has four tools: `pose`, `go_to`, `look_around`, and a tool that ends the search.

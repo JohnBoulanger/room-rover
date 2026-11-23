@@ -4,7 +4,7 @@ A small robot car for my home. It takes spoken commands, drives itself on a map 
 
 The AI agent is the centerpiece. I build it and measure it in simulation first. The car follows.
 
-Status: stage 1 is done. The house world can load a house, drive the car through it, and return what the car sees. An eval runner measures three search programs with no model on 597 tasks: the nearest-room-first program drives 4.4 times the path of a perfect searcher. ROS 2 and two simulators run on my PC. No model agent and no hardware exist yet.
+Status: stage 2 is in progress. The first search agent runs on Strands Agents with a scripted model in the tests. No real model has run it yet, so no eval number with a model exists. Stage 1 is done. The house world can load a house, drive the car through it, and return what the car sees. An eval runner measures three search programs with no model on 597 tasks: the nearest-room-first program drives 4.4 times the path of a perfect searcher. ROS 2 and two simulators run on my PC. No hardware exists yet.
 
 ![A camera view inside a simulated house: a dining table with chairs, a refrigerator, and a waste bin](docs/images/ai2thor-first-frame.png)
 
@@ -33,7 +33,7 @@ There are no dates. Each stage ends with something that I can show.
 | Stage | Result |
 | --- | --- |
 | 1 Test ground | The house world, a 2D replay in the browser, three search programs with no model, and the eval runner. |
-| 2 Agent | An agent loop with no framework as a study, then the agent on Strands Agents, then the first eval numbers with a model. |
+| 2 Agent | The agent on Strands Agents, then the first eval numbers with a model. Decision 0023 removed the loop study. |
 | 3 Better agent | Belief, memory, recovery from failures, ablations, and the full results table. |
 | 4 Rendered 3D | The same houses with a camera view, a real object detector, and a Claude image check. |
 | 5 Voice in simulation | Speech from the PC microphone to the simulated car. |
@@ -66,14 +66,14 @@ bash scripts/verify-ros.sh        # prove that the install works
 
 | Path | Content |
 | --- | --- |
-| `packages/core` | `car_core`: positions, named places, the house types, the detection type, and the ports. A port is a small interface between the agent and the car. |
+| `packages/core` | `car_core`: positions, the house types, the detection type, and the ports. A port is a small interface between the agent and the car. |
 | `packages/sim` | `car_sim`: the house world. It has the loader for ProcTHOR houses, the path grid, the sight rule, and the car that drives and looks. Also the first fake world, which the house world replaces in stage 1. |
-| `packages/agent` | `car_agent`: the tools that the LLM agent calls. |
-| `packages/evals` | `car_evals`: the search tasks, the grader, three search programs with no model, and the eval runner. `uv run python -m car_evals <house file>` prints the results table. |
+| `packages/agent` | `car_agent`: the search agent on Strands Agents. It has the names of the places, the system prompt, the four tools, the search function with its limits, and a scripted model for tests. |
+| `packages/evals` | `car_evals`: the search tasks, the grader, three search programs with no model, the model agent as a fourth entrant, the cost estimate, and the eval runner. `uv run python -m car_evals <house file>` prints the results table, and `--agent` adds the model agent. |
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
-| `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. |
+| `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. `scripts/fill_search_agent_page.py` fills the search agent lesson from the agent code, and `uv run poe learn` runs it. |
 | `docs/decisions/` | Decision records: each design choice and the options that lost. |
-| `docs/learn/` | Learning pages: small interactive HTML pages. `project-map.html` is the short overview. Each other page goes deeper into one part, such as `house-world.html`. |
+| `docs/learn/` | Learning pages: small interactive HTML pages. `project-map.html` is the short overview. Each other page goes deeper into one part, such as `house-world.html` and `search-agent.html`. |
 | `docs/devlog.md` | The dev log: dates, numbers, and failures. |
 | `docs/images/` | Images for the dev log and the decision records. No other folder may hold images. |
 | `docs/conventions.md` | Facts that the code cannot state, such as units. |

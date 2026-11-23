@@ -2,6 +2,8 @@
 
 Status: accepted. Date: 2026-11-23. Area: agent.
 
+Note of 23 November 2026: decision 0023 removed the loop study of point 4 and the assignment file of point 3.
+
 ## Question
 
 Who writes the code of the agent, and do my answers in a learning assignment decide its design?

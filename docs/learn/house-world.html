@@ -496,16 +496,18 @@ class SearchTask:
 
     <h3>The grader</h3>
     <pre>def grade(report, target_kind, house, looked_from):
-    if report.found_at is None:              <span class="c"># the searcher gave up</span>
+    if report.found is None:                 <span class="c"># the searcher gave up</span>
         return Outcome.NOT_FOUND
+    if report.found.kind != target_kind:     <span class="c"># it reported another kind of thing</span>
+        return Outcome.FALSE_FIND
     car_saw_a_target_there = any(
         item.kind == target_kind
-        and item.position.distance_to(report.found_at) &lt;= FOUND_TOLERANCE   <span class="c"># 0.5 m</span>
+        and item.position.distance_to(report.found.position) &lt;= FOUND_TOLERANCE   <span class="c"># 0.5 m</span>
         and any(is_in_view(house, eye, item) for eye in looked_from)       <span class="c"># no guess</span>
         for item in items_in_the_open(house)     <span class="c"># the truth, not a detection</span>
     )
     return Outcome.SUCCESS if car_saw_a_target_there else Outcome.FALSE_FIND</pre>
-    <p>The searcher reports one position, or nothing. The grader compares that report with the house data, which the searcher never sees. A wrong position is a false find. So is a correct position that no look had in view: a guess scores nothing.</p>
+    <p>The searcher reports one detection (a kind and a position), or nothing. The grader compares it with the house data. A wrong kind or position is a false find. So is a position that no look had in view: a guess scores nothing.</p>
 
     <h3>The baselines</h3>
     <pre>def nearest_room_first(car, home, target_kind, _rng):
@@ -513,7 +515,7 @@ class SearchTask:
     while rooms:
         nearest_room = min(rooms, key=...)       <span class="c"># by path length from the car</span>
         report = _search_room(car, home, rooms.pop(nearest_room), target_kind)
-        if report.found_at is not None:
+        if report.found is not None:
             return report
     return NOT_FOUND
 
@@ -524,7 +526,7 @@ def _search_room(car, home, furniture, target_kind):
         not_searched.remove(place)
         car.go_to(Pose2D(place.position.x, place.position.y), timeout_s=NAV_TIMEOUT_S)
         report = _look_for(car, target_kind)     <span class="c"># one look_around at each furniture</span>
-        if report.found_at is not None:
+        if report.found is not None:
             return report
     return NOT_FOUND</pre>
     <p>Random room order is the same loop, with the room order from the seed. The perfect searcher gets each object on its map. It drives the shortest path to a cell that sees the target, and it looks one time. No searcher can be better, so it gives the upper limit.</p>
