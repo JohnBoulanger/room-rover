@@ -42,3 +42,7 @@ class Observer(Protocol):
 
 class Speaker(Protocol):
     def say(self, text: str) -> None: ...
+
+
+class Car(Navigator, Localizer, Observer, Protocol):
+    pass

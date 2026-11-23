@@ -2,9 +2,8 @@ import math
 import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Protocol
 
-from car_core import House, Item, Localizer, Metres, Navigator, Observer, Point2D, Pose2D
+from car_core import Car, House, Item, Metres, Point2D, Pose2D
 from car_sim import NavGrid
 
 from car_evals.grader import Report
@@ -12,10 +11,6 @@ from car_evals.tasks import nearest_viewpoint
 
 NAV_TIMEOUT_S = 600.0
 NOT_FOUND = Report(found_at=None)
-
-
-class Car(Navigator, Localizer, Observer, Protocol):
-    pass
 
 
 @dataclass(frozen=True, slots=True)

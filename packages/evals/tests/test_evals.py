@@ -2,11 +2,10 @@ import math
 import random
 
 import pytest
-from car_core import House, Item, Opening, Point2D, Room
+from car_core import Car, House, Item, Opening, Point2D, Room
 from car_evals import (
     BASELINES,
     FOUND_TOLERANCE,
-    Car,
     Entrant,
     HomeMap,
     Outcome,

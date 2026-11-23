@@ -1,5 +1,4 @@
 from car_evals.baselines import (
-    Car,
     HomeMap,
     Searcher,
     nearest_room_first,
@@ -36,7 +35,6 @@ __all__ = [
     "BASELINES",
     "FOUND_TOLERANCE",
     "FURNITURE_KINDS",
-    "Car",
     "Entrant",
     "HomeMap",
     "Outcome",
