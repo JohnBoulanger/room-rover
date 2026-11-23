@@ -18,7 +18,7 @@ from car_agent import (
 from car_core import Car, Detection, House, NavResult, NavStatus, Point2D, Pose2D
 from car_sim import HouseWorld, read_houses
 from strands.models import BedrockModel
-from strands.types.content import Messages
+from strands.types.content import Message, Messages
 from strands.types.event_loop import Usage
 from strands.types.tools import ToolResult
 
@@ -185,6 +185,36 @@ def test_the_model_gets_the_system_prompt_the_first_message_and_the_four_tools()
     assert properties["place"]["description"].startswith(
         "The name of a place, exactly as the first message"
     )
+
+
+def test_on_message_gets_each_message_of_the_transcript_while_the_search_runs() -> None:
+    world = HouseWorld(full_house(), START)
+    seen: list[tuple[str, int]] = []
+    delivered: Messages = []
+
+    def collect(message: Message) -> None:
+        delivered.append(message)
+        seen.append((message["role"], len(world.look_steps)))
+
+    result = search(
+        world,
+        known_map(),
+        "CoffeeMachine",
+        ScriptedModel([[go_to("CounterTop_1")], [LOOK], [report_found("CoffeeMachine_1")]]),
+        on_message=collect,
+    )
+
+    assert delivered == result.transcript
+    assert seen == [
+        ("user", 0),
+        ("assistant", 0),
+        ("user", 0),
+        ("assistant", 0),
+        ("user", 1),
+        ("assistant", 1),
+        ("user", 1),
+        ("assistant", 1),
+    ]
 
 
 def test_a_look_names_known_furniture_with_its_map_name() -> None:

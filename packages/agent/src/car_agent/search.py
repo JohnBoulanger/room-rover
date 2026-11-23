@@ -1,14 +1,15 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
 from car_core import Car, Detection, House, Point2D
 from strands import Agent
 from strands.agent.conversation_manager import NullConversationManager
-from strands.hooks import AfterToolsEvent
+from strands.hooks import AfterToolsEvent, MessageAddedEvent
 from strands.models import BedrockModel, CacheConfig, Model
 from strands.tools.executors import SequentialToolExecutor
 from strands.types import Limits
-from strands.types.content import Messages
+from strands.types.content import Message, Messages
 from strands.types.event_loop import StopReason, Usage
 
 from car_agent.names import PlaceNames
@@ -60,8 +61,14 @@ def _input_tokens(usage: Usage) -> int:
     return usage["inputTokens"] if input_counts_cache else usage["inputTokens"] + cached
 
 
-def search(
-    car: Car, house: House, target_kind: str, model: Model, *, limits: Limits = DEFAULT_LIMITS
+def search(  # noqa: PLR0913
+    car: Car,
+    house: House,
+    target_kind: str,
+    model: Model,
+    *,
+    limits: Limits = DEFAULT_LIMITS,
+    on_message: Callable[[Message], None] | None = None,
 ) -> SearchResult:
     names = PlaceNames()
     pose = car.pose()
@@ -72,11 +79,15 @@ def search(
         if tools.outcome is not None:
             event.end_turn = HARNESS_END
 
+    def pass_on_message(event: MessageAddedEvent) -> None:
+        if on_message is not None:
+            on_message(event.message)
+
     agent = Agent(
         model=model,
         tools=[tools.go_to, tools.look_around, tools.report_found, tools.give_up],
         system_prompt=SYSTEM_PROMPT,
-        hooks=[end_after_report],
+        hooks=[end_after_report, pass_on_message],
         tool_executor=SequentialToolExecutor(),
         conversation_manager=NullConversationManager(),
         callback_handler=None,
