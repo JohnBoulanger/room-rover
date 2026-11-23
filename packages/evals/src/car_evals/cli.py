@@ -9,7 +9,7 @@ from pathlib import Path
 
 from car_agent import DEFAULT_LIMITS, MAX_TOTAL_TOKENS, bedrock_model
 from car_sim import read_houses
-from strands.models import Model
+from strands.models import BedrockModel, Model
 from strands.types.content import Message
 
 from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
@@ -88,6 +88,12 @@ def trial_record(trial: Trial) -> dict[str, object]:
     }
 
 
+def region_of(model: Model) -> str | None:
+    if isinstance(model, BedrockModel):
+        return str(model.client.meta.region_name)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+    return None
+
+
 def show_message(message: Message) -> None:
     sys.stdout.write("".join(f"{line}\n" for line in message_lines(message)))
     sys.stdout.flush()
@@ -152,7 +158,11 @@ def main(
             if isinstance(stdout, io.TextIOWrapper):
                 stdout.reconfigure(errors="replace")
             on_message = show_message
-        entrants.append(model_entrant(make_model(options.agent), price, DEFAULT_LIMITS, on_message))
+        model = make_model(options.agent)
+        region = region_of(model)
+        if region is not None:
+            sys.stdout.write(f"Amazon Bedrock Region: {region}.\n")
+        entrants.append(model_entrant(model, price, DEFAULT_LIMITS, on_message))
     trials = run_tasks(tasks, houses, entrants)
     summaries = summarise(trials)
     sys.stdout.write(f"{len(tasks)} tasks in {len(houses)} houses\n{table(summaries)}\n")

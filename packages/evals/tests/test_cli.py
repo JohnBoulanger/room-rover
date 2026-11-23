@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from car_agent import ScriptedModel, ToolCall, Turn
-from car_evals.cli import main
+from car_agent import ScriptedModel, ToolCall, Turn, bedrock_model
+from car_evals.cli import main, region_of
 from strands.models import Model
 
 SAMPLE_FILE = Path(__file__).parents[2] / "sim" / "tests" / "data" / "procthor_sample.jsonl"
@@ -180,6 +180,26 @@ def test_the_show_option_replaces_a_character_that_the_console_cannot_write(
 
     console.flush()
     assert "[model] Kitchen ? hall." in written.getvalue().decode("cp1252").splitlines()
+
+
+def test_the_region_of_a_bedrock_model_is_the_region_of_its_client(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for name in ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"):
+        monkeypatch.setenv(name, "not-a-real-key")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "eu-central-1")
+
+    assert region_of(bedrock_model("global.anthropic.claude-haiku-5-5")) == "eu-central-1"
+
+
+def test_a_scripted_model_has_no_region_and_the_command_prints_no_region_line(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert region_of(ScriptedModel([])) is None
+
+    main(ONE_TASK_WITH_THE_AGENT, ModelMaker(tasks=1))
+
+    assert "Region" not in capsys.readouterr().out
 
 
 def test_a_model_run_above_the_cost_bound_stops_before_any_model_call(
