@@ -26,6 +26,7 @@ class Stop(StrEnum):
     NO_REPORT = "no_report"
     TURN_LIMIT = "turn_limit"
     TOKEN_LIMIT = "token_limit"  # noqa: S105
+    ERROR = "error"
 
 
 _LIMIT_STOPS: dict[StopReason, Stop] = {
@@ -38,6 +39,7 @@ _LIMIT_STOPS: dict[StopReason, Stop] = {
 class SearchResult:
     found: Detection | None
     stop: Stop
+    error: str | None
     model_calls: int
     input_tokens: int
     output_tokens: int
@@ -78,23 +80,30 @@ def search(
         conversation_manager=NullConversationManager(),
         callback_handler=None,
     )
-    result = agent(prompt, limits=limits)
+    try:
+        result = agent(prompt, limits=limits)
+    except Exception as model_error:  # noqa: BLE001
+        loop_stop, error = Stop.ERROR, str(model_error)
+    else:
+        loop_stop, error = _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT), None
     match tools.outcome:
         case Found(thing):
             found, stop = thing, Stop.FOUND
         case GaveUp():
             found, stop = None, Stop.GAVE_UP
         case None:
-            found, stop = None, _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT)
-    usage = result.metrics.accumulated_usage
+            found, stop = None, loop_stop
+    metrics = agent.event_loop_metrics
+    usage = metrics.accumulated_usage
     return SearchResult(
         found=found,
         stop=stop,
-        model_calls=result.metrics.cycle_count,
+        error=error,
+        model_calls=metrics.cycle_count,
         input_tokens=_input_tokens(usage),
         output_tokens=usage["outputTokens"],
         cache_read_tokens=usage.get("cacheReadInputTokens", 0),
         cache_write_tokens=usage.get("cacheWriteInputTokens", 0),
-        model_latency_s=result.metrics.accumulated_metrics["latencyMs"] / 1000,
+        model_latency_s=metrics.accumulated_metrics["latencyMs"] / 1000,
         transcript=agent.messages,
     )

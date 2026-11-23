@@ -90,6 +90,17 @@ def test_the_model_agent_gets_the_known_map_with_no_small_objects() -> None:
     assert "RemoteControl" not in first_message.removeprefix("Find: RemoteControl")
 
 
+def test_a_model_error_is_not_found_and_the_next_searcher_still_runs() -> None:
+    entrant = model_entrant(ScriptedModel([]), HAIKU, DEFAULT_LIMITS)
+
+    model_trial, *baseline_trials = run_task(TASK, HOUSE, (entrant, *BASELINES))
+
+    assert model_trial.outcome is Outcome.NOT_FOUND
+    assert model_trial.model_use is not None
+    assert model_trial.model_use.search.stop is Stop.ERROR
+    assert [trial.outcome for trial in baseline_trials] == [Outcome.SUCCESS] * 3
+
+
 def test_the_summary_gives_the_model_use_and_zero_for_the_baselines() -> None:
     entrant = model_entrant(
         ScriptedModel(drive_look_and_report("Sofa_1", "RemoteControl_1")), HAIKU, DEFAULT_LIMITS
@@ -113,6 +124,7 @@ def search_result(input_tokens: int, cache_read: int, cache_write: int) -> Searc
     return SearchResult(
         found=None,
         stop=Stop.GAVE_UP,
+        error=None,
         model_calls=1,
         input_tokens=input_tokens,
         output_tokens=100_000,

@@ -82,6 +82,9 @@ class ScriptedModel(Model):
         **_kwargs: object,
     ) -> AsyncGenerator[StreamEvent, None]:
         self.requests.append(ModelRequest(copy.deepcopy(messages), tool_specs or [], system_prompt))
+        if not self._turns:
+            msg = f"The script has no turn left for model call {len(self.requests)}."
+            raise RuntimeError(msg)
         yield {"messageStart": {"role": "assistant"}}
         for event in _turn_events(self._turns.pop(0), len(self.requests)):
             yield event

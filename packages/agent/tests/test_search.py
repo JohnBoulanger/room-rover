@@ -105,6 +105,7 @@ def test_a_search_drives_looks_and_reports_the_target() -> None:
 
     assert result.found == coffee_machine()
     assert result.stop is Stop.FOUND
+    assert result.error is None
     assert result.model_calls == len(model.requests) == 3
     assert (result.input_tokens, result.output_tokens) == (3000, 300)
     assert (result.cache_read_tokens, result.cache_write_tokens) == (0, 0)
@@ -292,6 +293,30 @@ def test_the_token_limit_stops_the_search() -> None:
 
     assert result.stop is Stop.TOKEN_LIMIT
     assert len(model.requests) == 3
+
+
+def test_a_model_error_ends_the_search_and_keeps_what_the_search_used() -> None:
+    world = HouseWorld(full_house(), START)
+
+    result, _ = run([[go_to("CounterTop_1")], [LOOK]], world)
+
+    assert result.stop is Stop.ERROR
+    assert result.error == "The script has no turn left for model call 3."
+    assert result.found is None
+    assert result.model_calls == 3
+    assert (result.input_tokens, result.output_tokens) == (2000, 200)
+    assert len(result.transcript) == 5
+    assert len(world.look_steps) == 1
+
+
+def test_an_error_in_the_first_model_call_ends_the_search_with_the_error() -> None:
+    result, _ = run([])
+
+    assert result.stop is Stop.ERROR
+    assert result.error == "The script has no turn left for model call 1."
+    assert result.model_calls == 1
+    assert (result.input_tokens, result.output_tokens) == (0, 0)
+    assert len(result.transcript) == 1
 
 
 @pytest.mark.parametrize(

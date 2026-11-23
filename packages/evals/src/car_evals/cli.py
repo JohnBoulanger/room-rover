@@ -37,9 +37,21 @@ def table(summaries: Sequence[Summary]) -> str:
     return "\n".join([header, *rows])
 
 
+def error_line(trials: Sequence[Trial]) -> str:
+    errors = [
+        trial.model_use.search.error
+        for trial in trials
+        if trial.model_use is not None and trial.model_use.search.error is not None
+    ]
+    if not errors:
+        return ""
+    return f"Model trials that stopped with an error: {len(errors)}. First error: {errors[0]}\n"
+
+
 def model_use_record(use: ModelUse) -> dict[str, object]:
     return {
         "stop": use.search.stop.value,
+        "error": use.search.error,
         "model_calls": use.search.model_calls,
         "input_tokens": use.search.input_tokens,
         "output_tokens": use.search.output_tokens,
@@ -125,6 +137,7 @@ def main(
     trials = run_tasks(tasks, houses, entrants)
     summaries = summarise(trials)
     sys.stdout.write(f"{len(tasks)} tasks in {len(houses)} houses\n{table(summaries)}\n")
+    sys.stdout.write(error_line(trials))
     if options.out is not None:
         result = {
             "summaries": [asdict(summary) for summary in summaries],

@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from car_agent import ScriptedModel, ToolCall
+from car_agent import ScriptedModel, ToolCall, Turn
 from car_evals.cli import main
 from strands.models import Model
 
@@ -80,7 +80,7 @@ def test_the_package_runs_as_a_module(
 class ModelMaker:
     def __init__(self, tasks: int) -> None:
         self.asked_for: list[str] = []
-        self.script = [[ToolCall("give_up", {"reason": "A test gives up."})]] * tasks
+        self.script: list[Turn] = [[ToolCall("give_up", {"reason": "A test gives up."})]] * tasks
 
     def __call__(self, model_id: str) -> Model:
         self.asked_for.append(model_id)
@@ -113,8 +113,34 @@ def test_the_agent_option_adds_the_model_agent_and_writes_what_the_model_used(
         assert trial["outcome"] == "not_found"
         use = trial["model_use"]
         assert (use["stop"], use["model_calls"], use["input_tokens"]) == ("gave_up", 1, 1000)
+        assert use["error"] is None
         assert use["cost_usd"] == pytest.approx((1000 * 0.10 + 100 * 0.50) / 1_000_000)
         assert use["transcript"][0]["content"][0]["text"].startswith("Find: ")
+
+
+def test_model_errors_are_counted_after_the_table_and_written_with_each_trial(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+    make_model = ModelMaker(tasks=0)
+
+    main(
+        [str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1", "--agent", "--out", str(out)],
+        make_model,
+    )
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[-2].split()[:4] == ["model", "agent", "2", "0.0%"]
+    assert lines[-1] == (
+        "Model trials that stopped with an error: 2. "
+        "First error: The script has no turn left for model call 1."
+    )
+    result = json.loads(out.read_text(encoding="utf-8"))
+    model_uses = [trial["model_use"] for trial in result["trials"] if trial["model_use"]]
+    assert [(use["stop"], use["error"]) for use in model_uses] == [
+        ("error", "The script has no turn left for model call 1."),
+        ("error", "The script has no turn left for model call 2."),
+    ]
 
 
 def test_a_model_run_above_the_cost_limit_stops_before_any_model_call(
