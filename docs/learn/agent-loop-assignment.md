@@ -84,7 +84,9 @@ Write the pseudocode for one turn. Start at "send the request". Stop when the li
 
 Your answer:
 
-
+model.get_tools()
+model.use_tool("go_to", input)
+model.process_response(message_history)
 
 ## Part 3. The full search
 
