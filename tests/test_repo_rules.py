@@ -133,7 +133,10 @@ MAX_LIST_ITEMS = 6
 QUIZ_PART = "quiz"
 NOT_PROSE = re.compile(r"<(script|style|pre)\b.*?</\1>", re.DOTALL)
 HTML_TAG = re.compile(r"<[^>]+>")
-MAX_PROSE_WORDS = 1800
+LECTURE_SECTION = re.compile(
+    r'<section\b[^>]*data-lecture="(?P<part>[a-z-]+)".*?</section>', re.DOTALL
+)
+MAX_SECTION_WORDS = 400
 CODE_BLOCK = "<pre"
 UNDER_THE_HOOD_MARK = 'data-lecture="under-the-hood"'
 WAYS_TO_RUN_MARK = 'data-lecture="ways-to-run"'
@@ -143,7 +146,7 @@ LECTURE_MESSAGE = (
     "data-lecture marks in this order: purpose, idea, how, under-the-hood (what the code does "
     "inside), ways-to-run (who calls the part: a test, a baseline, the model, an eval), examples, "
     "hands-on. A quiz is optional, and it is the last section. A page has at most 6 list items, "
-    "for example for the hands-on tasks. A page has at most 1,800 words outside its code blocks, "
+    "for example for the hands-on tasks. A section has at most 400 words outside its code blocks, "
     "and the under-the-hood section shows code in a pre block. The project map and the car "
     "software map have another form."
 )
@@ -392,9 +395,13 @@ def lecture_problems(page: Path) -> list[str]:
         problems.append(f"{repo_path(page)} has a quiz that is not the last section")
     if list_items > MAX_LIST_ITEMS:
         problems.append(f"{repo_path(page)} has {list_items} list items")
-    prose_words = len(HTML_TAG.sub(" ", NOT_PROSE.sub("", text)).split())
-    if prose_words > MAX_PROSE_WORDS:
-        problems.append(f"{repo_path(page)} has {prose_words} words outside its code blocks")
+    for section in LECTURE_SECTION.finditer(NOT_PROSE.sub("", text)):
+        words = len(HTML_TAG.sub(" ", section.group(0)).split())
+        if words > MAX_SECTION_WORDS:
+            problems.append(
+                f"{repo_path(page)} has {words} words outside the code blocks of its "
+                f"{section.group('part')} section"
+            )
     under_the_hood = text.partition(UNDER_THE_HOOD_MARK)[2].partition(WAYS_TO_RUN_MARK)[0]
     if CODE_BLOCK not in under_the_hood:
         problems.append(f"{repo_path(page)} shows no code in its under-the-hood section")

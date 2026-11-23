@@ -158,6 +158,10 @@
   .ray.blocked { stroke: var(--bad); stroke-dasharray: 7 6; }
   .trail { fill: none; stroke: var(--ink); stroke-width: 4.5; stroke-linejoin: round; stroke-linecap: round; opacity: 0.75; }
   .car { fill: var(--accent); stroke: var(--paper); stroke-width: 4; }
+  .plan svg.replay { cursor: default; }
+  .furniture { fill: none; stroke: var(--muted); stroke-width: 3; }
+  .target { fill: var(--opening); stroke: var(--ink); stroke-width: 3; }
+  .controls button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
 
   .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.9rem; color: var(--muted); }
   .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
@@ -166,6 +170,9 @@
   .legend .k-other { background: var(--muted); opacity: 0.55; }
   .legend .k-shut { border: 2px solid var(--muted); }
   .legend .k-opening { border-radius: 0; height: 0; width: 1.1rem; border-top: 3px dashed var(--opening); }
+  .legend .k-furniture { border-radius: 0; border: 2px solid var(--muted); }
+  .legend .k-target { background: var(--opening); border: 2px solid var(--ink); }
+  .legend .k-look { background: var(--tint); border: 2px dashed var(--accent); }
   .legend .k-blocked { border-radius: 0; height: 0; width: 1.1rem; border-top: 2px dashed var(--bad); }
 
   .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem 1.5rem; }
@@ -337,7 +344,7 @@ return tuple(
       <table>
         <thead><tr><th></th><th>A test</th><th>A baseline</th><th>The model agent</th></tr></thead>
         <tbody>
-          <tr><th>State</th><td>Built</td><td>Not built yet</td><td>Not built yet, stage 2</td></tr>
+          <tr><th>State</th><td>Built</td><td>Built, see part 10</td><td>Not built yet, stage 2</td></tr>
           <tr><th>Who decides</th><td>The lines of the test</td><td>A fixed rule</td><td>The model</td></tr>
           <tr><th>Cost</th><td>None</td><td>None</td><td>Tokens for each turn</td></tr>
           <tr><th>Same result each run</th><td>Yes</td><td>Yes, with one seed</td><td>No</td></tr>
@@ -368,7 +375,7 @@ world   returns   (Detection("Laptop", ...), Detection("Sofa", ...))
 loop    adds      the result to the history, as text</pre>
 
     <h3>The eval runner</h3>
-    <p>The eval runner is not built yet. It gives each task a new house world and a searcher, which is a baseline or the model agent. When the searcher stops, a grader compares its report with the house data. The runner records the success, the path length, the simulated time, and the cost.</p>
+    <p>The eval runner gives each task a new house world and a searcher, which is a baseline or the model agent. When the searcher stops, a grader compares its report with the house data. The runner records the success, the path length, the simulated time, and the cost.</p>
 
     <h3>Ports: the world can change too</h3>
     <p>A port is a short contract: the name of a method, what goes in, and what comes back. In Python, a port is a <code>Protocol</code> class. These three are in <code>core/ports.py</code>.</p>
@@ -473,12 +480,105 @@ class Observer(Protocol):
     <dl class="words" id="words"></dl>
   </section>
 
+  <section class="section" data-lecture="eval" aria-labelledby="eval-title">
+    <h2 id="eval-title">10. Under the hood: the search task and the eval</h2>
+    <p>Stage 1 ends with a way to measure a searcher. The new package <code>packages/evals</code> has four small parts: the task, the grader, three baselines, and the runner. The code below is real and shortened.</p>
+
+    <h3>A task is one row of data</h3>
+    <pre>@dataclass(frozen=True, slots=True)
+class SearchTask:
+    house_index: int      <span class="c"># which house of the file</span>
+    start: Point2D        <span class="c"># where the car starts</span>
+    target_kind: str      <span class="c"># what to find, for example "Laptop"</span>
+    kind: TaskKind        <span class="c"># the type of job: only FIND_ONE exists now</span>
+    seed: int             <span class="c"># fixes each random choice of the run</span></pre>
+    <p>Code makes the rows from a seed. A row is valid when the target is a small object that furniture holds in the open, and when the car must drive to see it. The searcher gets a map with the rooms, the openings, and the furniture. It does not get the small objects.</p>
+
+    <h3>The grader</h3>
+    <pre>def grade(report, target_kind, house, looked_from):
+    if report.found_at is None:              <span class="c"># the searcher gave up</span>
+        return Outcome.NOT_FOUND
+    car_saw_a_target_there = any(
+        item.kind == target_kind
+        and item.position.distance_to(report.found_at) &lt;= FOUND_TOLERANCE   <span class="c"># 0.5 m</span>
+        and any(is_in_view(house, eye, item) for eye in looked_from)       <span class="c"># no guess</span>
+        for item in items_in_the_open(house)     <span class="c"># the truth, not a detection</span>
+    )
+    return Outcome.SUCCESS if car_saw_a_target_there else Outcome.FALSE_FIND</pre>
+    <p>The searcher reports one position, or nothing. The grader compares that report with the house data, which the searcher never sees. A wrong position is a false find. So is a correct position that no look had in view: a guess scores nothing.</p>
+
+    <h3>The baselines</h3>
+    <pre>def nearest_room_first(car, home, target_kind, _rng):
+    rooms = _furniture_by_room(car, home)        <span class="c"># the furniture that the car can reach</span>
+    while rooms:
+        nearest_room = min(rooms, key=...)       <span class="c"># by path length from the car</span>
+        report = _search_room(car, home, rooms.pop(nearest_room), target_kind)
+        if report.found_at is not None:
+            return report
+    return NOT_FOUND
+
+def _search_room(car, home, furniture, target_kind):
+    not_searched = list(furniture)
+    while not_searched:
+        place = min(not_searched, key=...)       <span class="c"># the nearest furniture first</span>
+        not_searched.remove(place)
+        car.go_to(Pose2D(place.position.x, place.position.y), timeout_s=NAV_TIMEOUT_S)
+        report = _look_for(car, target_kind)     <span class="c"># one look_around at each furniture</span>
+        if report.found_at is not None:
+            return report
+    return NOT_FOUND</pre>
+    <p>Random room order is the same loop, with the room order from the seed. The perfect searcher gets each object on its map. It drives the shortest path to a cell that sees the target, and it looks one time. No searcher can be better, so it gives the upper limit.</p>
+
+    <h3>The runner</h3>
+    <pre>for entrant in entrants:                         <span class="c"># each baseline, and later the model agent</span>
+    world = HouseWorld(house, task.start)        <span class="c"># a new world for each searcher</span>
+    home = full_map if entrant.knows_every_item else known_map
+    report = entrant.search(world, home, task.target_kind, searcher_rng(task))
+    looked_from = [world.trail[step] for step in world.look_steps]
+    outcome = grade(report, task.target_kind, house, looked_from)
+    <span class="c"># then it records the outcome, world.distance_driven, world.clock.now(), and the looks</span></pre>
+    <p>SPL is success weighted by path length. A failure scores 0. A success scores the shortest path divided by the driven path, so a detour costs points.</p>
+
+    <h3>The first results</h3>
+    <p>The runner made 597 tasks in 200 houses and gave each task to the three baselines. Each number is the mean of 597 searches.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Searcher</th><th>Success</th><th>SPL</th><th>Path</th><th>Simulated time</th><th>Looks</th></tr></thead>
+        <tbody>
+          <tr><th>Random room order</th><td class="num">99.5%</td><td class="num">0.310</td><td class="num">32.2 m</td><td class="num">159.7 s</td><td class="num">8.3</td></tr>
+          <tr><th>Nearest room first</th><td class="num">99.5%</td><td class="num">0.316</td><td class="num">23.3 m</td><td class="num">129.4 s</td><td class="num">8.2</td></tr>
+          <tr><th>Perfect searcher</th><td class="num">100%</td><td class="num">1.000</td><td class="num">5.3 m</td><td class="num">23.8 s</td><td class="num">1.0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The baselines find almost each target, but they drive 4.4 times the path of the perfect searcher. The model agent of stage 2 must land between those rows. They failed in 3 tasks, where the target lies far from the centre of a long counter top.</p>
+
+    <h3>Replay: one task, three searchers</h3>
+    <p>The task is on the house of part 7: start at the kitchen table, and find the laptop. Select a searcher to play its run.</p>
+    <div class="controls" role="group" aria-label="Play the run of a searcher" id="replay-buttons"></div>
+    <div class="plan">
+      <svg id="replay-plan" class="replay" role="img" aria-label="Floor plan of the house with the path of one searcher, the places where it looked, and the laptop."></svg>
+    </div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="k-furniture"></i>furniture on the map of the searcher</span>
+      <span><i class="k-target"></i>the laptop</span>
+      <span><i class="k-look"></i>a look, drawn as a circle of 1.5 m</span>
+    </div>
+    <p class="status" id="replay-status" aria-live="polite"></p>
+    <div class="readout">
+      <div><span class="label">Driven</span><b id="replay-path">0.00 m</b></div>
+      <div><span class="label">Simulated time</span><b id="replay-time">0.0 s</b></div>
+      <div><span class="label">Looks</span><b id="replay-looks">0</b></div>
+      <div><span class="label">SPL</span><b id="replay-spl">0.000</b></div>
+    </div>
+  </section>
+
   <section class="section" data-lecture="quiz" aria-labelledby="check-title">
-    <h2 id="check-title">10. Quiz</h2>
+    <h2 id="check-title">11. Quiz</h2>
     <div class="questions" id="questions"></div>
   </section>
 
-  <p class="note">More detail: decision 0018 (the grid) and decision 0019 (the look). The code is in <code>packages/core</code> and <code>packages/sim</code>. The house is one of the ProcTHOR-10K houses, Allen Institute for AI, Apache License 2.0.</p>
+  <p class="note">More detail: decision 0018 (the grid), decision 0019 (the look), and decision 0020 (the tasks, the grader, and the baselines). The code is in <code>packages/core</code>, <code>packages/sim</code>, and <code>packages/evals</code>. The house is one of the ProcTHOR-10K houses, Allen Institute for AI, Apache License 2.0.</p>
 </main>
 
 <script>
@@ -531,6 +631,18 @@ class Observer(Protocol):
       options: ["Nothing", "It runs slower for the model", "It hides more objects from the baseline"],
       answer: 0,
       why: "The house world does not know its caller. It gives each caller the same answers.",
+    },
+    {
+      q: "A look returns a remote control that is not there, and the searcher reports it. What does the grader return?",
+      options: ["Success", "A false find", "Not found"],
+      answer: 1,
+      why: "The grader reads the house data, not the detection. No remote control is at that position.",
+    },
+    {
+      q: "A searcher finds the target. The shortest path is 2 m, and it drove 8 m. What is its SPL?",
+      options: ["1.0", "0.25", "4.0"],
+      answer: 1,
+      why: "On a success, SPL is the shortest path divided by the driven path: 2 m / 8 m = 0.25.",
     },
   ];
 
@@ -885,6 +997,80 @@ class Observer(Protocol):
     });
   }
 
+  const REPLAY = {"target":"Laptop","seed":5,"start":[5.875,6.875],"shortest":1.56,"targets":[53],"furniture":[0,9,10,11,12,13,29,34,36,38,42,45,54,56,57,62,64,72,76,78,80,84,88,95,99,104,113,114,115,118,126],"runs":[{"name":"random room order","outcome":"success","path":61.02,"time":335.4,"looks":21,"spl":0.026,"trail":[[5.875,6.875],[5.875,7.125],[6.125,7.375],[5.875,7.375],[5.625,7.375],[5.375,7.375],[5.125,7.125],[4.875,6.875],[5.125,6.875],[5.375,6.875],[5.625,6.875],[5.875,6.875],[6.125,6.875],[6.375,6.875],[6.625,6.875],[6.875,6.875],[7.125,6.875],[7.375,6.875],[7.625,7.125],[7.875,7.375],[8.125,7.625],[8.375,7.625],[8.375,7.375],[8.375,7.125],[8.375,6.875],[8.375,6.625],[8.375,6.375],[8.375,6.125],[8.375,5.875],[8.375,5.625],[8.375,5.375],[8.375,5.125],[8.375,4.875],[8.125,4.625],[7.875,4.625],[7.625,4.625],[7.375,4.625],[7.125,4.625],[6.875,4.625],[6.625,4.625],[6.375,4.625],[6.125,4.625],[5.875,4.375],[5.875,4.625],[5.875,4.875],[5.875,5.125],[5.875,5.375],[5.875,5.625],[5.875,5.875],[5.875,6.125],[5.875,6.375],[5.875,6.625],[5.875,6.875],[5.875,7.125],[5.875,7.375],[5.875,7.625],[5.875,7.875],[5.875,8.125],[5.875,8.375],[5.875,8.625],[5.875,8.875],[5.875,9.125],[5.875,9.375],[5.875,9.625],[6.125,9.875],[6.375,10.125],[6.625,10.125],[6.875,10.125],[7.125,10.125],[7.375,9.875],[7.625,9.625],[7.875,9.375],[8.125,9.375],[8.375,9.375],[8.625,9.375],[8.875,9.375],[9.125,9.375],[9.375,9.375],[9.625,9.375],[9.875,9.125],[10.125,8.875],[10.375,8.625],[10.625,8.375],[10.875,8.375],[11.125,8.375],[11.375,8.125],[11.625,7.875],[11.875,7.625],[12.125,7.375],[12.375,7.125],[12.625,6.875],[12.875,6.875],[12.875,6.625],[12.875,6.375],[12.875,6.125],[12.875,5.875],[12.875,5.625],[12.875,5.375],[13.125,5.125],[13.375,5.125],[13.625,5.125],[13.875,5.125],[14.125,4.875],[14.375,4.625],[14.625,4.375],[14.875,4.375],[15.125,4.375],[15.375,4.375],[15.625,4.625],[15.875,4.875],[16.125,5.125],[16.375,5.375],[16.375,5.625],[16.375,5.875],[16.375,6.125],[16.375,6.375],[16.375,6.625],[16.375,6.875],[16.625,7.125],[16.875,7.375],[16.875,7.625],[16.875,7.875],[16.875,8.125],[16.875,8.375],[16.625,8.375],[16.375,8.375],[16.125,8.375],[15.875,8.375],[15.625,8.375],[15.375,8.375],[15.125,8.375],[14.875,8.375],[14.625,8.375],[14.375,8.375],[14.125,8.375],[13.875,8.125],[13.625,7.875],[13.375,7.625],[13.125,7.625],[12.875,7.625],[12.625,7.625],[12.375,7.625],[12.125,7.875],[11.875,8.125],[11.625,8.375],[11.375,8.375],[11.125,8.375],[10.875,8.375],[10.625,8.375],[10.375,8.375],[10.125,8.375],[9.875,8.125],[9.625,7.875],[9.375,7.875],[9.125,7.875],[8.875,7.875],[8.875,7.625],[8.875,7.375],[8.875,7.125],[9.125,6.875],[9.375,6.625],[9.375,6.875],[9.375,7.125],[9.375,7.375],[9.125,7.625],[8.875,7.875],[8.625,8.125],[8.625,8.375],[8.625,8.625],[8.375,8.625],[8.125,8.625],[7.875,8.625],[7.625,8.625],[7.375,8.625],[7.125,8.625],[6.875,8.625],[6.625,8.625],[6.375,8.625],[6.125,8.625],[5.875,8.625],[5.625,8.625],[5.375,8.625],[5.125,8.875],[4.875,9.125],[4.625,9.375],[4.375,9.625],[4.125,9.625],[3.875,9.875],[3.625,10.125],[3.375,10.375],[3.125,10.625],[2.875,10.625],[2.625,10.625],[2.375,10.625],[2.125,10.625],[1.875,10.625],[1.625,10.625],[1.375,10.375],[1.125,10.125],[1.125,9.875],[1.125,9.625],[1.125,9.375],[1.125,9.125],[1.125,8.875],[1.125,8.625],[1.125,8.375],[1.125,8.125],[1.125,7.875],[1.125,7.625],[1.125,7.375],[1.125,7.125],[1.125,6.875],[1.375,6.625],[1.625,6.375],[1.875,6.125],[2.125,5.875],[2.375,5.625],[2.625,5.375],[2.875,5.125]],"lookSteps":[0,2,4,7,14,21,33,42,65,98,105,111,123,131,144,155,160,190,198,210,218]},{"name":"nearest room first","outcome":"success","path":28.67,"time":177.3,"looks":13,"spl":0.054,"trail":[[5.875,6.875],[5.875,7.125],[6.125,7.375],[5.875,7.375],[5.625,7.375],[5.375,7.375],[5.125,7.125],[4.875,6.875],[5.125,6.875],[5.375,6.875],[5.625,6.875],[5.875,6.875],[6.125,6.875],[6.375,6.875],[6.625,6.875],[6.875,6.875],[7.125,6.875],[7.375,6.875],[7.625,7.125],[7.875,7.375],[8.125,7.625],[8.375,7.625],[8.375,7.375],[8.375,7.125],[8.375,6.875],[8.375,6.625],[8.375,6.375],[8.375,6.125],[8.375,5.875],[8.375,5.625],[8.375,5.375],[8.375,5.125],[8.375,4.875],[8.125,4.625],[7.875,4.625],[7.625,4.625],[7.375,4.625],[7.125,4.625],[6.875,4.625],[6.625,4.625],[6.375,4.625],[6.125,4.625],[5.875,4.375],[5.875,4.625],[5.875,4.875],[5.875,5.125],[5.875,5.375],[5.875,5.625],[5.875,5.875],[5.875,6.125],[5.875,6.375],[5.875,6.625],[5.875,6.875],[5.875,7.125],[5.875,7.375],[5.875,7.625],[5.875,7.875],[5.875,8.125],[5.875,8.375],[5.875,8.625],[5.875,8.875],[5.875,9.125],[5.875,9.375],[5.875,9.625],[6.125,9.875],[6.375,10.125],[6.125,10.125],[5.875,10.125],[5.625,10.125],[5.375,10.125],[5.125,10.125],[4.875,10.125],[4.625,10.375],[4.375,10.625],[4.125,10.625],[3.875,10.625],[3.625,10.625],[3.375,10.625],[3.125,10.625],[2.875,10.625],[2.625,10.625],[2.375,10.625],[2.125,10.625],[1.875,10.625],[1.625,10.625],[1.375,10.375],[1.125,10.125],[1.125,9.875],[1.125,9.625],[1.125,9.375],[1.125,9.125],[1.125,8.875],[1.125,8.625],[1.125,8.375],[1.125,8.125],[1.125,7.875],[1.125,7.625],[1.125,7.375],[1.125,7.125],[1.125,6.875],[1.375,6.625],[1.625,6.375],[1.875,6.125],[2.125,5.875],[2.375,5.625],[2.625,5.375],[2.875,5.125]],"lookSteps":[0,2,4,7,14,21,33,42,65,78,86,98,106]},{"name":"perfect searcher","outcome":"success","path":1.56,"time":11.5,"looks":1,"spl":1.0,"trail":[[5.875,6.875],[5.625,6.875],[5.375,6.875],[5.125,6.625],[4.875,6.375],[4.625,6.125]],"lookSteps":[5]}]};
+  const OUTCOME_WORDS = { success: "success", false_find: "false find", not_found: "not found" };
+  let replayTurn = 0;
+
+  function drawReplayPlan() {
+    const plan = byId("replay-plan");
+    plan.setAttribute("viewBox", byId("plan").getAttribute("viewBox"));
+    for (const room of HOUSE.rooms) plan.appendChild(svg("polygon", { points: points(room.outline) }, "floor"));
+    plan.appendChild(svg("g", { id: "replay-looks-layer" }));
+    for (const room of HOUSE.rooms) plan.appendChild(svg("polygon", { points: points(room.outline) }, "wall"));
+    for (const [x1, y1, x2, y2] of HOUSE.openings) {
+      const line = { x1: drawX(x1), y1: drawY(y1), x2: drawX(x2), y2: drawY(y2) };
+      plan.appendChild(svg("line", line, "gap"));
+      plan.appendChild(svg("line", line, "opening"));
+    }
+    for (const index of REPLAY.furniture) {
+      const [, x, y] = HOUSE.items[index];
+      plan.appendChild(svg("rect", { x: drawX(x) - 9, y: drawY(y) - 9, width: 18, height: 18 }, "furniture"));
+    }
+    plan.appendChild(svg("polyline", { points: "", id: "replay-trail" }, "trail"));
+    for (const index of REPLAY.targets) {
+      const [, x, y] = HOUSE.items[index];
+      plan.appendChild(svg("circle", { cx: drawX(x), cy: drawY(y), r: 13 }, "target"));
+    }
+    plan.appendChild(svg("circle", { cx: 0, cy: 0, r: 14, id: "replay-car" }, "car"));
+  }
+
+  function drawReplayStep(run, last) {
+    byId("replay-trail").setAttribute("points", points(run.trail.slice(0, last + 1)));
+    byId("replay-car").setAttribute("cx", drawX(run.trail[last][0]));
+    byId("replay-car").setAttribute("cy", drawY(run.trail[last][1]));
+    const looks = run.lookSteps.filter((step) => step <= last);
+    byId("replay-looks-layer").replaceChildren(...looks.map((step) => {
+      const [x, y] = run.trail[step];
+      return svg("circle", { cx: drawX(x), cy: drawY(y), r: HOUSE.sightRange * DRAW_UNITS_PER_METRE }, "sight");
+    }));
+  }
+
+  function showReplay(number, animate) {
+    replayTurn += 1;
+    const turn = replayTurn;
+    const run = REPLAY.runs[number];
+    REPLAY.runs.forEach((_, index) => byId("replay-" + index).setAttribute("aria-pressed", String(index === number)));
+    byId("replay-path").textContent = two(run.path) + " m";
+    byId("replay-time").textContent = one(run.time) + " s";
+    byId("replay-looks").textContent = String(run.looks);
+    byId("replay-spl").textContent = run.spl.toFixed(3);
+    byId("replay-status").textContent = "Outcome: " + OUTCOME_WORDS[run.outcome] + ". SPL = " + two(REPLAY.shortest) + " m / " + two(run.path) + " m = " + run.spl.toFixed(3) + ".";
+    const end = run.trail.length - 1;
+    if (!animate || end === 0 || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      drawReplayStep(run, end);
+      return;
+    }
+    const duration = Math.min(9000, 35 * end);
+    const begin = performance.now();
+    const frame = (now) => {
+      if (turn !== replayTurn) return;
+      const last = Math.max(0, Math.min(end, Math.floor(((now - begin) / duration) * end)));
+      drawReplayStep(run, last);
+      if (last < end) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  function renderReplayButtons() {
+    REPLAY.runs.forEach((run, number) => {
+      const button = el("button", run.name.charAt(0).toUpperCase() + run.name.slice(1));
+      button.type = "button";
+      button.id = "replay-" + number;
+      button.addEventListener("click", () => showReplay(number, true));
+      byId("replay-buttons").appendChild(button);
+    });
+  }
+
   function renderWords() {
     const root = byId("words");
     for (const [word, meaning] of WORDS) {
@@ -934,4 +1120,7 @@ class Observer(Protocol):
   renderWords();
   renderQuestions();
   reset();
+  drawReplayPlan();
+  renderReplayButtons();
+  showReplay(1, false);
 </script>
