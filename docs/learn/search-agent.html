@@ -150,6 +150,21 @@
   .t-dec { color: var(--fn); }
   .t-com { color: var(--muted); font-weight: 400; }
 
+  .flow { border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; max-width: 52rem; }
+  .flow svg { display: block; width: 100%; min-width: 44rem; height: auto; }
+  .flow .box { fill: var(--sunken); stroke: var(--ink); stroke-width: 1.5; }
+  .flow .ours { fill: var(--tint); stroke: var(--accent); stroke-width: 1.5; }
+  .flow .life { stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
+  .flow .call { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+  .flow .back { stroke: var(--ink); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .flow .head, .flow .dot { fill: var(--ink); }
+  .flow .band { stroke: var(--rule); stroke-width: 1; fill: none; }
+  .flow .port { stroke: var(--accent); stroke-width: 2; fill: none; }
+  .flow text { font: 500 11px var(--mono); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+  .flow text.title, .flow text.small { stroke: none; }
+  .flow text.small { font-size: 10px; fill: var(--muted); }
+  .flow text.phase { font: 600 10.5px var(--sans); letter-spacing: 0.08em; fill: var(--muted); }
+  .flow text.mine { fill: var(--accent); }
   .loop { border: 1px solid var(--rule); border-radius: 6px; max-width: 40rem; }
   .loop svg { display: block; width: 100%; height: auto; }
   .loop .box { fill: var(--sunken); stroke: var(--ink); stroke-width: 1.5; }
@@ -289,6 +304,136 @@
       </table>
     </div>
     <p><code>found</code> does not mean correct. It means that the model made a report. The report is a detection: the kind and the position of the thing that the model named. The grader in <code>car_evals</code> decides later if that thing is the target. A report of another kind, such as the sofa under the remote control, is a false find.</p>
+  </section>
+
+  <section class="section" data-lecture="flow" aria-labelledby="flow-title">
+    <h2 id="flow-title">One search, from the command to the grade</h2>
+    <p>The picture shows who calls whom, in order, for the last three turns of the example search on this page. Read it from the top down. Each column is one part of the software, and each arrow is one call or one answer.</p>
+    <figure>
+      <div class="flow">
+        <svg viewBox="0 0 790 856" role="img" aria-label="One search as 25 steps between six parts. The eval command makes the car and calls search. The Strands loop sends a request to the model, the model asks for a tool, the tool calls the car through the port, and the result goes back to the model. This happens for go_to, for look_around, and for report_found. Then our hook ends the loop, search returns its result, and the eval command grades the report.">
+          <path class="life" d="M70 56 V848"></path>
+          <path class="life" d="M200 56 V848"></path>
+          <path class="life" d="M330 56 V848"></path>
+          <path class="life" d="M460 56 V848"></path>
+          <path class="life" d="M590 56 V848"></path>
+          <path class="life" d="M720 56 V848"></path>
+          <path class="port" d="M655 220 V562"></path>
+          <path class="band" d="M8 72 H782"></path>
+          <text class="phase" x="8" y="86">START</text>
+          <circle class="dot" cx="70" cy="110" r="3"></circle>
+          <text x="78" y="114">1 reads the houses, makes the task, checks the cost bound</text>
+          <path class="call" d="M70 140 H714"></path>
+          <path class="head" d="M720 140 l-8 -4 v8 z"></path>
+          <text x="78" y="134">2 HouseWorld(house, start): the car for this task</text>
+          <path class="call" d="M70 166 H194"></path>
+          <path class="head" d="M200 166 l-8 -4 v8 z"></path>
+          <text x="78" y="160">3 search(car, house, "CoffeeMachine", model)</text>
+          <path class="call" d="M200 192 H324"></path>
+          <path class="head" d="M330 192 l-8 -4 v8 z"></path>
+          <text x="208" y="186">4 Agent(model, tools, system prompt, hooks), then agent(first message)</text>
+          <path class="band" d="M8 202 H782"></path>
+          <text class="phase" x="8" y="216">TURN: DRIVE</text>
+          <text class="mine" x="655" y="216" text-anchor="middle">the port: Car</text>
+          <path class="call" d="M330 244 H454"></path>
+          <path class="head" d="M460 244 l-8 -4 v8 z"></path>
+          <text x="338" y="238">5 request: system prompt + tool list + all messages</text>
+          <path class="back" d="M460 270 H336"></path>
+          <path class="head" d="M330 270 l8 -4 v8 z"></path>
+          <text x="452" y="264" text-anchor="end">6 toolUse: go_to(place="CounterTop_1")</text>
+          <path class="call" d="M330 296 H584"></path>
+          <path class="head" d="M590 296 l-8 -4 v8 z"></path>
+          <text x="338" y="290">7 runs go_to: the name table gives the position</text>
+          <path class="call" d="M590 322 H714"></path>
+          <path class="head" d="M720 322 l-8 -4 v8 z"></path>
+          <text x="598" y="316">8 car.go_to(Pose2D(x, y))</text>
+          <path class="back" d="M720 348 H596"></path>
+          <path class="head" d="M590 348 l8 -4 v8 z"></path>
+          <text x="712" y="342" text-anchor="end">9 Dijkstra path, the car moves: NavResult</text>
+          <path class="back" d="M590 374 H336"></path>
+          <path class="head" d="M330 374 l8 -4 v8 z"></path>
+          <text x="582" y="368" text-anchor="end">10 toolResult: "Arrived at CounterTop_1. The car is at (6.38, 10.12) in Kitchen_1."</text>
+          <path class="band" d="M8 384 H782"></path>
+          <text class="phase" x="8" y="398">TURN: LOOK</text>
+          <path class="call" d="M330 426 H454"></path>
+          <path class="head" d="M460 426 l-8 -4 v8 z"></path>
+          <text x="338" y="420">11 request again, with the two new messages</text>
+          <path class="back" d="M460 452 H336"></path>
+          <path class="head" d="M330 452 l8 -4 v8 z"></path>
+          <text x="452" y="446" text-anchor="end">12 toolUse: look_around()</text>
+          <path class="call" d="M330 478 H584"></path>
+          <path class="head" d="M590 478 l-8 -4 v8 z"></path>
+          <text x="338" y="472">13 runs look_around</text>
+          <path class="call" d="M590 504 H714"></path>
+          <path class="head" d="M720 504 l-8 -4 v8 z"></path>
+          <text x="598" y="498">14 car.look_around()</text>
+          <path class="back" d="M720 530 H596"></path>
+          <path class="head" d="M590 530 l8 -4 v8 z"></path>
+          <text x="712" y="524" text-anchor="end">15 17 detections, each a kind and a position</text>
+          <path class="back" d="M590 556 H336"></path>
+          <path class="head" d="M330 556 l8 -4 v8 z"></path>
+          <text x="582" y="550" text-anchor="end">16 toolResult: "The car sees 17 things: ... CoffeeMachine_1 ..."</text>
+          <path class="band" d="M8 566 H782"></path>
+          <text class="phase" x="8" y="580">TURN: REPORT</text>
+          <path class="call" d="M330 608 H454"></path>
+          <path class="head" d="M460 608 l-8 -4 v8 z"></path>
+          <text x="338" y="602">17 request again</text>
+          <path class="back" d="M460 634 H336"></path>
+          <path class="head" d="M330 634 l8 -4 v8 z"></path>
+          <text x="452" y="628" text-anchor="end">18 toolUse: report_found(name="CoffeeMachine_1")</text>
+          <path class="call" d="M330 660 H584"></path>
+          <path class="head" d="M590 660 l-8 -4 v8 z"></path>
+          <text x="338" y="654">19 runs report_found: a look returned that name. Stores Found.</text>
+          <path class="back" d="M590 686 H336"></path>
+          <path class="head" d="M330 686 l8 -4 v8 z"></path>
+          <text x="582" y="680" text-anchor="end">20 toolResult: "Recorded. The search has ended."</text>
+          <circle class="dot" cx="330" cy="708" r="3"></circle>
+          <text class="mine" x="338" y="712">21 our hook end_after_report ends the loop. No more request.</text>
+          <path class="band" d="M8 722 H782"></path>
+          <text class="phase" x="8" y="736">GRADE</text>
+          <path class="back" d="M330 764 H206"></path>
+          <path class="head" d="M200 764 l8 -4 v8 z"></path>
+          <text x="322" y="758" text-anchor="end">22 the loop stops</text>
+          <path class="back" d="M200 790 H76"></path>
+          <path class="head" d="M70 790 l8 -4 v8 z"></path>
+          <text x="78" y="784">23 SearchResult: found = the CoffeeMachine_1 detection, stop = found, tokens</text>
+          <circle class="dot" cx="70" cy="812" r="3"></circle>
+          <text x="78" y="816">24 grade(report): the right kind, within 0.5 m, in view of a look: success</text>
+          <circle class="dot" cx="70" cy="838" r="3"></circle>
+          <text x="78" y="842">25 Trial: path 9.2 m, SPL, tokens, cost. Then one row of the table.</text>
+          <rect class="box" x="14" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="70" y="32" text-anchor="middle">Eval command</text>
+          <text class="small" x="70" y="47" text-anchor="middle">car_evals</text>
+          <rect class="ours" x="144" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="200" y="32" text-anchor="middle">search()</text>
+          <text class="small" x="200" y="47" text-anchor="middle">search.py</text>
+          <rect class="box" x="274" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="330" y="32" text-anchor="middle">Agent loop</text>
+          <text class="small" x="330" y="47" text-anchor="middle">Strands</text>
+          <rect class="box" x="404" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="460" y="32" text-anchor="middle">The model</text>
+          <text class="small" x="460" y="47" text-anchor="middle">Amazon Bedrock</text>
+          <rect class="ours" x="534" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="590" y="32" text-anchor="middle">Four tools</text>
+          <text class="small" x="590" y="47" text-anchor="middle">tools.py</text>
+          <rect class="box" x="664" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="720" y="32" text-anchor="middle">The car</text>
+          <text class="small" x="720" y="47" text-anchor="middle">HouseWorld</text>
+          </svg>
+      </div>
+      <figcaption>A solid arrow is a call. A dashed arrow is what comes back. The blue columns are <code>packages/agent</code>. Steps 5 to 10 are one turn of the loop, and each later turn has the same form.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section" data-lecture="flow-notes" aria-labelledby="flow-notes-title">
+    <h2 id="flow-notes-title">Three things that the picture shows</h2>
+    <h3>The system prompt and the first message are two texts</h3>
+    <p>The file <code>prompt.py</code> makes both. <code>SYSTEM_PROMPT</code> is a fixed text: how the car works and how to search. It is the same for each search, and it goes to the model in its own field. <code>first_message()</code> is a function. It writes the text for this one search: the target, the position of the car, and the rooms with their furniture. That text is the first message with the role <code>user</code>. In step 5, the request holds the system prompt, the tool list, and all messages so far.</p>
+    <h3>The port is a contract, and the object decides which code runs</h3>
+    <p>In step 2, the eval command makes one <code>HouseWorld</code> object and gives it to <code>search()</code> as <code>car</code>. In step 8, the tool calls <code>car.go_to</code>. Python runs the <code>go_to</code> method of the object that it holds, and that object is the <code>HouseWorld</code>. So the caller of <code>search()</code> decides which car code runs.</p>
+    <p>The port <code>Car</code> is not code that runs. It is a list of three methods: <code>go_to</code>, <code>pose</code>, and <code>look_around</code>. The type checker uses it two times before any run. It checks that the tools use only these three methods, and it checks that <code>HouseWorld</code> has all three. For this reason <code>tools.py</code> does not import the house world. The real car will be a second class with the same three methods, and no line in <code>packages/agent</code> changes.</p>
+    <h3>The report and the grade are two steps</h3>
+    <p>In step 19, the tool checks only that a look returned the name. In step 24, after the search, the grader checks that the thing is the target. The model never gets the result of step 24.</p>
   </section>
 
   <section class="section" data-lecture="under-the-hood" aria-labelledby="hood-title">
