@@ -88,6 +88,8 @@ model.get_tools()
 model.use_tool("go_to", input)
 model.process_response(message_history)
 
+add response to message
+
 ## Part 3. The full search
 
 Write the pseudocode for one full search. It must show three things:
