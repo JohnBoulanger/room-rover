@@ -101,8 +101,8 @@ def test_the_agent_option_adds_the_model_agent_and_writes_what_the_model_used(
     lines = capsys.readouterr().out.splitlines()
     assert make_model.asked_for == ["global.anthropic.claude-haiku-5-5"]
     assert lines[0] == (
-        "Model agent: global.anthropic.claude-haiku-5-5. Cost limit: 2 tasks x 400000 tokens "
-        "at US$0.1 for each million input tokens = US$0.08."
+        "Model agent: global.anthropic.claude-haiku-5-5. Cost bound: 2 tasks x 400000 tokens "
+        "at the output price of US$0.5 for each million tokens = US$0.40."
     )
     assert lines[-1].split()[:4] == ["model", "agent", "2", "0.0%"]
     assert lines[-1].split()[-4:-1] == ["1.0", "1000", "100"]
@@ -143,7 +143,7 @@ def test_model_errors_are_counted_after_the_table_and_written_with_each_trial(
     ]
 
 
-def test_a_model_run_above_the_cost_limit_stops_before_any_model_call(
+def test_a_model_run_above_the_cost_bound_stops_before_any_model_call(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     make_model = ModelMaker(tasks=2)
@@ -158,13 +158,13 @@ def test_a_model_run_above_the_cost_limit_stops_before_any_model_call(
                 "1",
                 "--agent",
                 "--max-cost",
-                "0.05",
+                "0.39",
             ],
             make_model,
         )
 
     assert make_model.asked_for == []
-    assert "the cost limit US$0.08 is above --max-cost US$0.05" in capsys.readouterr().err
+    assert "the cost bound US$0.40 is above --max-cost US$0.39" in capsys.readouterr().err
 
 
 def test_a_model_with_no_known_price_is_an_error(capsys: pytest.CaptureFixture[str]) -> None:

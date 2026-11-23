@@ -107,7 +107,7 @@ def main(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
-        help="stop before a model run whose cost limit is above this many US dollars",
+        help="stop before a model run whose cost bound is above this many US dollars",
     )
     parser.add_argument("--out", type=Path, help="write each trial with its trail to this file")
     options = parser.parse_args(arguments)
@@ -122,16 +122,16 @@ def main(
             price = price_of(options.agent)
         except ValueError as error:
             parser.error(str(error))
-        cost_limit = len(tasks) * MAX_TOTAL_TOKENS * price.input_usd
-        cost_limit /= TOKENS_PER_PRICE_UNIT
+        cost_bound = len(tasks) * MAX_TOTAL_TOKENS * price.output_usd
+        cost_bound /= TOKENS_PER_PRICE_UNIT
         sys.stdout.write(
-            f"Model agent: {options.agent}. Cost limit: {len(tasks)} tasks x "
-            f"{MAX_TOTAL_TOKENS} tokens at US${price.input_usd} for each million "
-            f"input tokens = US${cost_limit:.2f}.\n"
+            f"Model agent: {options.agent}. Cost bound: {len(tasks)} tasks x "
+            f"{MAX_TOTAL_TOKENS} tokens at the output price of US${price.output_usd} for each "
+            f"million tokens = US${cost_bound:.2f}.\n"
         )
-        if cost_limit > options.max_cost:
+        if cost_bound > options.max_cost:
             parser.error(
-                f"the cost limit US${cost_limit:.2f} is above --max-cost US${options.max_cost:.2f}"
+                f"the cost bound US${cost_bound:.2f} is above --max-cost US${options.max_cost:.2f}"
             )
         entrants.append(model_entrant(make_model(options.agent), price, DEFAULT_LIMITS))
     trials = run_tasks(tasks, houses, entrants)

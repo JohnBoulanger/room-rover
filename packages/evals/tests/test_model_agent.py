@@ -36,7 +36,8 @@ HOUSE = House(
     (TABLE, MUG, SOFA, REMOTE),
 )
 TASK = SearchTask(0, Point2D(0.6, 0.6), "RemoteControl", TaskKind.FIND_ONE, seed=1)
-HAIKU = Price(input_usd=0.10, output_usd=0.50)
+HAIKU = Price(input_usd=0.10, output_usd=0.50, cache_read_usd=0.01)
+SONNET = Price(input_usd=2.00, output_usd=10.00, cache_read_usd=0.10)
 LOOK = ToolCall("look_around", {})
 
 
@@ -136,15 +137,17 @@ def search_result(input_tokens: int, cache_read: int, cache_write: int) -> Searc
 
 
 def test_the_cost_counts_each_cached_token_one_time_at_its_own_price() -> None:
-    plain = HAIKU.cost_usd(search_result(1_000_000, 0, 0))
-    cached = HAIKU.cost_usd(search_result(1_000_000, 200_000, 100_000))
+    plain = SONNET.cost_usd(search_result(1_000_000, 0, 0))
+    cached = SONNET.cost_usd(search_result(1_000_000, 200_000, 100_000))
 
-    assert plain == pytest.approx(0.10 + 0.05)
-    assert cached == pytest.approx((700_000 + 0.1 * 200_000 + 1.25 * 100_000) * 0.10 / 1e6 + 0.05)
+    assert plain == pytest.approx(2.00 + 1.00)
+    assert cached == pytest.approx(
+        (700_000 * 2.00 + 200_000 * 0.10 + 100_000 * 1.25 * 2.00) / 1e6 + 1.00
+    )
 
 
 def test_a_price_is_known_for_haiku_and_sonnet_5_5_only() -> None:
     assert price_of("global.anthropic.claude-haiku-5-5") == HAIKU
-    assert price_of("us.anthropic.claude-sonnet-5-5-v1:0") == Price(2.00, 10.00)
+    assert price_of("us.anthropic.claude-sonnet-5-5-v1:0") == SONNET
     with pytest.raises(ValueError, match="No price is known for the model 'claude-opus-5-5'"):
         price_of("claude-opus-5-5")

@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from car_agent import SearchResult
 
 TOKENS_PER_PRICE_UNIT = 1_000_000
-CACHE_READ_FACTOR = 0.1
 CACHE_WRITE_FACTOR = 1.25
 
 
@@ -11,22 +10,22 @@ CACHE_WRITE_FACTOR = 1.25
 class Price:
     input_usd: float
     output_usd: float
+    cache_read_usd: float
 
     def cost_usd(self, result: SearchResult) -> float:
-        cached = result.cache_read_tokens + result.cache_write_tokens
-        input_units = (
-            result.input_tokens
-            - cached
-            + CACHE_READ_FACTOR * result.cache_read_tokens
-            + CACHE_WRITE_FACTOR * result.cache_write_tokens
+        uncached = result.input_tokens - result.cache_read_tokens - result.cache_write_tokens
+        usd = (
+            uncached * self.input_usd
+            + result.cache_read_tokens * self.cache_read_usd
+            + result.cache_write_tokens * CACHE_WRITE_FACTOR * self.input_usd
+            + result.output_tokens * self.output_usd
         )
-        usd = input_units * self.input_usd + result.output_tokens * self.output_usd
         return usd / TOKENS_PER_PRICE_UNIT
 
 
 PRICES = {
-    "claude-haiku-5-5": Price(input_usd=0.10, output_usd=0.50),
-    "claude-sonnet-5-5": Price(input_usd=2.00, output_usd=10.00),
+    "claude-haiku-5-5": Price(input_usd=0.10, output_usd=0.50, cache_read_usd=0.01),
+    "claude-sonnet-5-5": Price(input_usd=2.00, output_usd=10.00, cache_read_usd=0.10),
 }
 
 
