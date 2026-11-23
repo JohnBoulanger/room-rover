@@ -1,10 +1,14 @@
 import re
+import socket
 import subprocess
 import tokenize
 import tomllib
 from datetime import date
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
+
+import pytest
+from pytest_socket import SocketConnectBlockedError
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STACK_FILE = REPO_ROOT / "docs" / "stack.toml"
@@ -497,3 +501,11 @@ def test_every_learning_page_is_a_short_lecture() -> None:
     problems = [problem for page in pages for problem in lecture_problems(page)]
     assert pages, "docs/learn/ has no lecture page."
     assert problems == [], f"{LECTURE_MESSAGE} Found: {problems}"
+
+
+def test_a_test_cannot_connect_to_a_host_outside_this_pc() -> None:
+    with (
+        pytest.warns(UserWarning, match="192.0.2.1"),
+        pytest.raises(SocketConnectBlockedError),
+    ):
+        socket.create_connection(("192.0.2.1", 443), timeout=1)

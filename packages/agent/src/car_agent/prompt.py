@@ -1,0 +1,61 @@
+from collections import Counter
+
+from car_core import House, Point2D
+
+from car_agent.names import PlaceNames
+
+SYSTEM_PROMPT = """\
+You drive a small robot car that searches a home for one object.
+
+How the car works:
+- The car knows the rooms, the doors, and the large furniture of this home. It does not know \
+where the small objects are.
+- The car sees only things that are close to it, about 1.5 m, and that no wall hides. To learn \
+what is on or next to a piece of furniture, drive to it and look there.
+- Driving is slow. A good search finds the object with a short path.
+
+How to search:
+- Think about where people normally keep this object, and go to the most likely furniture first. \
+When two places are equally likely, take the nearer one.
+- Look after each drive. Do not go to the same place twice without a reason.
+- When a look returns the object, call report_found with its name at once. Report only a thing \
+that a look returned.
+- When you have looked at every reasonable place and the object is not there, call give_up.
+
+The search ends only when you call report_found or give_up."""
+
+
+def xy(point: Point2D) -> str:
+    return f"({point.x:.2f}, {point.y:.2f})"
+
+
+def room_names(house: House) -> dict[str, str]:
+    counts: Counter[str] = Counter()
+    names: dict[str, str] = {}
+    for room in house.rooms:
+        counts[room.kind] += 1
+        names[room.id] = f"{room.kind}_{counts[room.kind]}"
+    return names
+
+
+def where_the_car_is(house: House, position: Point2D) -> str:
+    room = house.room_at(position)
+    in_room = "" if room is None else f" in {room_names(house)[room.id]}"
+    return f"The car is at {xy(position)}{in_room}."
+
+
+def first_message(house: House, target_kind: str, start: Point2D, names: PlaceNames) -> str:
+    rooms = room_names(house)
+    lines = [f"Find: {target_kind}", "", where_the_car_is(house, start), ""]
+    lines.append("Rooms and furniture, with positions in metres (x, y):")
+    for room_id, room_name in rooms.items():
+        furniture = [item for item in house.items if item.room_id == room_id]
+        lines.append(room_name)
+        lines.extend(
+            f"  {names.name(item.kind, item.position)} {xy(item.position)}" for item in furniture
+        )
+        if not furniture:
+            lines.append("  (no furniture)")
+    lines.extend(["", "Doors:"])
+    lines.extend(f"{rooms[opening.room_a]} - {rooms[opening.room_b]}" for opening in house.openings)
+    return "\n".join(lines)

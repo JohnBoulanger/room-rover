@@ -1,0 +1,98 @@
+from dataclasses import dataclass
+from enum import StrEnum
+
+from car_core import Car, House, Point2D
+from strands import Agent
+from strands.agent.conversation_manager import NullConversationManager
+from strands.hooks import AfterToolsEvent
+from strands.models import BedrockModel, CacheConfig, Model
+from strands.tools.executors import SequentialToolExecutor
+from strands.types import Limits
+from strands.types.content import Messages
+from strands.types.event_loop import StopReason, Usage
+
+from car_agent.names import PlaceNames
+from car_agent.prompt import SYSTEM_PROMPT, first_message
+from car_agent.tools import Found, GaveUp, SearchTools
+
+DEFAULT_LIMITS: Limits = {"turns": 60, "total_tokens": 400_000}
+
+
+class Stop(StrEnum):
+    FOUND = "found"
+    GAVE_UP = "gave_up"
+    NO_REPORT = "no_report"
+    TURN_LIMIT = "turn_limit"
+    TOKEN_LIMIT = "token_limit"  # noqa: S105
+
+
+_LIMIT_STOPS: dict[StopReason, Stop] = {
+    "limit_turns": Stop.TURN_LIMIT,
+    "limit_total_tokens": Stop.TOKEN_LIMIT,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class SearchResult:
+    found_at: Point2D | None
+    stop: Stop
+    model_calls: int
+    input_tokens: int
+    output_tokens: int
+    cache_read_tokens: int
+    cache_write_tokens: int
+    model_latency_s: float
+    transcript: Messages
+
+
+def bedrock_model(model_id: str) -> Model:
+    return BedrockModel(model_id=model_id, cache_config=CacheConfig(strategy="auto"))
+
+
+def _input_tokens(usage: Usage) -> int:
+    cached = usage.get("cacheReadInputTokens", 0) + usage.get("cacheWriteInputTokens", 0)
+    input_counts_cache = usage["inputTokens"] + usage["outputTokens"] == usage["totalTokens"]
+    return usage["inputTokens"] if input_counts_cache else usage["inputTokens"] + cached
+
+
+def search(
+    car: Car, house: House, target_kind: str, model: Model, *, limits: Limits = DEFAULT_LIMITS
+) -> SearchResult:
+    names = PlaceNames()
+    pose = car.pose()
+    prompt = first_message(house, target_kind, Point2D(pose.x, pose.y), names)
+    tools = SearchTools(car, house, names)
+
+    def end_after_report(event: AfterToolsEvent) -> None:
+        if tools.outcome is not None:
+            event.end_turn = True
+
+    agent = Agent(
+        model=model,
+        tools=[tools.go_to, tools.look_around, tools.report_found, tools.give_up],
+        system_prompt=SYSTEM_PROMPT,
+        hooks=[end_after_report],
+        tool_executor=SequentialToolExecutor(),
+        conversation_manager=NullConversationManager(),
+        callback_handler=None,
+    )
+    result = agent(prompt, limits=limits)
+    match tools.outcome:
+        case Found(position):
+            found_at, stop = position, Stop.FOUND
+        case GaveUp():
+            found_at, stop = None, Stop.GAVE_UP
+        case None:
+            found_at, stop = None, _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT)
+    usage = result.metrics.accumulated_usage
+    return SearchResult(
+        found_at=found_at,
+        stop=stop,
+        model_calls=result.metrics.cycle_count,
+        input_tokens=_input_tokens(usage),
+        output_tokens=usage["outputTokens"],
+        cache_read_tokens=usage.get("cacheReadInputTokens", 0),
+        cache_write_tokens=usage.get("cacheWriteInputTokens", 0),
+        model_latency_s=result.metrics.accumulated_metrics["latencyMs"] / 1000,
+        transcript=agent.messages,
+    )

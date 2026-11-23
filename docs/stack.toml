@@ -13,7 +13,7 @@ why = "Runs the tests. It is the standard Python test runner and its plain asser
 why = "Measures test coverage while pytest runs and fails the run when line or branch coverage drops below 95 percent."
 
 [python.pytest-socket]
-why = "Blocks network sockets during tests. The tests must run on a PC with no car and no network, so a test that tries to connect fails."
+why = "Blocks network connections during tests. The tests must run on a PC with no car and no network, so a test that tries to reach another host fails. Only 127.0.0.1 is allowed, because asyncio on Windows joins two local sockets to wake its event loop."
 
 [python.import-linter]
 why = "Checks which packages may import which. It keeps car_core free of adapters and stops car_agent from importing ROS or hardware modules."

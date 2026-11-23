@@ -1,93 +1,115 @@
 from dataclasses import dataclass
-from typing import Literal, TypedDict
 
-from car_core import Localizer, Navigator, NavStatus, PlaceRegistry, Speaker, UnknownPlaceError
+from car_core import Car, House, NavStatus, Point2D, Pose2D
+from strands import tool  # pyright: ignore[reportUnknownVariableType]
 
-type GoToStatus = Literal["arrived", "blocked", "timed_out", "unknown_place"]
+from car_agent.names import PlaceNames
+from car_agent.prompt import where_the_car_is
 
-_STATUS_NAMES: dict[NavStatus, GoToStatus] = {
-    NavStatus.ARRIVED: "arrived",
-    NavStatus.BLOCKED: "blocked",
-    NavStatus.TIMED_OUT: "timed_out",
+NAV_TIMEOUT_S = 600.0
+ENDED = "Recorded. The search has ended."
+
+_DRIVE_TEXT = {
+    NavStatus.ARRIVED: "Arrived at {place}.",
+    NavStatus.BLOCKED: "The car cannot reach {place}: no free path goes there.",
+    NavStatus.TIMED_OUT: "The car did not reach {place} in time and stopped on the way.",
 }
 
 
 @dataclass(frozen=True, slots=True)
-class Robot:
-    navigator: Navigator
-    localizer: Localizer
-    speaker: Speaker
-    places: PlaceRegistry
+class Found:
+    position: Point2D
 
 
-class GoToResult(TypedDict):
-    ok: bool
-    status: GoToStatus
-    place: str
-    duration_s: float
-    known_places: list[str]
+@dataclass(frozen=True, slots=True)
+class GaveUp:
+    reason: str
 
 
-class PositionResult(TypedDict):
-    x: float
-    y: float
-    yaw: float
-    nearest_place: str | None
-    distance_m: float | None
+type Outcome = Found | GaveUp | None
 
 
-class SayResult(TypedDict):
-    ok: bool
-    error: str | None
+class SearchTools:
+    def __init__(self, car: Car, house: House, names: PlaceNames) -> None:
+        self._car = car
+        self._house = house
+        self._names = names
+        self._seen_at: set[Point2D] = set()
+        self.outcome: Outcome = None
 
+    def _check_searching(self) -> None:
+        if self.outcome is not None:
+            msg = "The search has ended."
+            raise ValueError(msg)
 
-class RobotTools:
-    def __init__(self, robot: Robot, *, nav_timeout_s: float = 120.0) -> None:
-        self._robot = robot
-        self._nav_timeout_s = nav_timeout_s
+    @tool
+    def go_to(self, place: str) -> str:
+        """Drive the car to a named place and stop next to it.
 
-    def go_to(self, place: str) -> GoToResult:
-        known_places = list(self._robot.places.names())
-        try:
-            target = self._robot.places.get(place)
-        except UnknownPlaceError:
-            return GoToResult(
-                ok=False,
-                status="unknown_place",
-                place=place,
-                duration_s=0.0,
-                known_places=known_places,
+        Use it to reach a piece of furniture before you look there. The result says if the car
+        arrived, where the car is now, and how long the drive took.
+
+        Args:
+            place: The name of a place, exactly as the first message or a look gave it, such as
+                Sofa_1.
+        """
+        self._check_searching()
+        goal = self._names.position(place)
+        if goal is None:
+            msg = (
+                f"No place has the name {place!r}. Known places: {', '.join(self._names.names())}."
             )
-
-        result = self._robot.navigator.go_to(target.pose, timeout_s=self._nav_timeout_s)
-        return GoToResult(
-            ok=result.status is NavStatus.ARRIVED,
-            status=_STATUS_NAMES[result.status],
-            place=target.name,
-            duration_s=result.duration_s,
-            known_places=known_places,
+            raise ValueError(msg)
+        result = self._car.go_to(Pose2D(goal.x, goal.y), timeout_s=NAV_TIMEOUT_S)
+        here = Point2D(result.final_pose.x, result.final_pose.y)
+        return (
+            f"{_DRIVE_TEXT[result.status].format(place=place.strip())} "
+            f"{where_the_car_is(self._house, here)} The drive took {result.duration_s:.0f} s."
         )
 
-    def get_position(self) -> PositionResult:
-        pose = self._robot.localizer.pose()
-        nearest = self._robot.places.nearest(pose)
-        if nearest is None:
-            nearest_place = None
-            distance_m = None
-        else:
-            nearest_place = nearest[0].name
-            distance_m = round(nearest[1], 2)
-        return PositionResult(
-            x=round(pose.x, 2),
-            y=round(pose.y, 2),
-            yaw=round(pose.yaw, 2),
-            nearest_place=nearest_place,
-            distance_m=distance_m,
-        )
+    @tool
+    def look_around(self) -> str:
+        """Turn the car one full circle and list the things that it sees.
 
-    def say(self, text: str) -> SayResult:
-        stripped = text.strip()
-        if not stripped:
-            return SayResult(ok=False, error="text is empty")
-        self._robot.speaker.say(stripped)
-        return SayResult(ok=True, error=None)
+        Use it after each drive. The car sees things within about 1.5 m that no wall hides. The
+        result gives the name of each thing, such as Laptop_1. Use these names with go_to and
+        report_found.
+        """
+        self._check_searching()
+        detections = self._car.look_around()
+        self._seen_at.update(detection.position for detection in detections)
+        seen = [self._names.name(detection.kind, detection.position) for detection in detections]
+        if not seen:
+            return "The car sees nothing here."
+        things = "thing" if len(seen) == 1 else "things"
+        return f"The car sees {len(seen)} {things}: {', '.join(seen)}."
+
+    @tool
+    def report_found(self, name: str) -> str:
+        """Report that the car found the object, and end the search.
+
+        Call it as soon as a look returns the object. Report only a thing that a look returned.
+
+        Args:
+            name: The name of the thing as the look gave it, such as Laptop_1.
+        """
+        self._check_searching()
+        position = self._names.position(name)
+        if position is None or position not in self._seen_at:
+            msg = f"No look returned {name!r}. Report only a thing that a look returned."
+            raise ValueError(msg)
+        self.outcome = Found(position)
+        return ENDED
+
+    @tool
+    def give_up(self, reason: str) -> str:
+        """End the search without the object.
+
+        Call it only when you have looked at every reasonable place and the object is not there.
+
+        Args:
+            reason: One sentence that says why the search stops.
+        """
+        self._check_searching()
+        self.outcome = GaveUp(reason)
+        return ENDED
