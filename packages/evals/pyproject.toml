@@ -1,11 +1,12 @@
 [project]
 name = "car-evals"
 version = "0.0.0"
-description = "Search tasks, the grader, the baselines with no model, and the eval runner."
+description = "Search tasks, the grader, the baselines with no model, the model agent entrant, and the eval runner."
 requires-python = ">=3.12,<3.13"
-dependencies = ["car-core", "car-sim"]
+dependencies = ["car-agent", "car-core", "car-sim", "strands-agents"]
 
 [tool.uv.sources]
+car-agent = { workspace = true }
 car-core = { workspace = true }
 car-sim = { workspace = true }
 

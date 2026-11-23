@@ -1,31 +1,54 @@
 import argparse
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import asdict
 from itertools import islice
 from pathlib import Path
 
+from car_agent import DEFAULT_LIMITS, MAX_TOTAL_TOKENS, bedrock_model
 from car_sim import read_houses
+from strands.models import Model
 
-from car_evals.runner import BASELINES, Summary, Trial, run_tasks, summarise
+from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
+from car_evals.grader import ModelUse
+from car_evals.runner import BASELINES, Summary, Trial, model_entrant, run_tasks, summarise
 from car_evals.tasks import make_tasks
 
 TRAIL_DECIMALS = 3
+DEFAULT_MODEL_ID = "global.anthropic.claude-haiku-5-5"
+DEFAULT_MAX_COST_USD = 10.0
 
 
 def table(summaries: Sequence[Summary]) -> str:
     header = (
         f"{'searcher':<20} {'trials':>6} {'success':>8} {'SPL':>6} {'false find':>10} "
-        f"{'path m':>8} {'time s':>8} {'looks':>6}"
+        f"{'path m':>8} {'time s':>8} {'looks':>6} {'calls':>6} {'tokens in':>10} "
+        f"{'tokens out':>10} {'cost $':>8}"
     )
     rows = [
         f"{summary.searcher:<20} {summary.trials:>6} {summary.success_rate:>8.1%} "
         f"{summary.spl:>6.3f} {summary.false_find_rate:>10.1%} {summary.mean_path_m:>8.1f} "
-        f"{summary.mean_sim_time_s:>8.1f} {summary.mean_looks:>6.1f}"
+        f"{summary.mean_sim_time_s:>8.1f} {summary.mean_looks:>6.1f} "
+        f"{summary.mean_model_calls:>6.1f} {summary.mean_input_tokens:>10.0f} "
+        f"{summary.mean_output_tokens:>10.0f} {summary.mean_cost_usd:>8.4f}"
         for summary in summaries
     ]
     return "\n".join([header, *rows])
+
+
+def model_use_record(use: ModelUse) -> dict[str, object]:
+    return {
+        "stop": use.search.stop.value,
+        "model_calls": use.search.model_calls,
+        "input_tokens": use.search.input_tokens,
+        "output_tokens": use.search.output_tokens,
+        "cache_read_tokens": use.search.cache_read_tokens,
+        "cache_write_tokens": use.search.cache_write_tokens,
+        "model_latency_s": use.search.model_latency_s,
+        "cost_usd": use.cost_usd,
+        "transcript": use.search.transcript,
+    }
 
 
 def trial_record(trial: Trial) -> dict[str, object]:
@@ -46,23 +69,60 @@ def trial_record(trial: Trial) -> dict[str, object]:
             for point in trial.trail
         ],
         "look_steps": list(trial.look_steps),
+        "model_use": None if trial.model_use is None else model_use_record(trial.model_use),
     }
 
 
-def main(arguments: Sequence[str] | None = None) -> None:
+def main(
+    arguments: Sequence[str] | None = None, make_model: Callable[[str], Model] = bedrock_model
+) -> None:
     parser = argparse.ArgumentParser(
-        prog="car_evals", description="Run the baselines with no model on search tasks."
+        prog="car_evals", description="Run the searchers on search tasks and print the results."
     )
     parser.add_argument("house_file", type=Path, help="a ProcTHOR-10K file, .jsonl or .jsonl.gz")
     parser.add_argument("--houses", type=int, default=100, help="how many houses to use")
     parser.add_argument("--tasks-per-house", type=int, default=3)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--max-tasks", type=int, help="keep only the first N tasks")
+    parser.add_argument(
+        "--agent",
+        metavar="MODEL_ID",
+        nargs="?",
+        const=DEFAULT_MODEL_ID,
+        help=f"also run the model agent on Amazon Bedrock (default model: {DEFAULT_MODEL_ID})",
+    )
+    parser.add_argument(
+        "--max-cost",
+        type=float,
+        default=DEFAULT_MAX_COST_USD,
+        help="stop before a model run whose cost limit is above this many US dollars",
+    )
     parser.add_argument("--out", type=Path, help="write each trial with its trail to this file")
     options = parser.parse_args(arguments)
 
     houses = list(islice(read_houses(options.house_file), options.houses))
-    tasks = list(make_tasks(houses, options.tasks_per_house, options.seed))
-    trials = run_tasks(tasks, houses, BASELINES)
+    tasks = list(
+        islice(make_tasks(houses, options.tasks_per_house, options.seed), options.max_tasks)
+    )
+    entrants = list(BASELINES)
+    if options.agent is not None:
+        try:
+            price = price_of(options.agent)
+        except ValueError as error:
+            parser.error(str(error))
+        cost_limit = len(tasks) * MAX_TOTAL_TOKENS * price.input_usd
+        cost_limit /= TOKENS_PER_PRICE_UNIT
+        sys.stdout.write(
+            f"Model agent: {options.agent}. Cost limit: {len(tasks)} tasks x "
+            f"{MAX_TOTAL_TOKENS} tokens at US${price.input_usd} for each million "
+            f"input tokens = US${cost_limit:.2f}.\n"
+        )
+        if cost_limit > options.max_cost:
+            parser.error(
+                f"the cost limit US${cost_limit:.2f} is above --max-cost US${options.max_cost:.2f}"
+            )
+        entrants.append(model_entrant(make_model(options.agent), price, DEFAULT_LIMITS))
+    trials = run_tasks(tasks, houses, entrants)
     summaries = summarise(trials)
     sys.stdout.write(f"{len(tasks)} tasks in {len(houses)} houses\n{table(summaries)}\n")
     if options.out is not None:

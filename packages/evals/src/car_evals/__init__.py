@@ -5,12 +5,15 @@ from car_evals.baselines import (
     perfect,
     random_room_order,
 )
-from car_evals.grader import FOUND_TOLERANCE, Outcome, Report, grade
+from car_evals.cost import PRICES, Price, price_of
+from car_evals.grader import FOUND_TOLERANCE, ModelUse, Outcome, Report, grade
 from car_evals.runner import (
     BASELINES,
+    MODEL_AGENT,
     Entrant,
     Summary,
     Trial,
+    model_entrant,
     run_task,
     run_tasks,
     searcher_rng,
@@ -35,9 +38,13 @@ __all__ = [
     "BASELINES",
     "FOUND_TOLERANCE",
     "FURNITURE_KINDS",
+    "MODEL_AGENT",
+    "PRICES",
     "Entrant",
     "HomeMap",
+    "ModelUse",
     "Outcome",
+    "Price",
     "Report",
     "SearchTask",
     "Searcher",
@@ -52,9 +59,11 @@ __all__ = [
     "known_part",
     "make_task",
     "make_tasks",
+    "model_entrant",
     "nearest_room_first",
     "nearest_viewpoint",
     "perfect",
+    "price_of",
     "random_room_order",
     "run_task",
     "run_tasks",

@@ -15,7 +15,9 @@ from car_agent.names import PlaceNames
 from car_agent.prompt import SYSTEM_PROMPT, first_message
 from car_agent.tools import Found, GaveUp, SearchTools
 
-DEFAULT_LIMITS: Limits = {"turns": 60, "total_tokens": 400_000}
+MAX_TURNS = 60
+MAX_TOTAL_TOKENS = 400_000
+DEFAULT_LIMITS: Limits = {"turns": MAX_TURNS, "total_tokens": MAX_TOTAL_TOKENS}
 
 
 class Stop(StrEnum):

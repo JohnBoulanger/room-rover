@@ -4,7 +4,9 @@ import sys
 from pathlib import Path
 
 import pytest
+from car_agent import ScriptedModel, ToolCall
 from car_evals.cli import main
+from strands.models import Model
 
 SAMPLE_FILE = Path(__file__).parents[2] / "sim" / "tests" / "data" / "procthor_sample.jsonl"
 BASELINE_NAMES = ["random room order", "nearest room first", "perfect searcher"]
@@ -29,9 +31,17 @@ def test_the_command_prints_one_row_for_each_baseline(
         "time",
         "s",
         "looks",
+        "calls",
+        "tokens",
+        "in",
+        "tokens",
+        "out",
+        "cost",
+        "$",
     ]
     assert [line[:20].strip() for line in lines[2:]] == BASELINE_NAMES
     assert lines[4].split()[2:6] == ["2", "100.0%", "1.000", "0.0%"]
+    assert lines[4].split()[-4:] == ["0.0", "0", "0", "0.0000"]
 
 
 def test_the_command_writes_each_trial_with_its_trail(
@@ -49,6 +59,7 @@ def test_the_command_writes_each_trial_with_its_trail(
         assert trial["house_index"] == 0
         assert trial["kind"] == "find_one"
         assert trial["outcome"] == "success"
+        assert trial["model_use"] is None
         assert trial["trail"][0] == trial["start"]
         assert trial["look_steps"][-1] == len(trial["trail"]) - 1
         assert 0.0 < trial["spl"] <= 1.0
@@ -64,3 +75,80 @@ def test_the_package_runs_as_a_module(
     runpy.run_module("car_evals", run_name="__main__")
 
     assert capsys.readouterr().out.startswith("1 tasks in 1 houses\n")
+
+
+class ModelMaker:
+    def __init__(self, tasks: int) -> None:
+        self.asked_for: list[str] = []
+        self.script = [[ToolCall("give_up", {"reason": "A test gives up."})]] * tasks
+
+    def __call__(self, model_id: str) -> Model:
+        self.asked_for.append(model_id)
+        return ScriptedModel(self.script)
+
+
+def test_the_agent_option_adds_the_model_agent_and_writes_what_the_model_used(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+    make_model = ModelMaker(tasks=2)
+
+    main(
+        [str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1", "--agent", "--out", str(out)],
+        make_model,
+    )
+
+    lines = capsys.readouterr().out.splitlines()
+    assert make_model.asked_for == ["global.anthropic.claude-haiku-5-5"]
+    assert lines[0] == (
+        "Model agent: global.anthropic.claude-haiku-5-5. Cost limit: 2 tasks x 400000 tokens "
+        "at US$0.1 for each million input tokens = US$0.08."
+    )
+    assert lines[-1].split()[:4] == ["model", "agent", "2", "0.0%"]
+    assert lines[-1].split()[-4:-1] == ["1.0", "1000", "100"]
+    result = json.loads(out.read_text(encoding="utf-8"))
+    model_trials = [trial for trial in result["trials"] if trial["searcher"] == "model agent"]
+    assert len(model_trials) == 2
+    for trial in model_trials:
+        assert trial["outcome"] == "not_found"
+        use = trial["model_use"]
+        assert (use["stop"], use["model_calls"], use["input_tokens"]) == ("gave_up", 1, 1000)
+        assert use["cost_usd"] == pytest.approx((1000 * 0.10 + 100 * 0.50) / 1_000_000)
+        assert use["transcript"][0]["content"][0]["text"].startswith("Find: ")
+
+
+def test_a_model_run_above_the_cost_limit_stops_before_any_model_call(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    make_model = ModelMaker(tasks=2)
+
+    with pytest.raises(SystemExit):
+        main(
+            [
+                str(SAMPLE_FILE),
+                "--houses",
+                "2",
+                "--tasks-per-house",
+                "1",
+                "--agent",
+                "--max-cost",
+                "0.05",
+            ],
+            make_model,
+        )
+
+    assert make_model.asked_for == []
+    assert "the cost limit US$0.08 is above --max-cost US$0.05" in capsys.readouterr().err
+
+
+def test_a_model_with_no_known_price_is_an_error(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main([str(SAMPLE_FILE), "--houses", "1", "--agent", "claude-opus-5-5"], ModelMaker(tasks=1))
+
+    assert "No price is known for the model 'claude-opus-5-5'" in capsys.readouterr().err
+
+
+def test_max_tasks_keeps_only_the_first_tasks(capsys: pytest.CaptureFixture[str]) -> None:
+    main([str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "3", "--max-tasks", "2"])
+
+    assert capsys.readouterr().out.startswith("2 tasks in 1 houses\n")

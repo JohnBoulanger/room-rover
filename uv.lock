@@ -134,14 +134,18 @@ name = "car-evals"
 version = "0.0.0"
 source = { editable = "packages/evals" }
 dependencies = [
+    { name = "car-agent" },
     { name = "car-core" },
     { name = "car-sim" },
+    { name = "strands-agents" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "car-agent", editable = "packages/agent" },
     { name = "car-core", editable = "packages/core" },
     { name = "car-sim", editable = "packages/sim" },
+    { name = "strands-agents" },
 ]
 
 [[package]]

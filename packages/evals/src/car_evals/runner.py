@@ -1,13 +1,17 @@
 import random
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from statistics import fmean
 
-from car_core import House, Metres, Point2D
+from car_agent import search
+from car_core import Car, House, Metres, Point2D
 from car_sim import HouseWorld, NavGrid
+from strands.models import Model
+from strands.types import Limits
 
 from car_evals.baselines import HomeMap, Searcher, nearest_room_first, perfect, random_room_order
-from car_evals.grader import Outcome, grade
+from car_evals.cost import Price
+from car_evals.grader import ModelUse, Outcome, Report, grade
 from car_evals.tasks import SearchTask, goal_of_valid_task, known_part
 
 
@@ -23,6 +27,17 @@ BASELINES = (
     Entrant("nearest room first", nearest_room_first),
     Entrant("perfect searcher", perfect, knows_every_item=True),
 )
+MODEL_AGENT = "model agent"
+
+
+def model_entrant(model: Model, price: Price, limits: Limits) -> Entrant:
+    def search_with_the_model(
+        car: Car, home: HomeMap, target_kind: str, _rng: random.Random
+    ) -> Report:
+        result = search(car, home.house, target_kind, model, limits=limits)
+        return Report(result.found_at, ModelUse(result, price.cost_usd(result)))
+
+    return Entrant(MODEL_AGENT, search_with_the_model)
 
 
 @dataclass(frozen=True, slots=True)
@@ -36,6 +51,7 @@ class Trial:
     looks: int
     trail: tuple[Point2D, ...]
     look_steps: tuple[int, ...]
+    model_use: ModelUse | None = None
 
     @property
     def spl(self) -> float:
@@ -54,6 +70,10 @@ class Summary:
     mean_path_m: Metres
     mean_sim_time_s: float
     mean_looks: float
+    mean_model_calls: float
+    mean_input_tokens: float
+    mean_output_tokens: float
+    mean_cost_usd: float
 
 
 def searcher_rng(task: SearchTask) -> random.Random:
@@ -87,6 +107,7 @@ def run_task(task: SearchTask, house: House, entrants: Iterable[Entrant]) -> tup
                 looks=len(world.look_steps),
                 trail=tuple(world.trail),
                 look_steps=tuple(world.look_steps),
+                model_use=report.model_use,
             )
         )
     return tuple(trials)
@@ -98,6 +119,10 @@ def run_tasks(
     return tuple(
         trial for task in tasks for trial in run_task(task, houses[task.house_index], entrants)
     )
+
+
+def _model_mean(group: Sequence[Trial], value: Callable[[ModelUse], float]) -> float:
+    return fmean(0.0 if trial.model_use is None else value(trial.model_use) for trial in group)
 
 
 def summarise(trials: Sequence[Trial]) -> tuple[Summary, ...]:
@@ -114,6 +139,10 @@ def summarise(trials: Sequence[Trial]) -> tuple[Summary, ...]:
             mean_path_m=fmean(trial.path_m for trial in group),
             mean_sim_time_s=fmean(trial.sim_time_s for trial in group),
             mean_looks=fmean(trial.looks for trial in group),
+            mean_model_calls=_model_mean(group, lambda use: use.search.model_calls),
+            mean_input_tokens=_model_mean(group, lambda use: use.search.input_tokens),
+            mean_output_tokens=_model_mean(group, lambda use: use.search.output_tokens),
+            mean_cost_usd=_model_mean(group, lambda use: use.cost_usd),
         )
         for searcher, group in by_searcher.items()
     )

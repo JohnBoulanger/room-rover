@@ -1,7 +1,7 @@
 [project]
 name = "car-agent"
 version = "0.0.0"
-description = "Tools that the LLM agent calls to give the car high-level goals."
+description = "The search agent on Strands Agents: its tools, its prompt, and the search harness."
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "car-core",
