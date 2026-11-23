@@ -10,7 +10,9 @@ Check work with `uv run poe check`. Fix formatting with `uv run poe format`.
 
 The owner must be able to explain every part in an interview, down to how a motor gets its power.
 
-- The owner writes the parts where the behaviour of the agent lives: the hand-written loop study, the system prompt, the tool descriptions, the eval task definitions, and the grader functions. Agents write all other code. Decision 0015 records this.
+- Agents write all of `packages/agent`: the loop study with no framework, the Strands agent, the system prompt, and the tool descriptions. Choose the design that is best for the agent. Decision 0022 records this.
+- The owner's answers in a learning assignment are for learning only. Review them for correctness, and do not use them as requirements for the design.
+- The eval task definitions and the grader functions are on the owner's list in decision 0015. A coding agent wrote the first ones, by decision 0020.
 - The owner must be able to read all of `packages/agent`. Keep it small and plain.
 - The owner must understand each tool and each design choice well, and the other code at a high level.
 - The AI model harness comes first. The owner wants the deepest understanding there: the agent loop, the tools, the prompts, the context, the evals, the cost, and the safety limits. The robot software needs less depth.

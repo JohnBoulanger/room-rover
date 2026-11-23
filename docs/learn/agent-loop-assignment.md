@@ -2,7 +2,9 @@
 
 Stage 2, step 1. You write, and I review. No code runs, and nothing costs money.
 
-Write your answer below each line "Your answer". Plain words are correct. Python is not necessary. When you are done, tell me, and I review each part.
+Send each answer in the chat, and I copy it below the line "Your answer". Plain words are correct. Python is not necessary. I review each part.
+
+Your answers are for learning only. They do not decide the design of the agent. A coding agent writes the agent, by decision 0022.
 
 ## Three facts that you need
 
@@ -112,5 +114,5 @@ Your answers:
 ## What comes after this
 
 1. I review your answers.
-2. You change the pseudocode into about 100 lines of Python in `packages/agent`. I write the tests first, with a scripted model that needs no network and costs nothing.
+2. I write the loop, about 100 lines of Python in `packages/agent`, with tests that use a scripted model. A scripted model needs no network and costs nothing. You read the loop and compare it with your pseudocode.
 3. The loop does one real search with a model.

@@ -2,6 +2,15 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-23 Stage 2 starts with an assignment, and two changes of plan
+
+- I answered Part 1 of `docs/learn/agent-loop-assignment.md`, the tools of the agent. My answer has four tools: `pose`, `go_to`, `look_around`, and a tool that ends the search.
+- Failure: my first end tool returned "success" or "false find" to the model. The review found it. That is the verdict of the grader, and a model that gets it can report again until it gets a success.
+- Change of plan: a second eval condition, "rooms only", comes in stage 3. The car gets no furniture list and finds the furniture with its looks. Decision 0021 records it.
+- Change of plan: a coding agent writes all of `packages/agent`, also the loop study, the system prompt, and the tool descriptions. My assignment answers are for learning only. Decision 0022 records it.
+- Not done: Parts 2 to 4 of the assignment. No agent code exists, and no model was called.
+- No picture: this entry is a plan, and nothing was built.
+
 ## 2026-11-22 The first eval numbers, with no model
 
 - New package `packages/evals`, `car_evals`: the search task, the grader, three baselines with no model, and the eval runner. Decision 0020 records the choices.

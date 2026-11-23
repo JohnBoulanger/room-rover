@@ -4,6 +4,8 @@ Status: accepted. Date: 2026-11-21. Area: agent.
 
 Note of 22 November 2026: for stage 1, a coding agent wrote the task type and the grader, on my instruction. Decision 0020 records them. Parts 1 to 3 of the list below stay with me.
 
+Note of 23 November 2026: decision 0022 gives parts 1 to 3 of the list to a coding agent.
+
 ## Question
 
 Which code do I write myself, and which code do coding agents write?

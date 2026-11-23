@@ -33,7 +33,7 @@ There are no dates. Each stage ends with something that I can show.
 | Stage | Result |
 | --- | --- |
 | 1 Test ground | The house world, a 2D replay in the browser, three search programs with no model, and the eval runner. |
-| 2 Agent | A hand-written agent loop as a study, then the agent on Strands Agents, then the first eval numbers with a model. |
+| 2 Agent | An agent loop with no framework as a study, then the agent on Strands Agents, then the first eval numbers with a model. |
 | 3 Better agent | Belief, memory, recovery from failures, ablations, and the full results table. |
 | 4 Rendered 3D | The same houses with a camera view, a real object detector, and a Claude image check. |
 | 5 Voice in simulation | Speech from the PC microphone to the simulated car. |
