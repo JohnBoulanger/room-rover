@@ -111,6 +111,9 @@ def test_a_search_drives_looks_and_reports_the_target() -> None:
     assert (result.cache_read_tokens, result.cache_write_tokens) == (0, 0)
     assert result.model_latency_s == pytest.approx(0.003)
     assert result_texts(result.transcript)[-1] == ("success", "Recorded. The search has ended.")
+    last = result.transcript[-1]
+    assert last["role"] == "assistant"
+    assert last["content"] == [{"text": "The harness ended the search after an end tool."}]
 
 
 def test_the_model_gets_the_system_prompt_the_first_message_and_the_four_tools() -> None:

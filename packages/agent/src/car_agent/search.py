@@ -18,6 +18,7 @@ from car_agent.tools import Found, GaveUp, SearchTools
 MAX_TURNS = 60
 MAX_TOTAL_TOKENS = 400_000
 DEFAULT_LIMITS: Limits = {"turns": MAX_TURNS, "total_tokens": MAX_TOTAL_TOKENS}
+HARNESS_END = "The harness ended the search after an end tool."
 
 
 class Stop(StrEnum):
@@ -69,7 +70,7 @@ def search(
 
     def end_after_report(event: AfterToolsEvent) -> None:
         if tools.outcome is not None:
-            event.end_turn = True
+            event.end_turn = HARNESS_END
 
     agent = Agent(
         model=model,
