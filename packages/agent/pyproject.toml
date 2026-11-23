@@ -3,7 +3,10 @@ name = "car-agent"
 version = "0.0.0"
 description = "Tools that the LLM agent calls to give the car high-level goals."
 requires-python = ">=3.12,<3.13"
-dependencies = ["car-core"]
+dependencies = [
+    "car-core",
+    "strands-agents==1.65.0",
+]
 
 [tool.uv.sources]
 car-core = { workspace = true }

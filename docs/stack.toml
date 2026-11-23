@@ -21,5 +21,8 @@ why = "Checks which packages may import which. It keeps car_core free of adapter
 [python.poethepoet]
 why = "Defines the project tasks such as check and format in pyproject.toml. One command runs the same checks on Windows, Linux, and CI."
 
+[python.strands-agents]
+why = "Runs the agent loop: it calls the model, runs the tool that the model picks, and sends the result back. It adds the turn and token limits, the hooks, and the link to Amazon Bedrock. Decision 0013 compares it with other frameworks."
+
 [python.shellcheck-py]
 why = "Lints the shell scripts, such as the ROS 2 setup script that runs as root. It finds quoting and error-handling mistakes before a script runs."
