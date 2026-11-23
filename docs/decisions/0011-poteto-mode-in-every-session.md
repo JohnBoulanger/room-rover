@@ -2,7 +2,9 @@
 
 Status: accepted. Date: 2026-11-21. Area: tooling.
 
-Revised on 21 November 2026, later the same day: the hook now offers poteto mode and does not require it. In one session the coding agent skipped several playbook steps and proposed a check to force them. I declined. My words: "only use skills or tools when you think you need them". The hook text now says that the skill and its playbooks are available, and the agent reads them when they help the task. The numbers under "The result" are from the first version of the hook text.
+Revised on 21 November 2026, later the same day: the hook offered poteto mode and did not require it. In one session the coding agent skipped several playbook steps and proposed a check to force them. I declined. My words: "only use skills or tools when you think you need them". The hook text said that the skill and its playbooks were available, and the agent read them when they helped the task. The numbers under "The result" are from the first version of the hook text.
+
+Revised on 23 November 2026: I turned poteto mode on again for every task. My words: "i thought the session start hook was to launch a session with poteto mode enabled, thats it". The hook text again tells the agent to read the skill and to follow it for every task. The test `tests/test_claude_session_start.py` runs the hook and checks this text.
 
 ## Question
 

@@ -12,14 +12,14 @@ ADD_TO_CONTEXT = 0
 SHOW_ERROR_TO_USER = 2
 
 INSTRUCTION = """\
-The pstack plugin is installed for this repository. Its poteto-mode skill and its playbooks are \
-available to you. The owner does not require them. Use one when it helps the task.
-1. {adapter} maps the Cursor names in pstack skills to Claude Code tools. Read it before you \
-follow a pstack skill.
-2. {skill} is the poteto-mode skill.
+The owner turned on poteto mode for every task in this repository.
+If the full text of these two files is not in your context, read both files with the Read tool \
+before your next action. Then follow them for every task in this session.
+1. {adapter}
+2. {skill}
 Base directory for this skill: {skill_folder}
-The Skill tool refuses this skill, so read the file with the Read tool. Where the skill and a \
-CLAUDE.md file conflict, the CLAUDE.md file wins.
+The Skill tool refuses this skill, so do not call it. Where the skill and a CLAUDE.md file \
+conflict, the CLAUDE.md file wins.
 """
 NOT_FOUND_MESSAGE = (
     "Poteto mode did not load. The pstack plugin or its poteto-mode skill was not found for "
