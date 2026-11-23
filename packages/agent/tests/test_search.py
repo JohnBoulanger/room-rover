@@ -1,3 +1,4 @@
+import threading
 from functools import cache
 from pathlib import Path
 from typing import cast
@@ -26,6 +27,8 @@ MAP_KINDS = frozenset({"Bed", "CounterTop", "DiningTable", "Dresser"})
 START = Point2D(9.375, 6.625)
 COUNTER_STOP = Pose2D(6.375, 10.125)
 LOOK = ToolCall("look_around", {})
+GIVE_UP = ToolCall("give_up", {"reason": "It is not here."})
+WAIT_FOR_A_LOOK_S = 0.2
 
 
 def go_to(place: str) -> ToolCall:
@@ -98,6 +101,26 @@ class StuckCar:
 
     def look_around(self) -> tuple[Detection, ...]:
         return self.detections
+
+
+class OrderCar:
+    def __init__(self) -> None:
+        self.events: list[str] = []
+        self._look_started = threading.Event()
+
+    def pose(self) -> Pose2D:
+        return Pose2D(START.x, START.y)
+
+    def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult:
+        del timeout_s
+        self._look_started.wait(WAIT_FOR_A_LOOK_S)
+        self.events.append("drive")
+        return NavResult(NavStatus.ARRIVED, goal, 1.0)
+
+    def look_around(self) -> tuple[Detection, ...]:
+        self._look_started.set()
+        self.events.append("look")
+        return ()
 
 
 def test_a_search_drives_looks_and_reports_the_target() -> None:
@@ -176,28 +199,33 @@ def test_a_look_names_known_furniture_with_its_map_name() -> None:
     assert "CoffeeMachine_1" in look[1]
 
 
-def test_two_tool_calls_in_one_turn_run_in_order() -> None:
-    result, model = run([[go_to("CounterTop_1"), LOOK], [report_found("CoffeeMachine_1")]])
+def test_the_tool_calls_of_one_turn_run_one_after_the_other() -> None:
+    car = OrderCar()
 
-    assert result.stop is Stop.FOUND
-    assert result.found == coffee_machine()
-    assert len(model.requests) == 2
+    run([[go_to("Bed_1"), LOOK], "I stop."], car)
+
+    assert car.events == ["drive", "look"]
 
 
-def test_a_tool_call_after_the_end_is_refused() -> None:
+@pytest.mark.parametrize(
+    "late_call", [go_to("Bed_1"), LOOK, GIVE_UP], ids=["go_to", "look_around", "give_up"]
+)
+def test_a_tool_call_after_the_report_is_refused_and_the_report_stays(late_call: ToolCall) -> None:
     world = HouseWorld(full_house(), START)
     turns: list[Turn] = [
         [go_to("CounterTop_1")],
         [LOOK],
-        [report_found("CoffeeMachine_1"), go_to("Bed_1")],
+        [report_found("CoffeeMachine_1"), late_call],
     ]
 
     result, model = run(turns, world)
 
     assert result.stop is Stop.FOUND
+    assert result.found == coffee_machine()
     assert len(model.requests) == 3
     assert result_texts(result.transcript)[-1] == ("error", "Error: The search has ended.")
     assert world.pose() == COUNTER_STOP
+    assert len(world.look_steps) == 1
 
 
 def test_a_report_of_a_thing_that_no_look_returned_is_refused() -> None:
@@ -269,7 +297,7 @@ def test_a_look_counts_one_thing_in_the_singular() -> None:
 
 
 def test_give_up_ends_the_search_with_no_position() -> None:
-    result, model = run([[ToolCall("give_up", {"reason": "It is not in this home."})]])
+    result, model = run([[GIVE_UP]])
 
     assert result.found is None
     assert result.stop is Stop.GAVE_UP
