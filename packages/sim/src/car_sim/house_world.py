@@ -43,6 +43,7 @@ class HouseWorld:
         self.clock = SimClock()
         self.distance_driven: Metres = 0.0
         self.trail: list[Point2D] = [self._position]
+        self.look_steps: list[int] = []
 
     def pose(self) -> Pose2D:
         return Pose2D(self._position.x, self._position.y, self._yaw)
@@ -73,6 +74,7 @@ class HouseWorld:
 
     def look_around(self) -> tuple[Detection, ...]:
         self.clock.advance(self._look_duration_s)
+        self.look_steps.append(len(self.trail) - 1)
         return tuple(
             Detection(item.kind, item.position)
             for item in visible_items(self._house, self._position, self._sight_range)

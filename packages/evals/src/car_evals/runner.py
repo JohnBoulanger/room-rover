@@ -1,0 +1,119 @@
+import random
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from statistics import fmean
+
+from car_core import House, Metres, Point2D
+from car_sim import HouseWorld, NavGrid
+
+from car_evals.baselines import HomeMap, Searcher, nearest_room_first, perfect, random_room_order
+from car_evals.grader import Outcome, grade
+from car_evals.tasks import SearchTask, goal_of_valid_task, known_part
+
+
+@dataclass(frozen=True, slots=True)
+class Entrant:
+    name: str
+    search: Searcher
+    knows_every_item: bool = False
+
+
+BASELINES = (
+    Entrant("random room order", random_room_order),
+    Entrant("nearest room first", nearest_room_first),
+    Entrant("perfect searcher", perfect, knows_every_item=True),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Trial:
+    task: SearchTask
+    searcher: str
+    outcome: Outcome
+    shortest_path_m: Metres
+    path_m: Metres
+    sim_time_s: float
+    looks: int
+    trail: tuple[Point2D, ...]
+    look_steps: tuple[int, ...]
+
+    @property
+    def spl(self) -> float:
+        if self.outcome is not Outcome.SUCCESS:
+            return 0.0
+        return self.shortest_path_m / max(self.shortest_path_m, self.path_m)
+
+
+@dataclass(frozen=True, slots=True)
+class Summary:
+    searcher: str
+    trials: int
+    success_rate: float
+    spl: float
+    false_find_rate: float
+    mean_path_m: Metres
+    mean_sim_time_s: float
+    mean_looks: float
+
+
+def searcher_rng(task: SearchTask) -> random.Random:
+    return random.Random(f"searcher {task.seed}")
+
+
+def run_task(task: SearchTask, house: House, entrants: Iterable[Entrant]) -> tuple[Trial, ...]:
+    full_map = HomeMap(house, NavGrid(house))
+    known_map = HomeMap(known_part(house), NavGrid(known_part(house)))
+    shortest = goal_of_valid_task(task, house, full_map.grid)
+    if shortest is None:
+        msg = (
+            f"The task is not valid: the car must drive to see a small object, "
+            f"got a {task.target_kind} in house {task.house_index}."
+        )
+        raise ValueError(msg)
+    trials: list[Trial] = []
+    for entrant in entrants:
+        world = HouseWorld(house, task.start)
+        home = full_map if entrant.knows_every_item else known_map
+        report = entrant.search(world, home, task.target_kind, searcher_rng(task))
+        looked_from = [world.trail[step] for step in world.look_steps]
+        trials.append(
+            Trial(
+                task=task,
+                searcher=entrant.name,
+                outcome=grade(report, task.target_kind, house, looked_from),
+                shortest_path_m=shortest.path_m,
+                path_m=world.distance_driven,
+                sim_time_s=world.clock.now(),
+                looks=len(world.look_steps),
+                trail=tuple(world.trail),
+                look_steps=tuple(world.look_steps),
+            )
+        )
+    return tuple(trials)
+
+
+def run_tasks(
+    tasks: Iterable[SearchTask], houses: Sequence[House], entrants: Sequence[Entrant]
+) -> tuple[Trial, ...]:
+    return tuple(
+        trial for task in tasks for trial in run_task(task, houses[task.house_index], entrants)
+    )
+
+
+def summarise(trials: Sequence[Trial]) -> tuple[Summary, ...]:
+    by_searcher: dict[str, list[Trial]] = {}
+    for trial in trials:
+        by_searcher.setdefault(trial.searcher, []).append(trial)
+    return tuple(
+        Summary(
+            searcher=searcher,
+            trials=len(group),
+            success_rate=fmean(trial.outcome is Outcome.SUCCESS for trial in group),
+            spl=fmean(trial.spl for trial in group),
+            false_find_rate=fmean(trial.outcome is Outcome.FALSE_FIND for trial in group),
+            mean_path_m=fmean(trial.path_m for trial in group),
+            mean_sim_time_s=fmean(trial.sim_time_s for trial in group),
+            mean_looks=fmean(trial.looks for trial in group),
+        )
+        for searcher, group in by_searcher.items()
+    )

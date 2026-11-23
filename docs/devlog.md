@@ -2,6 +2,26 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-22 The first eval numbers, with no model
+
+- New package `packages/evals`, `car_evals`: the search task, the grader, three baselines with no model, and the eval runner. Decision 0020 records the choices.
+- I gave the task type and the grader to a coding agent, against the list of decision 0015. The reason was to finish stage 1. The learning page shows both.
+- Run: `uv run python -m car_evals val.jsonl.gz --houses 200 --tasks-per-house 3 --seed 1`. It made 597 tasks in 200 houses and took 175 seconds.
+- Result: random room order has a success rate of 99.5% and an SPL of 0.310, with a mean path of 32.2 m. Nearest room first has 99.5% and 0.316, with 23.3 m. The perfect searcher has 100% and 1.000, with 5.3 m.
+- Finding: the SPL of the two baselines is almost the same, but the mean path of nearest room first is 28% shorter. Nearest room first drove a shorter path in 223 tasks and a longer path in 140 tasks.
+- Failure: the two baselines failed in the same 3 tasks. The target lies on a counter top, 1.35 m or 1.46 m from its centre, and one look at the counter top does not return it.
+- Failure: a review subagent found that my first grader gave a success and an SPL of 1.0 to a searcher that reported the centre of a table from its map, with no drive and no look. A report now counts only when the car looked from a cell that has the target in view.
+- Failure: the same review found that the random baseline took its room order from the same random numbers that made the start cell of the task. The searcher now has its own numbers. In the second run, the SPL of random room order changed from 0.301 to 0.310. The other two rows did not change.
+- Failure: the review also found a division by zero for a task whose target is in view at the start, and a replay frame that could read a step before the first one. Both are corrected, and the first has a test.
+- Known gap: the replay on the learning page shows one fixed task. It cannot open a results file.
+- Known gap: the baselines stop at each chair and each fridge. The run used the validation houses, and each task ran one time. Decision 0020 lists what is not built.
+- New in `packages/sim`: `HouseWorld.look_steps` records where the car looked, and `NavGrid.centres` gives each free cell.
+- The learning page `docs/learn/house-world.html` has a new part 10 with the task, the grader, the baselines, the runner, the results, and a 2D replay of one task. A learning page now has a limit of 400 words for each section, in place of 1,800 words for the page.
+- The checks pass with 212 tests.
+- Stage 1 is done: the house world, the 2D replay, three search programs with no model, and the eval runner.
+
+![A floor plan with the paths of three searchers to a laptop, and a bar chart of the mean path of each searcher](images/baselines-first-results.png)
+
 ## 2026-11-21 The car drives and looks in the house world
 
 - New code in `packages/sim`: `HouseWorld` puts a car in a house. `go_to` follows the shortest path over the grid cells. `look_around` returns the objects within 1.5 m that no wall hides. Decision 0019 records the design.

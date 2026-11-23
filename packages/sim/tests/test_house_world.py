@@ -238,6 +238,17 @@ def test_a_look_around_takes_one_full_turn_and_does_not_move_the_car() -> None:
     assert world.distance_driven == 0.0
 
 
+def test_each_look_records_the_step_of_the_trail_where_the_car_stood() -> None:
+    world = world_with_a_door()
+
+    world.look_around()
+    world.go_to(TWO_METRES_ALONG, timeout_s=LONG_TIMEOUT_S)
+    world.look_around()
+
+    assert world.look_steps == [0, len(world.trail) - 1]
+    assert world.trail[world.look_steps[1]] == Point2D(3.125, 3.625)
+
+
 def test_a_shorter_sight_range_sees_less() -> None:
     world = HouseWorld(two_rooms(DOOR), IN_KITCHEN, sight_range=0.5)
 

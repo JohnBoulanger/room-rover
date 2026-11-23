@@ -1,0 +1,14 @@
+[project]
+name = "car-evals"
+version = "0.0.0"
+description = "Search tasks, the grader, the baselines with no model, and the eval runner."
+requires-python = ">=3.12,<3.13"
+dependencies = ["car-core", "car-sim"]
+
+[tool.uv.sources]
+car-core = { workspace = true }
+car-sim = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"

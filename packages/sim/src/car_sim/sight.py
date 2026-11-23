@@ -34,16 +34,19 @@ def is_shut_in(item: Item, holder: Item) -> bool:
     return holder.kind in DRAWER_HOLDER_KINDS and item.height < top_of_holder - TOP_TOLERANCE
 
 
-def visible_items(house: House, eye: Point2D, sight_range: Metres) -> tuple[Item, ...]:
+def items_in_the_open(house: House) -> tuple[Item, ...]:
     item_by_id = {item.id: item for item in house.items}
-
-    def is_in_the_open(item: Item) -> bool:
-        return item.holder_id is None or not is_shut_in(item, item_by_id[item.holder_id])
-
     return tuple(
         item
         for item in house.items
+        if item.holder_id is None or not is_shut_in(item, item_by_id[item.holder_id])
+    )
+
+
+def visible_items(house: House, eye: Point2D, sight_range: Metres) -> tuple[Item, ...]:
+    return tuple(
+        item
+        for item in items_in_the_open(house)
         if eye.distance_to(item.position) <= sight_range
-        and is_in_the_open(item)
         and has_clear_line(house, eye, item.position)
     )

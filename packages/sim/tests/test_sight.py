@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from car_core import House, Item, Opening, Point2D, Room
-from car_sim import has_clear_line, read_houses, visible_items
+from car_sim import has_clear_line, items_in_the_open, read_houses, visible_items
 from car_sim.sight import is_shut_in
 
 SAMPLE_FILE = Path(__file__).parent / "data" / "procthor_sample.jsonl"
@@ -109,6 +109,20 @@ def test_an_item_in_a_fridge_is_not_visible_and_an_item_on_a_table_is() -> None:
     seen = visible_items(house(fridge, egg, table, mug), Point2D(1.0, 1.0), SIGHT_RANGE)
 
     assert seen == (fridge, table, mug)
+
+
+def test_the_items_in_the_open_are_all_items_but_the_ones_in_a_fridge_or_a_drawer() -> None:
+    fridge = Item("Fridge|1", "Fridge", Point2D(1.0, 2.0), 0.9, "kitchen")
+    egg = Item("Egg|1", "Egg", Point2D(1.0, 2.0), 1.2, "kitchen", holder_id="Fridge|1")
+    dresser = Item("Dresser|1", "Dresser", Point2D(7.0, 1.0), 0.35, "living")
+    watch_in_a_drawer = Item("Watch|1", "Watch", Point2D(7.0, 1.0), 0.46, "living", "Dresser|1")
+    remote_on_top = Item(
+        "RemoteControl|1", "RemoteControl", Point2D(7.1, 1.0), 0.71, "living", "Dresser|1"
+    )
+
+    in_the_open = items_in_the_open(house(fridge, egg, dresser, watch_in_a_drawer, remote_on_top))
+
+    assert in_the_open == (fridge, dresser, remote_on_top)
 
 
 def test_an_item_in_a_drawer_of_a_dresser_is_not_visible_and_an_item_on_top_is() -> None:

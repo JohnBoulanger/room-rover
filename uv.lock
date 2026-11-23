@@ -7,6 +7,7 @@ members = [
     "ai-car",
     "car-agent",
     "car-core",
+    "car-evals",
     "car-sim",
 ]
 
@@ -19,6 +20,7 @@ source = { virtual = "." }
 dev = [
     { name = "car-agent" },
     { name = "car-core" },
+    { name = "car-evals" },
     { name = "car-sim" },
     { name = "import-linter" },
     { name = "poethepoet" },
@@ -36,6 +38,7 @@ dev = [
 dev = [
     { name = "car-agent", editable = "packages/agent" },
     { name = "car-core", editable = "packages/core" },
+    { name = "car-evals", editable = "packages/evals" },
     { name = "car-sim", editable = "packages/sim" },
     { name = "import-linter", specifier = ">=2.17" },
     { name = "poethepoet", specifier = ">=0.49.0" },
@@ -62,6 +65,21 @@ requires-dist = [{ name = "car-core", editable = "packages/core" }]
 name = "car-core"
 version = "0.0.0"
 source = { editable = "packages/core" }
+
+[[package]]
+name = "car-evals"
+version = "0.0.0"
+source = { editable = "packages/evals" }
+dependencies = [
+    { name = "car-core" },
+    { name = "car-sim" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "car-core", editable = "packages/core" },
+    { name = "car-sim", editable = "packages/sim" },
+]
 
 [[package]]
 name = "car-sim"

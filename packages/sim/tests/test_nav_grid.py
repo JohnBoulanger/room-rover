@@ -35,6 +35,19 @@ def test_the_cell_size_must_be_positive(cell_size: float) -> None:
         NavGrid(two_rooms(DOOR), cell_size=cell_size)
 
 
+def test_the_centres_are_the_cell_centres_of_the_floor_in_a_fixed_order() -> None:
+    centres = NavGrid(House(rooms=(KITCHEN,), openings=(), items=()), cell_size=1.0).centres()
+
+    assert len(centres) == 16
+    assert centres[:5] == (
+        Point2D(0.5, 0.5),
+        Point2D(0.5, 1.5),
+        Point2D(0.5, 2.5),
+        Point2D(0.5, 3.5),
+        Point2D(1.5, 0.5),
+    )
+
+
 def test_a_straight_path_in_one_room_has_the_straight_line_length() -> None:
     grid = NavGrid(two_rooms(DOOR))
 

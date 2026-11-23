@@ -4,7 +4,7 @@ A small robot car for my home. It takes spoken commands, drives itself on a map 
 
 The AI agent is the centerpiece. I build it and measure it in simulation first. The car follows.
 
-Status: stage 1 has started. The house world can load a house, drive the car through it, and return what the car sees. ROS 2 and two simulators run on my PC. No agent, no eval, and no hardware exist yet.
+Status: stage 1 is done. The house world can load a house, drive the car through it, and return what the car sees. An eval runner measures three search programs with no model on 597 tasks: the nearest-room-first program drives 4.4 times the path of a perfect searcher. ROS 2 and two simulators run on my PC. No model agent and no hardware exist yet.
 
 ![A camera view inside a simulated house: a dining table with chairs, a refrigerator, and a waste bin](docs/images/ai2thor-first-frame.png)
 
@@ -69,6 +69,7 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `packages/core` | `car_core`: positions, named places, the house types, the detection type, and the ports. A port is a small interface between the agent and the car. |
 | `packages/sim` | `car_sim`: the house world. It has the loader for ProcTHOR houses, the path grid, the sight rule, and the car that drives and looks. Also the first fake world, which the house world replaces in stage 1. |
 | `packages/agent` | `car_agent`: the tools that the LLM agent calls. |
+| `packages/evals` | `car_evals`: the search tasks, the grader, three search programs with no model, and the eval runner. `uv run python -m car_evals <house file>` prints the results table. |
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
 | `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. |
 | `docs/decisions/` | Decision records: each design choice and the options that lost. |
@@ -79,4 +80,4 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `docs/bom.md` | The old parts list. Decision 0014 replaced it with a kit. |
 | `docs/stack.toml` | Every dependency and the reason for it. |
 
-Planned, not yet present: an evals package, the replay viewer, `ros2_ws/` (ROS 2 packages), `cad/` (the shell), `infra/` (AWS resources), and the showcase website, which comes when the project is finished.
+Planned, not yet present: a replay viewer for result files, `ros2_ws/` (ROS 2 packages), `cad/` (the shell), `infra/` (AWS resources), and the showcase website, which comes when the project is finished.

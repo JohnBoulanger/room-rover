@@ -14,11 +14,13 @@ members = ["packages/*"]
 car-core = { workspace = true }
 car-sim = { workspace = true }
 car-agent = { workspace = true }
+car-evals = { workspace = true }
 
 [dependency-groups]
 dev = [
     "car-agent",
     "car-core",
+    "car-evals",
     "car-sim",
     "import-linter>=2.17",
     "poethepoet>=0.49.0",
@@ -58,6 +60,10 @@ ignore = [
 "tests/test_repo_rules.py" = [
     # The home data test runs git from PATH to list the files in the repository.
     "S607",
+]
+"packages/evals/**" = [
+    # The evals draw random numbers from a seed so that a run repeats. They are not secrets.
+    "S311",
 ]
 "packages/sim/src/car_sim/procthor.py" = [
     # The typed records use the key names of the ProcTHOR house files, such as roomType.
@@ -106,28 +112,35 @@ testpaths = ["packages", "tests"]
 
 [tool.coverage.run]
 branch = true
-source = ["car_core", "car_sim", "car_agent"]
+source = ["car_core", "car_sim", "car_agent", "car_evals"]
 
 [tool.coverage.report]
 fail_under = 95
 show_missing = true
 
 [tool.importlinter]
-root_packages = ["car_core", "car_sim", "car_agent"]
+root_packages = ["car_core", "car_sim", "car_agent", "car_evals"]
 include_external_packages = true
 
 # The core holds the domain and the ports, so it must not depend on any adapter or caller.
 [[tool.importlinter.contracts]]
-name = "car_core does not import car_sim or car_agent"
+name = "car_core does not import car_sim, car_agent, or car_evals"
 type = "forbidden"
 source_modules = ["car_core"]
-forbidden_modules = ["car_sim", "car_agent"]
+forbidden_modules = ["car_sim", "car_agent", "car_evals"]
 
 # The agent must work with any car, and the simulator must work without the agent.
 [[tool.importlinter.contracts]]
 name = "car_sim and car_agent are independent"
 type = "independence"
 modules = ["car_sim", "car_agent"]
+
+# The evals judge the simulator and the agent, so neither may depend on the evals.
+[[tool.importlinter.contracts]]
+name = "car_sim and car_agent do not import car_evals"
+type = "forbidden"
+source_modules = ["car_sim", "car_agent"]
+forbidden_modules = ["car_evals"]
 
 # An LLM agent must never command motors. It reaches the car only through car_core ports,
 # and Nav2 keeps the speed limit and the obstacle stop.

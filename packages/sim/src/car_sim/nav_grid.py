@@ -34,6 +34,9 @@ class NavGrid:
     def centre(self, cell: Cell) -> Point2D:
         return Point2D((cell[0] + 0.5) * self._cell_size, (cell[1] + 0.5) * self._cell_size)
 
+    def centres(self) -> tuple[Point2D, ...]:
+        return tuple(self.centre(cell) for cell in sorted(self._room_of))
+
     def snap_to_cell(self, point: Point2D) -> Cell | None:
         room = self._house.room_at(point)
         column = math.floor(point.x / self._cell_size)
