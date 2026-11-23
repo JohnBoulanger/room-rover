@@ -150,8 +150,10 @@
   .t-dec { color: var(--fn); }
   .t-com { color: var(--muted); font-weight: 400; }
 
-  .flow { border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; max-width: 52rem; }
-  .flow svg { display: block; width: 100%; min-width: 44rem; height: auto; }
+  .flow { border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; }
+  .flow svg { display: block; width: 100%; min-width: 50rem; height: auto; }
+  table.steps tbody th { width: 2.2rem; font: 500 0.85rem var(--mono); color: var(--muted); }
+  table.steps tr.phase th { font: 600 0.72rem/1.4 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); padding-top: 1rem; }
   .flow .box { fill: var(--sunken); stroke: var(--ink); stroke-width: 1.5; }
   .flow .ours { fill: var(--tint); stroke: var(--accent); stroke-width: 1.5; }
   .flow .life { stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
@@ -423,6 +425,46 @@
       </div>
       <figcaption>A solid arrow is a call. A dashed arrow is what comes back. The blue columns are <code>packages/agent</code>. Steps 5 to 10 are one turn of the loop, and each later turn has the same form.</figcaption>
     </figure>
+  </section>
+
+  <section class="section" data-lecture="flow-steps" aria-labelledby="flow-steps-title">
+    <h2 id="flow-steps-title">The 25 steps in words</h2>
+    <div class="scroll">
+      <table class="steps">
+        <tbody>
+          <tr class="phase"><th colspan="2">Start</th></tr>
+          <tr><th>1</th><td>The command reads the house file, makes the tasks, and stops if the cost bound is too high.</td></tr>
+          <tr><th>2</th><td>It makes a new <code>HouseWorld</code> for this task, with the car at the start position.</td></tr>
+          <tr><th>3</th><td>It calls <code>search()</code> with the car, the known map, the target kind, and the model.</td></tr>
+          <tr><th>4</th><td><code>search()</code> builds the Strands agent and starts the loop with the first message.</td></tr>
+          <tr class="phase"><th colspan="2">Turn: drive</th></tr>
+          <tr><th>5</th><td>Strands sends the system prompt, the tool list, and each message so far to the model.</td></tr>
+          <tr><th>6</th><td>The model answers with a request for one tool: drive to <code>CounterTop_1</code>.</td></tr>
+          <tr><th>7</th><td>Strands runs our <code>go_to</code>, and the name table changes the name to a position.</td></tr>
+          <tr><th>8</th><td>The tool calls <code>go_to</code> on the car object, with the position and a time limit.</td></tr>
+          <tr><th>9</th><td>The house world finds the shortest path, moves the car, and advances its clock.</td></tr>
+          <tr><th>10</th><td>The tool writes the result as text, and Strands adds it to the messages.</td></tr>
+          <tr class="phase"><th colspan="2">Turn: look</th></tr>
+          <tr><th>11</th><td>Strands sends a full new request, because the model has no memory.</td></tr>
+          <tr><th>12</th><td>The model asks for <code>look_around</code>.</td></tr>
+          <tr><th>13</th><td>Strands runs our <code>look_around</code>.</td></tr>
+          <tr><th>14</th><td>The tool calls <code>look_around</code> on the car object.</td></tr>
+          <tr><th>15</th><td>The house world returns each thing within 1.5 m that no wall hides.</td></tr>
+          <tr><th>16</th><td>The tool gives each thing a name, records it as seen, and returns the names.</td></tr>
+          <tr class="phase"><th colspan="2">Turn: report</th></tr>
+          <tr><th>17</th><td>Strands sends the next request, now with the names from the look.</td></tr>
+          <tr><th>18</th><td>The model finds <code>CoffeeMachine_1</code> in the list and reports it.</td></tr>
+          <tr><th>19</th><td>The tool accepts the name, because a look returned it, and stores the outcome.</td></tr>
+          <tr><th>20</th><td>The tool returns the same text for a correct and a wrong report.</td></tr>
+          <tr><th>21</th><td>Our hook finds the outcome and ends the loop before the next request.</td></tr>
+          <tr class="phase"><th colspan="2">Grade</th></tr>
+          <tr><th>22</th><td>The agent call returns to <code>search()</code>, which reads the stop reason and the token counts.</td></tr>
+          <tr><th>23</th><td><code>search()</code> returns the detection, the stop value, the tokens, and the transcript.</td></tr>
+          <tr><th>24</th><td>The grader checks the kind, the distance of 0.5 m, and that a look had the target in view.</td></tr>
+          <tr><th>25</th><td>The runner stores a trial with the path, the SPL, and the cost. The table shows the means.</td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
 
   <section class="section" data-lecture="flow-notes" aria-labelledby="flow-notes-title">
