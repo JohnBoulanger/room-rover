@@ -2,7 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
-from car_core.geometry import Pose2D, Seconds
+from car_core.geometry import Point2D, Pose2D, Seconds
 
 
 class NavStatus(StrEnum):
@@ -18,6 +18,12 @@ class NavResult:
     duration_s: float
 
 
+@dataclass(frozen=True, slots=True)
+class Detection:
+    kind: str
+    position: Point2D
+
+
 class Clock(Protocol):
     def now(self) -> Seconds: ...
 
@@ -28,6 +34,10 @@ class Navigator(Protocol):
 
 class Localizer(Protocol):
     def pose(self) -> Pose2D: ...
+
+
+class Observer(Protocol):
+    def look_around(self) -> tuple[Detection, ...]: ...
 
 
 class Speaker(Protocol):

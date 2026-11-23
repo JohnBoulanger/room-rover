@@ -2,7 +2,7 @@ import heapq
 import math
 from collections.abc import Iterator
 
-from car_core import House, Metres, Point2D, step_crosses_segment
+from car_core import House, Metres, Point2D
 
 type Cell = tuple[int, int]
 
@@ -21,6 +21,7 @@ class NavGrid:
         self._cell_size = cell_size
         self._room_of: dict[Cell, str] = {}
         self._distances: dict[Cell, dict[Cell, Metres]] = {}
+        self._previous: dict[Cell, dict[Cell, Cell]] = {}
         for room in house.rooms:
             columns = [corner.x / cell_size for corner in room.outline]
             rows = [corner.y / cell_size for corner in room.outline]
@@ -54,6 +55,17 @@ class NavGrid:
             return None
         return self._distances_from(first).get(last)
 
+    def path(self, start: Point2D, goal: Point2D) -> tuple[Point2D, ...] | None:
+        first = self.snap_to_cell(start)
+        last = self.snap_to_cell(goal)
+        if first is None or last is None or last not in self._distances_from(first):
+            return None
+        previous = self._previous[first]
+        cells = [last]
+        while cells[-1] != first:
+            cells.append(previous[cells[-1]])
+        return tuple(self.centre(cell) for cell in reversed(cells))
+
     def reachable_rooms(self, start: Point2D) -> frozenset[str]:
         first = self.snap_to_cell(start)
         if first is None:
@@ -65,6 +77,7 @@ class NavGrid:
         if known is not None:
             return known
         best: dict[Cell, Metres] = {start: 0.0}
+        previous: dict[Cell, Cell] = {}
         queue: list[tuple[Metres, Cell]] = [(0.0, start)]
         while queue:
             distance, cell = heapq.heappop(queue)
@@ -74,8 +87,10 @@ class NavGrid:
                 candidate = distance + step_length
                 if candidate < best.get(neighbour, math.inf):
                     best[neighbour] = candidate
+                    previous[neighbour] = cell
                     heapq.heappush(queue, (candidate, neighbour))
         self._distances[start] = best
+        self._previous[start] = previous
         return best
 
     def _steps_from(self, cell: Cell) -> Iterator[tuple[Cell, Metres]]:
@@ -101,10 +116,6 @@ class NavGrid:
             return False
         if other_room == room:
             return True
-        step_start = self.centre(cell)
-        step_end = self.centre(neighbour)
-        return any(
-            opening.joins(room, other_room)
-            and step_crosses_segment(step_start, step_end, opening.start, opening.end)
-            for opening in self._house.openings
+        return self._house.has_opening_across(
+            room, other_room, self.centre(cell), self.centre(neighbour)
         )

@@ -2,6 +2,23 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-21 The car drives and looks in the house world
+
+- New code in `packages/sim`: `HouseWorld` puts a car in a house. `go_to` follows the shortest path over the grid cells. `look_around` returns the objects within 1.5 m that no wall hides. Decision 0019 records the design.
+- New in `packages/core`: the port `Observer`, the `Detection` type, and a height for each object.
+- Result on the 1,000 houses of the validation file: one look takes 0.10 ms at the median, and one drive takes 4.5 ms. Each of the 38,341 objects that furniture holds in the open is in view from at least one free cell.
+- Check against the 3D simulator: AI2-THOR 5.0.0 reported what it sees from 180 positions in 6 houses. It also sees 474 of the 499 objects that my look returns, which is 95%. It sees no object where my rule says that a wall blocks the line.
+- Failure first: the first version returned objects that are in the drawers of a dresser. AI2-THOR saw only 23 of 39 such pairs. The house record gives the height of each object, and all 16 missed objects were below the top of the dresser. The loader now keeps the height, and a look hides an object in a drawer. After this, the agreement rose from 92% to 95%.
+- Failure: my first measurement script did not finish in 10 minutes. It checked every object from every cell. The second version checks one object at a time and takes 173 seconds for 1,000 houses.
+- Failure: a review subagent found two defects. A drive with a time limit equal to its drive time could time out: 519 of 15,534 such drives in 200 houses. The dresser rule hid 91 flat objects that lie on top of one dresser model. Both are corrected, and each has a test. The review also named three weak tests, which are now stronger.
+- Known gap: AI2-THOR sees 213 pairs that my look does not return. For all of them the centre of the object is more than 1.5 m away. Most are large furniture.
+- Known gap: the look makes no mistakes, and furniture does not block it. I found the dresser rule on 6 houses and checked it on the same 6 houses.
+- New learning page: `docs/learn/house-world.html`, a short lecture with a floor plan to try. It shows what the code does inside one call, and who calls the house world: a test, a baseline, the model agent, and the eval runner. Its numbers and its look results come from the Python code. A new test keeps each learning page in the lecture form: purpose, idea, how it works, under the hood, ways to run, examples, hands-on, quiz. The test also limits a page to 6 list items, so the page explains in sentences.
+- The checks pass with 162 tests.
+- Not done in stage 1: the three baselines, the eval runner, and the 2D replay.
+
+![A floor plan with the path of the car, four look areas, and the objects that the looks returned](images/house-world-drive-and-look.png)
+
 ## 2026-11-21 Stage 1 starts: the house model and the path grid
 
 - New code: the house types in `packages/core`, and in `packages/sim` the loader for ProcTHOR house records and a grid of 0.25 m cells that gives path lengths. Decision 0018 records the design.

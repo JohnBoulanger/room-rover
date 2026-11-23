@@ -137,7 +137,7 @@ def test_a_wall_is_an_opening_only_when_both_rooms_mark_it_as_open() -> None:
     assert loaded.openings == ()
 
 
-def test_objects_become_items_and_a_child_names_its_holder() -> None:
+def test_objects_become_items_with_a_height_and_a_child_names_its_holder() -> None:
     sofa: RawObject = {
         "id": "Sofa|2|0",
         "position": corner(7.0, 1.0, y=0.4),
@@ -148,9 +148,9 @@ def test_objects_become_items_and_a_child_names_its_holder() -> None:
     loaded = load_house(house([SHARED_WALL], objects=[sofa, box]))
 
     assert loaded.items == (
-        Item("Sofa|2|0", "Sofa", Point2D(7.0, 1.0), "room|2"),
-        Item("RemoteControl|2|1", "RemoteControl", Point2D(7.1, 1.2), "room|2", "Sofa|2|0"),
-        Item("Box|1|0", "Box", Point2D(1.0, 3.0), "room|1"),
+        Item("Sofa|2|0", "Sofa", Point2D(7.0, 1.0), 0.4, "room|2"),
+        Item("RemoteControl|2|1", "RemoteControl", Point2D(7.1, 1.2), 0.8, "room|2", "Sofa|2|0"),
+        Item("Box|1|0", "Box", Point2D(1.0, 3.0), 0.0, "room|1"),
     )
 
 

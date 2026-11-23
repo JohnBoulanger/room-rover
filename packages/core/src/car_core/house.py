@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from car_core.geometry import Point2D
+from car_core.geometry import Metres, Point2D, step_crosses_segment
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +37,7 @@ class Item:
     id: str
     kind: str
     position: Point2D
+    height: Metres
     room_id: str
     holder_id: str | None = None
 
@@ -52,3 +53,12 @@ class House:
             if room.contains(point):
                 return room
         return None
+
+    def has_opening_across(
+        self, first_room: str, second_room: str, step_start: Point2D, step_end: Point2D
+    ) -> bool:
+        return any(
+            opening.joins(first_room, second_room)
+            and step_crosses_segment(step_start, step_end, opening.start, opening.end)
+            for opening in self.openings
+        )

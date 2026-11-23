@@ -61,9 +61,22 @@ def test_a_house_finds_the_room_at_a_point() -> None:
     assert house.room_at(Point2D(5.0, 3.0)) is None
 
 
+def test_a_house_has_an_opening_across_a_step_only_through_the_hole_of_those_two_rooms() -> None:
+    house = House(rooms=(KITCHEN, L_SHAPED_LIVING_ROOM), openings=(DOOR,), items=())
+    through_the_door = (Point2D(3.9, 1.0), Point2D(4.1, 1.0))
+    through_the_wall = (Point2D(3.9, 3.0), Point2D(4.1, 3.0))
+
+    assert house.has_opening_across("room|1", "room|2", *through_the_door)
+    assert house.has_opening_across("room|2", "room|1", *through_the_door)
+    assert not house.has_opening_across("room|1", "room|2", *through_the_wall)
+    assert not house.has_opening_across("room|1", "room|3", *through_the_door)
+
+
 def test_an_item_is_on_the_floor_unless_something_holds_it() -> None:
-    sofa = Item("Sofa|2|0", "Sofa", Point2D(7.0, 1.0), "room|2")
-    remote = Item("RemoteControl|2|1", "RemoteControl", Point2D(7.1, 1.0), "room|2", "Sofa|2|0")
+    sofa = Item("Sofa|2|0", "Sofa", Point2D(7.0, 1.0), 0.4, "room|2")
+    remote = Item(
+        "RemoteControl|2|1", "RemoteControl", Point2D(7.1, 1.0), 0.8, "room|2", "Sofa|2|0"
+    )
     assert sofa.holder_id is None
     assert remote.holder_id == sofa.id
 

@@ -125,12 +125,19 @@ def _items(objects: Sequence[RawObject], rooms: Sequence[Room]) -> Iterator[Item
         if room is None:
             msg = f"The object {raw['id']!r} is outside every room."
             raise ValueError(msg)
-        yield Item(id=raw["id"], kind=_kind(raw["id"]), position=position, room_id=room.id)
+        yield Item(
+            id=raw["id"],
+            kind=_kind(raw["id"]),
+            position=position,
+            height=raw["position"]["y"],
+            room_id=room.id,
+        )
         for child in raw.get("children", []):
             yield Item(
                 id=child["id"],
                 kind=_kind(child["id"]),
                 position=_floor_point(child["position"]),
+                height=child["position"]["y"],
                 room_id=room.id,
                 holder_id=raw["id"],
             )

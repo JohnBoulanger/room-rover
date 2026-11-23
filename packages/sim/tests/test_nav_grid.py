@@ -1,4 +1,5 @@
 import math
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -123,6 +124,44 @@ def test_a_point_snaps_to_a_cell_in_its_own_room() -> None:
     grid = NavGrid(House(rooms=(wide_kitchen, narrow_living_room), openings=(), items=()))
 
     assert grid.snap_to_cell(Point2D(4.05, 1.1)) == (15, 4)
+
+
+def test_a_path_runs_from_the_start_cell_to_the_goal_cell_in_single_steps() -> None:
+    grid = NavGrid(two_rooms(DOOR))
+
+    path = grid.path(IN_KITCHEN, IN_LIVING_ROOM)
+
+    assert path is not None
+    assert path[0] == Point2D(1.125, 3.625)
+    assert path[-1] == Point2D(7.125, 3.625)
+    steps = [start.distance_to(end) for start, end in pairwise(path)]
+    assert all(
+        step == pytest.approx(0.25) or step == pytest.approx(0.25 * math.sqrt(2)) for step in steps
+    )
+    assert sum(steps) == pytest.approx(grid.path_length(IN_KITCHEN, IN_LIVING_ROOM))
+
+
+def test_a_path_changes_rooms_only_through_the_door() -> None:
+    grid = NavGrid(two_rooms(DOOR))
+
+    path = grid.path(IN_KITCHEN, IN_LIVING_ROOM)
+
+    assert path is not None
+    room_changes = [(start, end) for start, end in pairwise(path) if start.x < 4.0 < end.x]
+    assert len(room_changes) == 1
+    assert all(DOOR.start.y < point.y < DOOR.end.y for point in room_changes[0])
+
+
+def test_a_path_to_the_same_cell_is_one_point() -> None:
+    grid = NavGrid(two_rooms(DOOR))
+
+    assert grid.path(Point2D(1.1, 1.1), Point2D(1.15, 1.15)) == (Point2D(1.125, 1.125),)
+
+
+def test_there_is_no_path_where_there_is_no_path_length() -> None:
+    assert NavGrid(two_rooms()).path(IN_KITCHEN, IN_LIVING_ROOM) is None
+    assert NavGrid(two_rooms(DOOR)).path(FAR_OUTSIDE, IN_KITCHEN) is None
+    assert NavGrid(two_rooms(DOOR)).path(IN_KITCHEN, FAR_OUTSIDE) is None
 
 
 def test_reachable_rooms_follow_the_openings() -> None:
