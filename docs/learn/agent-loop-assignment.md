@@ -64,7 +64,13 @@ Think about these points:
 
 Your answer:
 
+pose tool: same as the method pose(), where there is no input, the model just requests what is my position in the world by calling pose and gets a response in world coordinates. The model would use this information of its real world coordinates to verify its location and determine where it needs to go next to get to its desired location.
 
+go_to tool: its name can be the same as the method, go_to, its input would be a location in the house that it wants to travel to - the only thing I am confused about is how this is then converted to positional coordinates for nav2, and also how the model would even know that certain pieces of furniture even exist? The text that it returns would either be "success, blocked, or timed out" depending on what happens when the model tries moving to a new location, it can act on this info next to determine which tool to call after.
+
+look_around tool, its input would also be nothing, it would then recieve a list of detected objects nearby that it can act on to A, better understand whats available to it in the room and B, determine if it actually found the item which ends the search.
+
+Other tool calls could be to external devices like take picture or listen() for user input and speak() for outputting something to the speaker? or would those not be additional tools. Am I missing any?
 
 ## Part 2. One turn
 
