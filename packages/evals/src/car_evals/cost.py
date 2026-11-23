@@ -24,6 +24,7 @@ class Price:
 
 
 PRICES = {
+    "claude-haiku-4-5": Price(input_usd=1.00, output_usd=5.00, cache_read_usd=0.10),
     "claude-haiku-5-5": Price(input_usd=0.10, output_usd=0.50, cache_read_usd=0.01),
     "claude-sonnet-5-5": Price(input_usd=2.00, output_usd=10.00, cache_read_usd=0.10),
 }
