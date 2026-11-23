@@ -218,7 +218,7 @@
     <p>The model has no memory and no hands. Each time, the harness sends one request with the full conversation so far. The model answers with text, with requests for tools, or with both. The harness runs the tools and adds the results to the conversation. Then it sends the next request. This cycle is the <b>agent loop</b>.</p>
     <figure>
       <div class="loop">
-        <svg viewBox="0 0 560 250" role="img" aria-label="The agent loop. The search function sends the first message to the Strands loop. The loop sends a request to the model. The model answers with a tool call. The loop runs one of the four tools. The tool calls the car and returns a text. The loop adds the text to the messages and sends the next request.">
+        <svg viewBox="0 0 560 250" role="img" aria-label="The agent loop. The search function sends the first message to the Strands loop. The loop sends a request to the model. The model answers with a tool call. The loop runs one of the four tools. The tool calls the car and returns a text. The loop adds the text to the messages and sends the next request. Inside the loop, a hook and the limits from the search function can end it.">
           <rect class="ours" x="20" y="20" width="150" height="46" rx="5"></rect>
           <text x="34" y="40">search()</text>
           <text class="small" x="34" y="56">search.py</text>
@@ -227,6 +227,9 @@
           <text class="small" x="219" y="56">Strands Agents</text>
           <text class="small" x="219" y="120">messages: a list</text>
           <text class="small" x="219" y="136">that only grows</text>
+          <rect class="ours" x="217" y="170" width="126" height="46" rx="5"></rect>
+          <text x="229" y="190">Hook and limits</text>
+          <text class="small" x="229" y="206">search.py</text>
           <rect class="box" x="390" y="20" width="150" height="46" rx="5"></rect>
           <text x="404" y="40">The model</text>
           <text class="small" x="404" y="56">scripted, or Bedrock</text>
@@ -242,11 +245,11 @@
           <path class="arrow" d="M355 124 H384"></path><path class="head" d="M390 124 l-8 -4 v8 z"></path>
           <path class="arrow" d="M390 144 H361"></path><path class="head" d="M355 144 l8 -4 v8 z"></path>
           <path class="arrow" d="M465 156 V178"></path><path class="head" d="M465 184 l-4 -8 h8 z"></path>
-          <text class="small" x="20" y="100">blue: our code</text>
-          <text class="small" x="20" y="116">grey: not our code</text>
+          <text class="small" x="20" y="100">blue: packages/agent</text>
+          <text class="small" x="20" y="116">grey: all other code</text>
         </svg>
       </div>
-      <figcaption>One search. The blue boxes are the code on this page. Strands runs the loop in the middle.</figcaption>
+      <figcaption>One search. The blue boxes are the code on this page. The loop is grey because the Strands library runs it. Our part of the loop is the hook and the limits.</figcaption>
     </figure>
     <p>Three ideas shape the design. Each one moves a fact that must be exact out of the model and into code.</p>
     <p><b>The model speaks in names.</b> The model never writes a coordinate. Code gives each place a name such as <code>Sofa_1</code> and keeps the position behind the name.</p>
