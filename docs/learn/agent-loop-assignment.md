@@ -1,0 +1,106 @@
+# Assignment: the agent loop in pseudocode
+
+Stage 2, step 1. You write, and I review. No code runs, and nothing costs money.
+
+Write your answer below each line "Your answer". Plain words are correct. Python is not necessary. When you are done, tell me, and I review each part.
+
+## Three facts that you need
+
+The model cannot call Python. Your code calls the model. The model answers with text and with requests for tools. Your code runs the tools and sends the results back. That is the agent loop, and three facts are enough to write it.
+
+**Fact 1. One request has four parts.**
+
+```python
+response = client.messages.create(
+    model=...,  # which model
+    system=...,  # the system prompt: the job and the rules, the same in each turn
+    tools=...,  # the tools: a name, a description, and the inputs of each
+    messages=...,  # the conversation so far, the oldest message first
+    max_tokens=...,  # the limit for the length of one answer
+)
+```
+
+The model has no memory. In each turn it knows only what is in that one request.
+
+**Fact 2. One response has a stop reason and a list of content blocks.**
+
+```python
+response.stop_reason  # "tool_use": the model wants a tool. "end_turn": the model is done.
+response.content  # a list of blocks, for example:
+#   type="text",     text="The remote control is probably near the television."
+#   type="tool_use", id="toolu_01", name="look_around", input={}
+```
+
+One response can hold more than one `tool_use` block.
+
+**Fact 3. A tool result goes back as a user message.**
+
+```python
+{"role": "assistant", "content": response.content}  # first, the response of the model, not changed
+{
+    "role": "user",
+    "content": [
+        {
+            "type": "tool_result",
+            "tool_use_id": "toolu_01",
+            "content": "3 objects: Sofa, Pillow, Laptop",
+        },
+    ],
+}
+```
+
+Each `tool_use` block must get one `tool_result` with the same id, in the next user message. A tool that failed also gets a result. That result has `"is_error": True` and a text that says what went wrong.
+
+## Part 1. The tools
+
+The agent searches a home in the house world. The house world has three methods: `go_to`, `pose`, and `look_around`. The agent knows the rooms and the furniture, but not the small objects. The eval runner wants one answer at the end: a position, or "not found".
+
+List the tools that you give the model. For each tool, write four things: its name, its inputs, the text that it returns, and one sentence that tells the model when to use it.
+
+Think about these points:
+
+- Does the model give `go_to` a pair of coordinates, or the name of a piece of furniture? Which one can the model get wrong more easily?
+- How does the model end the search?
+
+Your answer:
+
+
+
+## Part 2. One turn
+
+Write the pseudocode for one turn. Start at "send the request". Stop when the list of messages is ready for the next request. Use the three facts.
+
+Your answer:
+
+
+
+## Part 3. The full search
+
+Write the pseudocode for one full search. It must show three things:
+
+- What is in the first message.
+- Each way that the loop can stop.
+- What the function returns to the eval runner.
+
+Your answer:
+
+
+
+## Part 4. Four questions
+
+Answer each question in one or two sentences.
+
+1. The model asks for a tool that does not exist, or for a place that is not on the map. What does your loop do?
+2. The model never ends the search. What stops the loop, and what does the loop report?
+3. After 20 turns, what is in the list of messages? Why does each turn cost more than the turn before?
+4. One look returns 30 objects. Do you send all 30 to the model? Give one reason for it and one reason against it.
+
+Your answers:
+
+
+
+## What comes after this
+
+1. I review your answers.
+2. You change the pseudocode into about 100 lines of Python in `packages/agent`. I write the tests first, with a scripted model that needs no network and costs nothing.
+3. The loop does one real search with a model.
