@@ -2,7 +2,7 @@ import math
 import random
 
 import pytest
-from car_core import Car, House, Item, Opening, Point2D, Room
+from car_core import Car, Detection, House, Item, Opening, Point2D, Room
 from car_evals import (
     BASELINES,
     FOUND_TOLERANCE,
@@ -100,6 +100,14 @@ HOUSE = home()
 GRID = NavGrid(HOUSE)
 KNOWN_MAP = HomeMap(known_part(HOUSE), GRID)
 FULL_MAP = HomeMap(HOUSE, GRID)
+
+
+def report_of(item: Item) -> Report:
+    return Report(Detection(item.kind, item.position))
+
+
+def remote_at(position: Point2D) -> Report:
+    return Report(Detection("RemoteControl", position))
 
 
 def task(start: Point2D, target_kind: str, seed: int = 1) -> SearchTask:
@@ -201,38 +209,53 @@ def test_make_tasks_numbers_the_houses_and_repeats_with_the_same_seed() -> None:
 
 
 def test_no_report_is_graded_as_not_found() -> None:
-    assert grade(Report(found_at=None), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.NOT_FOUND
+    assert grade(Report(found=None), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.NOT_FOUND
 
 
 def test_a_report_at_a_target_that_the_car_saw_is_a_success_within_the_tolerance() -> None:
     at_the_tolerance = Point2D(REMOTE.position.x + FOUND_TOLERANCE, REMOTE.position.y)
 
-    assert grade(Report(REMOTE.position), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.SUCCESS
-    assert grade(Report(at_the_tolerance), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.SUCCESS
+    assert grade(report_of(REMOTE), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.SUCCESS
+    assert (
+        grade(remote_at(at_the_tolerance), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.SUCCESS
+    )
 
 
 def test_a_report_away_from_each_target_is_a_false_find() -> None:
     too_far = Point2D(REMOTE.position.x + FOUND_TOLERANCE + 0.1, REMOTE.position.y)
 
-    assert grade(Report(too_far), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.FALSE_FIND
-    assert grade(Report(MUG.position), "RemoteControl", HOUSE, AT_THE_TABLE) is Outcome.FALSE_FIND
+    assert grade(remote_at(too_far), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.FALSE_FIND
+    assert grade(report_of(MUG), "RemoteControl", HOUSE, AT_THE_TABLE) is Outcome.FALSE_FIND
+
+
+def test_a_report_of_the_furniture_next_to_the_target_is_a_false_find() -> None:
+    assert SOFA.position.distance_to(REMOTE.position) <= FOUND_TOLERANCE
+    assert grade(report_of(SOFA), "RemoteControl", HOUSE, AT_THE_SOFA) is Outcome.FALSE_FIND
+
+
+def test_a_report_of_another_kind_at_the_position_of_the_target_is_a_false_find() -> None:
+    book = Item("Book|1", "Book", REMOTE.position, 0.85, "living", holder_id="Sofa|1")
+    house = home(book)
+
+    assert grade(report_of(book), "RemoteControl", house, AT_THE_SOFA) is Outcome.FALSE_FIND
+    assert grade(report_of(REMOTE), "RemoteControl", house, AT_THE_SOFA) is Outcome.SUCCESS
 
 
 @pytest.mark.parametrize("looked_from", [(), AT_THE_TABLE, (*AT_THE_TABLE, *AT_THE_FRIDGE)])
 def test_a_correct_position_is_a_false_find_when_no_look_saw_the_target(
     looked_from: tuple[Point2D, ...],
 ) -> None:
-    assert grade(Report(REMOTE.position), "RemoteControl", HOUSE, looked_from) is Outcome.FALSE_FIND
+    assert grade(report_of(REMOTE), "RemoteControl", HOUSE, looked_from) is Outcome.FALSE_FIND
 
 
 def test_a_look_at_a_place_counts_also_when_other_looks_came_before() -> None:
     looked_from = (*AT_THE_FRIDGE, *AT_THE_TABLE, *AT_THE_SOFA)
 
-    assert grade(Report(REMOTE.position), "RemoteControl", HOUSE, looked_from) is Outcome.SUCCESS
+    assert grade(report_of(REMOTE), "RemoteControl", HOUSE, looked_from) is Outcome.SUCCESS
 
 
 def test_a_report_at_a_target_that_is_shut_in_is_a_false_find() -> None:
-    report = Report(EGG_IN_THE_FRIDGE.position)
+    report = report_of(EGG_IN_THE_FRIDGE)
 
     assert grade(report, "Egg", HOUSE, AT_THE_FRIDGE) is Outcome.FALSE_FIND
 
@@ -242,9 +265,9 @@ def test_each_target_of_the_kind_counts_as_a_success() -> None:
         "RemoteControl|2", "RemoteControl", Point2D(2.2, 3.4), 0.85, "kitchen", "DiningTable|1"
     )
     house = home(second_remote)
-    at_the_second = Report(second_remote.position)
+    at_the_second = report_of(second_remote)
 
-    assert grade(Report(REMOTE.position), "RemoteControl", house, AT_THE_SOFA) is Outcome.SUCCESS
+    assert grade(report_of(REMOTE), "RemoteControl", house, AT_THE_SOFA) is Outcome.SUCCESS
     assert grade(at_the_second, "RemoteControl", house, AT_THE_TABLE) is Outcome.SUCCESS
     assert grade(at_the_second, "RemoteControl", house, AT_THE_SOFA) is Outcome.FALSE_FIND
 
@@ -254,7 +277,7 @@ def test_nearest_room_first_searches_its_own_room_before_the_next_room() -> None
 
     report = nearest_room_first(world, KNOWN_MAP, "Mug", random.Random(1))
 
-    assert report == Report(found_at=MUG.position)
+    assert report == report_of(MUG)
     assert len(world.look_steps) == 2
     assert world.trail[world.look_steps[0]] == Point2D(0.375, 0.375)
 
@@ -264,7 +287,7 @@ def test_nearest_room_first_goes_to_the_nearest_furniture_of_the_next_room() -> 
 
     report = nearest_room_first(world, KNOWN_MAP, "Mug", random.Random(1))
 
-    assert report == Report(found_at=MUG.position)
+    assert report == report_of(MUG)
     assert len(world.look_steps) == 2
 
 
@@ -282,7 +305,7 @@ def test_random_room_order_takes_the_room_order_from_the_seed() -> None:
         random.Random(seed_with_first_room("living")),
     )
 
-    assert first_report == second_report == Report(found_at=REMOTE.position)
+    assert first_report == second_report == report_of(REMOTE)
     assert len(kitchen_first.look_steps) == REACHABLE_FURNITURE
     assert len(living_room_first.look_steps) == 1
     assert living_room_first.distance_driven < kitchen_first.distance_driven
@@ -296,7 +319,7 @@ def test_a_baseline_looks_at_each_furniture_that_it_can_reach_and_then_gives_up(
 
     report = search(world, KNOWN_MAP, "Statue", random.Random(1))
 
-    assert report == Report(found_at=None)
+    assert report == Report(found=None)
     assert len(world.look_steps) == REACHABLE_FURNITURE
 
 
@@ -307,7 +330,7 @@ def test_the_perfect_searcher_drives_the_shortest_path_and_looks_one_time() -> N
     report = perfect(world, FULL_MAP, "RemoteControl", random.Random(1))
 
     assert viewpoint is not None
-    assert report == Report(found_at=REMOTE.position)
+    assert report == report_of(REMOTE)
     assert world.distance_driven == pytest.approx(viewpoint.path_m)
     assert len(world.look_steps) == 1
 
@@ -315,7 +338,7 @@ def test_the_perfect_searcher_drives_the_shortest_path_and_looks_one_time() -> N
 def test_the_perfect_searcher_gives_up_when_no_look_can_return_the_target() -> None:
     world = HouseWorld(HOUSE, KITCHEN_CORNER)
 
-    assert perfect(world, FULL_MAP, "Egg", random.Random(1)) == Report(found_at=None)
+    assert perfect(world, FULL_MAP, "Egg", random.Random(1)) == Report(found=None)
     assert world.distance_driven == 0.0
 
 
@@ -365,7 +388,7 @@ def test_a_searcher_gets_the_known_map_and_only_a_perfect_one_gets_each_item() -
 
     def record_the_map(_car: Car, home_map: HomeMap, _kind: str, _rng: random.Random) -> Report:
         maps.append(home_map)
-        return Report(found_at=None)
+        return Report(found=None)
 
     run_task(
         task(KITCHEN_CORNER, "RemoteControl"),
@@ -385,7 +408,7 @@ def test_a_searcher_gets_its_own_random_numbers_from_the_seed_of_the_task() -> N
 
     def draw_a_number(_car: Car, _home: HomeMap, _kind: str, rng: random.Random) -> Report:
         drawn.append(rng.random())
-        return Report(found_at=None)
+        return Report(found=None)
 
     trials = run_task(
         task(KITCHEN_CORNER, "RemoteControl", seed=42), HOUSE, (Entrant("draw", draw_a_number),)
@@ -401,11 +424,11 @@ def test_a_searcher_gets_its_own_random_numbers_from_the_seed_of_the_task() -> N
 
 def test_a_wrong_report_or_a_guess_is_a_false_find_with_no_credit() -> None:
     def point_at_the_mug(_car: Car, _home: HomeMap, _kind: str, _rng: random.Random) -> Report:
-        return Report(found_at=MUG.position)
+        return report_of(MUG)
 
     def guess_the_sofa(_car: Car, home_map: HomeMap, _kind: str, _rng: random.Random) -> Report:
         sofa = next(place for place in home_map.house.items if place.kind == "Sofa")
-        return Report(found_at=sofa.position)
+        return Report(Detection(sofa.kind, sofa.position))
 
     trials = run_task(
         task(KITCHEN_CORNER, "RemoteControl"),

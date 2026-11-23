@@ -35,7 +35,7 @@ def model_entrant(model: Model, price: Price, limits: Limits) -> Entrant:
         car: Car, home: HomeMap, target_kind: str, _rng: random.Random
     ) -> Report:
         result = search(car, home.house, target_kind, model, limits=limits)
-        return Report(result.found_at, ModelUse(result, price.cost_usd(result)))
+        return Report(result.found, ModelUse(result, price.cost_usd(result)))
 
     return Entrant(MODEL_AGENT, search_with_the_model)
 

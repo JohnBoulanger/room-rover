@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from car_core import Car, House, Point2D
+from car_core import Car, Detection, House, Point2D
 from strands import Agent
 from strands.agent.conversation_manager import NullConversationManager
 from strands.hooks import AfterToolsEvent
@@ -36,7 +36,7 @@ _LIMIT_STOPS: dict[StopReason, Stop] = {
 
 @dataclass(frozen=True, slots=True)
 class SearchResult:
-    found_at: Point2D | None
+    found: Detection | None
     stop: Stop
     model_calls: int
     input_tokens: int
@@ -80,15 +80,15 @@ def search(
     )
     result = agent(prompt, limits=limits)
     match tools.outcome:
-        case Found(position):
-            found_at, stop = position, Stop.FOUND
+        case Found(thing):
+            found, stop = thing, Stop.FOUND
         case GaveUp():
-            found_at, stop = None, Stop.GAVE_UP
+            found, stop = None, Stop.GAVE_UP
         case None:
-            found_at, stop = None, _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT)
+            found, stop = None, _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT)
     usage = result.metrics.accumulated_usage
     return SearchResult(
-        found_at=found_at,
+        found=found,
         stop=stop,
         model_calls=result.metrics.cycle_count,
         input_tokens=_input_tokens(usage),

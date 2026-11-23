@@ -1,6 +1,6 @@
 import pytest
 from car_agent import DEFAULT_LIMITS, ScriptedModel, SearchResult, Stop, ToolCall, Turn
-from car_core import House, Item, Opening, Point2D, Room
+from car_core import Detection, House, Item, Opening, Point2D, Room
 from car_evals import (
     BASELINES,
     MODEL_AGENT,
@@ -63,7 +63,7 @@ def test_the_grader_calls_a_report_of_the_target_that_a_look_returned_a_success(
 
     assert outcome is Outcome.SUCCESS
     assert search.stop is Stop.FOUND
-    assert search.found_at == REMOTE.position
+    assert search.found == Detection("RemoteControl", REMOTE.position)
     assert cost_usd == pytest.approx(3 * (1000 * 0.10 + 100 * 0.50) / 1_000_000)
 
 
@@ -71,7 +71,14 @@ def test_the_grader_calls_a_report_of_another_thing_a_false_find() -> None:
     outcome, search, _ = run_the_model(drive_look_and_report("DiningTable_1", "Mug_1"))
 
     assert outcome is Outcome.FALSE_FIND
-    assert search.found_at == MUG.position
+    assert search.found == Detection("Mug", MUG.position)
+
+
+def test_the_grader_calls_a_report_of_the_sofa_under_the_target_a_false_find() -> None:
+    outcome, search, _ = run_the_model(drive_look_and_report("Sofa_1", "Sofa_1"))
+
+    assert outcome is Outcome.FALSE_FIND
+    assert search.found == Detection("Sofa", SOFA.position)
 
 
 def test_the_model_agent_gets_the_known_map_with_no_small_objects() -> None:
@@ -104,7 +111,7 @@ def test_the_summary_gives_the_model_use_and_zero_for_the_baselines() -> None:
 
 def search_result(input_tokens: int, cache_read: int, cache_write: int) -> SearchResult:
     return SearchResult(
-        found_at=None,
+        found=None,
         stop=Stop.GAVE_UP,
         model_calls=1,
         input_tokens=input_tokens,

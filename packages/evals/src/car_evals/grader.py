@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from car_agent import SearchResult
-from car_core import House, Metres, Point2D
+from car_core import Detection, House, Metres, Point2D
 from car_sim import items_in_the_open
 
 from car_evals.tasks import is_in_view
@@ -25,18 +25,20 @@ class ModelUse:
 
 @dataclass(frozen=True, slots=True)
 class Report:
-    found_at: Point2D | None
+    found: Detection | None
     model_use: ModelUse | None = None
 
 
 def grade(
     report: Report, target_kind: str, house: House, looked_from: Sequence[Point2D]
 ) -> Outcome:
-    if report.found_at is None:
+    if report.found is None:
         return Outcome.NOT_FOUND
+    if report.found.kind != target_kind:
+        return Outcome.FALSE_FIND
     car_saw_a_target_there = any(
         item.kind == target_kind
-        and item.position.distance_to(report.found_at) <= FOUND_TOLERANCE
+        and item.position.distance_to(report.found.position) <= FOUND_TOLERANCE
         and any(is_in_view(house, eye, item) for eye in looked_from)
         for item in items_in_the_open(house)
     )

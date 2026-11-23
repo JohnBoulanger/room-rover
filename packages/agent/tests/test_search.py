@@ -49,8 +49,12 @@ def known_map() -> House:
     return House(house.rooms, house.openings, furniture)
 
 
-def coffee_machine() -> Point2D:
-    return next(item.position for item in full_house().items if item.kind == "CoffeeMachine")
+def coffee_machine() -> Detection:
+    return next(
+        Detection(item.kind, item.position)
+        for item in full_house().items
+        if item.kind == "CoffeeMachine"
+    )
 
 
 def run(
@@ -96,10 +100,10 @@ class StuckCar:
         return self.detections
 
 
-def test_a_search_drives_looks_and_reports_the_position_of_the_target() -> None:
+def test_a_search_drives_looks_and_reports_the_target() -> None:
     result, model = run([[go_to("CounterTop_1")], [LOOK], [report_found("coffeemachine_1 ")]])
 
-    assert result.found_at == coffee_machine()
+    assert result.found == coffee_machine()
     assert result.stop is Stop.FOUND
     assert result.model_calls == len(model.requests) == 3
     assert (result.input_tokens, result.output_tokens) == (3000, 300)
@@ -172,7 +176,7 @@ def test_two_tool_calls_in_one_turn_run_in_order() -> None:
     result, model = run([[go_to("CounterTop_1"), LOOK], [report_found("CoffeeMachine_1")]])
 
     assert result.stop is Stop.FOUND
-    assert result.found_at == coffee_machine()
+    assert result.found == coffee_machine()
     assert len(model.requests) == 2
 
 
@@ -203,7 +207,21 @@ def test_a_report_of_a_thing_that_no_look_returned_is_refused() -> None:
             "Error: No look returned 'CoffeeMachine_1'. Report only a thing that a look returned.",
         ),
     ]
-    assert result.found_at is None
+    assert result.found is None
+    assert result.stop is Stop.NO_REPORT
+
+
+def test_a_report_of_another_kind_at_a_position_that_a_look_returned_is_refused() -> None:
+    bed = next(item for item in known_map().items if item.kind == "Bed")
+    car = StuckCar(NavStatus.ARRIVED, (Detection("CoffeeMachine", bed.position),))
+
+    result, _ = run([[LOOK], [report_found("Bed_1")], "I stop."], car)
+
+    assert result_texts(result.transcript)[1] == (
+        "error",
+        "Error: No look returned 'Bed_1'. Report only a thing that a look returned.",
+    )
+    assert result.found is None
     assert result.stop is Stop.NO_REPORT
 
 
@@ -243,13 +261,13 @@ def test_a_look_counts_one_thing_in_the_singular() -> None:
     result, _ = run([[LOOK], [report_found("Mug_1")]], car)
 
     assert result_texts(result.transcript)[0] == ("success", "The car sees 1 thing: Mug_1.")
-    assert result.found_at == Point2D(1.0, 1.0)
+    assert result.found == Detection("Mug", Point2D(1.0, 1.0))
 
 
 def test_give_up_ends_the_search_with_no_position() -> None:
     result, model = run([[ToolCall("give_up", {"reason": "It is not in this home."})]])
 
-    assert result.found_at is None
+    assert result.found is None
     assert result.stop is Stop.GAVE_UP
     assert len(model.requests) == 1
 
@@ -257,7 +275,7 @@ def test_give_up_ends_the_search_with_no_position() -> None:
 def test_a_turn_that_ends_with_no_end_tool_is_no_report() -> None:
     result, _ = run(["The coffee machine is probably in the kitchen."])
 
-    assert result.found_at is None
+    assert result.found is None
     assert result.stop is Stop.NO_REPORT
 
 
@@ -312,8 +330,9 @@ def test_place_names_count_each_kind_and_give_the_same_name_again() -> None:
     assert names.name("Sofa", Point2D(3.0, 4.0)) == "Sofa_2"
     assert names.name("Sofa", Point2D(1.0, 2.0)) == "Sofa_1"
     assert names.names() == ("Sofa_1", "Mug_1", "Sofa_2")
-    assert names.position(" sofa_2 ") == Point2D(3.0, 4.0)
-    assert names.position("Sofa_3") is None
+    assert names.thing(" sofa_2 ") == Detection("Sofa", Point2D(3.0, 4.0))
+    assert names.thing("Mug_1") == Detection("Mug", Point2D(1.0, 2.0))
+    assert names.thing("Sofa_3") is None
 
 
 def test_the_bedrock_model_uses_the_model_id_and_automatic_caching(

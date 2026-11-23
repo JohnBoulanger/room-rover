@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from car_core import Car, House, NavStatus, Point2D, Pose2D
+from car_core import Car, Detection, House, NavStatus, Point2D, Pose2D
 from strands import tool  # pyright: ignore[reportUnknownVariableType]
 
 from car_agent.names import PlaceNames
@@ -18,7 +18,7 @@ _DRIVE_TEXT = {
 
 @dataclass(frozen=True, slots=True)
 class Found:
-    position: Point2D
+    thing: Detection
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,7 +34,7 @@ class SearchTools:
         self._car = car
         self._house = house
         self._names = names
-        self._seen_at: set[Point2D] = set()
+        self._seen: set[Detection] = set()
         self.outcome: Outcome = None
 
     def _check_searching(self) -> None:
@@ -54,13 +54,13 @@ class SearchTools:
                 Sofa_1.
         """
         self._check_searching()
-        goal = self._names.position(place)
+        goal = self._names.thing(place)
         if goal is None:
             msg = (
                 f"No place has the name {place!r}. Known places: {', '.join(self._names.names())}."
             )
             raise ValueError(msg)
-        result = self._car.go_to(Pose2D(goal.x, goal.y), timeout_s=NAV_TIMEOUT_S)
+        result = self._car.go_to(Pose2D(goal.position.x, goal.position.y), timeout_s=NAV_TIMEOUT_S)
         here = Point2D(result.final_pose.x, result.final_pose.y)
         return (
             f"{_DRIVE_TEXT[result.status].format(place=place.strip())} "
@@ -77,7 +77,7 @@ class SearchTools:
         """
         self._check_searching()
         detections = self._car.look_around()
-        self._seen_at.update(detection.position for detection in detections)
+        self._seen.update(detections)
         seen = [self._names.name(detection.kind, detection.position) for detection in detections]
         if not seen:
             return "The car sees nothing here."
@@ -94,11 +94,11 @@ class SearchTools:
             name: The name of the thing as the look gave it, such as Laptop_1.
         """
         self._check_searching()
-        position = self._names.position(name)
-        if position is None or position not in self._seen_at:
+        thing = self._names.thing(name)
+        if thing is None or thing not in self._seen:
             msg = f"No look returned {name!r}. Report only a thing that a look returned."
             raise ValueError(msg)
-        self.outcome = Found(position)
+        self.outcome = Found(thing)
         return ENDED
 
     @tool
