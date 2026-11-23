@@ -1,3 +1,4 @@
+import io
 import json
 import runpy
 import sys
@@ -141,6 +142,44 @@ def test_model_errors_are_counted_after_the_table_and_written_with_each_trial(
         ("error", "The script has no turn left for model call 1."),
         ("error", "The script has no turn left for model call 2."),
     ]
+
+
+ONE_TASK_WITH_THE_AGENT = [str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "1", "--agent"]
+
+
+def test_the_show_option_prints_each_message_of_the_model_agent_before_the_table(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main([*ONE_TASK_WITH_THE_AGENT, "--show"], ModelMaker(tasks=1))
+
+    lines = capsys.readouterr().out.splitlines()
+    table_start = lines.index("1 tasks in 1 houses")
+    shown = [line for line in lines[:table_start] if line.startswith("[")]
+    assert shown[0].startswith("[user] Find: ")
+    assert shown[-3:] == [
+        '[model calls] give_up(reason="A test gives up.")',
+        "[tool returns] Recorded. The search has ended.",
+        "[model] The harness ended the search after an end tool.",
+    ]
+
+
+def test_with_no_show_option_no_message_is_printed(capsys: pytest.CaptureFixture[str]) -> None:
+    main(ONE_TASK_WITH_THE_AGENT, ModelMaker(tasks=1))
+
+    assert not [line for line in capsys.readouterr().out.splitlines() if line.startswith("[")]
+
+
+def test_the_show_option_replaces_a_character_that_the_console_cannot_write(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    written = io.BytesIO()
+    console = io.TextIOWrapper(written, encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", console)
+
+    main([*ONE_TASK_WITH_THE_AGENT, "--show"], lambda _: ScriptedModel(["Kitchen → hall."]))
+
+    console.flush()
+    assert "[model] Kitchen ? hall." in written.getvalue().decode("cp1252").splitlines()
 
 
 def test_a_model_run_above_the_cost_bound_stops_before_any_model_call(

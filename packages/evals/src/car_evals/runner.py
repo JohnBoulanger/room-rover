@@ -8,6 +8,7 @@ from car_core import Car, House, Metres, Point2D
 from car_sim import HouseWorld, NavGrid
 from strands.models import Model
 from strands.types import Limits
+from strands.types.content import Message
 
 from car_evals.baselines import HomeMap, Searcher, nearest_room_first, perfect, random_room_order
 from car_evals.cost import Price
@@ -30,11 +31,16 @@ BASELINES = (
 MODEL_AGENT = "model agent"
 
 
-def model_entrant(model: Model, price: Price, limits: Limits) -> Entrant:
+def model_entrant(
+    model: Model,
+    price: Price,
+    limits: Limits,
+    on_message: Callable[[Message], None] | None = None,
+) -> Entrant:
     def search_with_the_model(
         car: Car, home: HomeMap, target_kind: str, _rng: random.Random
     ) -> Report:
-        result = search(car, home.house, target_kind, model, limits=limits)
+        result = search(car, home.house, target_kind, model, limits=limits, on_message=on_message)
         return Report(result.found, ModelUse(result, price.cost_usd(result)))
 
     return Entrant(MODEL_AGENT, search_with_the_model)

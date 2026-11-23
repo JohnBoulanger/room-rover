@@ -1,4 +1,5 @@
 import argparse
+import io
 import json
 import sys
 from collections.abc import Callable, Sequence
@@ -9,10 +10,12 @@ from pathlib import Path
 from car_agent import DEFAULT_LIMITS, MAX_TOTAL_TOKENS, bedrock_model
 from car_sim import read_houses
 from strands.models import Model
+from strands.types.content import Message
 
 from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
 from car_evals.grader import ModelUse
 from car_evals.runner import BASELINES, Summary, Trial, model_entrant, run_tasks, summarise
+from car_evals.show import message_lines
 from car_evals.tasks import make_tasks
 
 TRAIL_DECIMALS = 3
@@ -85,6 +88,11 @@ def trial_record(trial: Trial) -> dict[str, object]:
     }
 
 
+def show_message(message: Message) -> None:
+    sys.stdout.write("".join(f"{line}\n" for line in message_lines(message)))
+    sys.stdout.flush()
+
+
 def main(
     arguments: Sequence[str] | None = None, make_model: Callable[[str], Model] = bedrock_model
 ) -> None:
@@ -108,6 +116,11 @@ def main(
         type=float,
         default=DEFAULT_MAX_COST_USD,
         help="stop before a model run whose cost bound is above this many US dollars",
+    )
+    parser.add_argument(
+        "--show",
+        action="store_true",
+        help="print each message of the model agent while it runs",
     )
     parser.add_argument("--out", type=Path, help="write each trial with its trail to this file")
     options = parser.parse_args(arguments)
@@ -133,7 +146,13 @@ def main(
             parser.error(
                 f"the cost bound US${cost_bound:.2f} is above --max-cost US${options.max_cost:.2f}"
             )
-        entrants.append(model_entrant(make_model(options.agent), price, DEFAULT_LIMITS))
+        on_message = None
+        if options.show:
+            stdout = sys.stdout
+            if isinstance(stdout, io.TextIOWrapper):
+                stdout.reconfigure(errors="replace")
+            on_message = show_message
+        entrants.append(model_entrant(make_model(options.agent), price, DEFAULT_LIMITS, on_message))
     trials = run_tasks(tasks, houses, entrants)
     summaries = summarise(trials)
     sys.stdout.write(f"{len(tasks)} tasks in {len(houses)} houses\n{table(summaries)}\n")
