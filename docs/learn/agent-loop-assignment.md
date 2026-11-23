@@ -74,6 +74,8 @@ Other tool calls could be to external devices like take picture or listen() for 
 
 the end tool inputs the object that it thinks it found and its position or that it timed out and is stuck, its response is either a success, false fail, or timed out.
 
+the model can fit the format of the input to whatever go_to needs, it looks up the item in memory and allows it to ft the format, so likely the first option. the name of the end too; can be finished or something
+
 ## Part 2. One turn
 
 Write the pseudocode for one turn. Start at "send the request". Stop when the list of messages is ready for the next request. Use the three facts.
