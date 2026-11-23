@@ -210,7 +210,7 @@
     <h2 id="purpose-title">Purpose</h2>
     <p>Stage 1 gave the car a test world and three search programs with fixed rules. A fixed rule cannot use common sense. It does not know that a coffee machine is usually in a kitchen. A language model knows that.</p>
     <p>The search agent lets a model decide where the car goes. The model cannot run code. It can only read text and write text. So a program must stand between the model and the car. That program is the <b>harness</b>: it sends the task to the model, runs the tool that the model asks for, sends the result back, and stops the search at the right time.</p>
-    <p>This page is about that harness. It has 435 lines in six files. A library, Strands Agents, runs the loop. Our code gives the loop four tools, a prompt, and limits. On 23 November 2026 the agent has run only with a scripted model, which is a fake model that plays a list of answers. No real model has run it, because the PC has no AWS credentials yet.</p>
+    <p>This page is about that harness. It has 446 lines in six files. A library, Strands Agents, runs the loop. Our code gives the loop four tools, a prompt, and limits. The tests and the example on this page use a scripted model, which is a fake model that plays a list of answers. On 23 November 2026 a real model ran one search for the first time: Claude Haiku 4.5 found its target with 4 model calls.</p>
   </section>
 
   <section class="section" data-lecture="idea" aria-labelledby="idea-title">
@@ -433,8 +433,9 @@ def search(  # noqa: PLR0913
     <p>Read the function in the file above again, from its first line to its last. It does four things in order.</p>
     <h3>It prepares one search</h3>
     <p>The function makes three objects of ours: the name table, the first message, and the tools. Then it defines <code>end_after_report</code>. This small function is a <b>hook</b>: Strands calls it after each batch of tools. If an end tool set the outcome, the hook sets <code>end_turn</code> to our text, and Strands stops with no more model call. Strands writes that text as the last message, so the transcript shows that the harness ended the search and not the model. Without the hook, Strands would send the text "Recorded. The search has ended." to the model and pay for one more answer.</p>
+    <p>A second hook, <code>pass_on_message</code>, gives each new message to <code>on_message</code>. The eval command prints a search with it. This hook cannot end the loop.</p>
     <h3>It builds the agent</h3>
-    <p>The <code>Agent</code> gets seven arguments. The model and the four tools are clear. <code>SequentialToolExecutor</code> runs the tools of one turn one after the other, because the car cannot drive to two places at the same time. <code>NullConversationManager</code> keeps each message. The default of Strands keeps only the last 40. <code>callback_handler=None</code> stops Strands from printing each answer.</p>
+    <p>The <code>Agent</code> gets seven arguments. <code>SequentialToolExecutor</code> runs the tools of one turn one after the other, because the car cannot drive to two places at the same time. <code>NullConversationManager</code> keeps each message. The default of Strands keeps only the last 40. <code>callback_handler=None</code> stops Strands from printing each answer.</p>
     <h3>It runs the loop, then reads the outcome</h3>
     <p>The line <code>result = agent(prompt, limits=limits)</code> runs the full search. It returns only when the loop has stopped.</p>
     <p>The call stands in a <code>try</code> block. A model call can fail: the network is down, the credentials are wrong, or the service is too busy. Then <code>search</code> returns the stop value <code>error</code> with the text of the exception, and the eval run continues with the next task. The block catches each type of exception. Strands does not wrap an error of the first model call, and Amazon Bedrock can raise many types there, so the code cannot name a short list.</p>
@@ -475,7 +476,7 @@ while True:
     <p><b>The response.</b> It has content blocks and a stop reason. A text block is text. A <code>toolUse</code> block has an id, the name of a tool, and the input. The stop reason <code>tool_use</code> means "run these tools and call me again". Each other stop reason ends the loop.</p>
     <p><b>The tool results.</b> Each tool call gets one result with the same id. The results go back as one message with the role <code>user</code>. A tool that raised also gets a result, with the status <code>error</code> and the text of the exception. This is how the model learns that <code>Sofa_9</code> does not exist.</p>
     <p><b>The limits.</b> Strands checks them before a turn, not in the middle of one. So the tools of the last turn always finish, and a search can go a little above the token limit.</p>
-    <p><b>Where our code runs.</b> Our code runs at three points: in <code>model.stream</code> when the model is the scripted model, in the four tools, and in the hook after the tools.</p>
+    <p><b>Where our code runs.</b> Our code runs at four points: in <code>model.stream</code> when the model is the scripted model, in the four tools, in the hook after the tools, and in the hook for each new message.</p>
   </section>
 
   <section class="section" data-lecture="code-tools" aria-labelledby="tools-title">
@@ -915,6 +916,7 @@ __all__ = [
     <p><b>The eval runner.</b> The command below runs the three baselines and the model agent on the same 20 tasks, and prints one row for each.</p>
     <pre>uv run python -m car_evals val.jsonl.gz --max-tasks 20 --agent</pre>
     <p><code>--agent</code> with no value uses Claude Haiku 5.5. In <code>car_evals</code>, the function <code>model_entrant</code> wraps <code>search()</code> so that the agent looks like a baseline: a function that takes a car and a map and returns a report. The runner gives it the same known map as the two normal baselines. Each trial stores the model calls, the tokens, a cost estimate, and the transcript.</p>
+    <p><b>Watch a search.</b> Add <code>--show</code> to print each message while the agent runs: the text of the model, each tool call with its input, and each tool result.</p>
     <p><b>The cost guard.</b> Before a model run, the command prints a bound for the cost: the number of tasks, times the token limit, times the output price, which is the highest price of a token. If the bound is above <code>--max-cost</code>, which is US$10 by default, the command stops before the first model call.</p>
     <p><b>What is missing for a real run.</b> The PC needs AWS credentials, and the AWS account needs access to the model in Amazon Bedrock. The model id <code>global.anthropic.claude-haiku-5-5</code> follows the form of the default id in the Strands source. No call has tested it.</p>
   </section>

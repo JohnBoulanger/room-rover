@@ -2,6 +2,19 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-23 The first search with a real model
+
+- Run: one task of the sample file, `--max-tasks 1`, with Claude Haiku 4.5 on Amazon Bedrock, model id `global.anthropic.claude-haiku-4-5-20251001-v1:0`. The agent found the target: success, an SPL of 0.500, 2.6 m of path, 2 looks, 4 model calls, 5,794 input tokens, 322 output tokens, and an estimated cost of US$0.0074. The two normal baselines also got an SPL of 0.500 with 2.6 m on this task, and the perfect searcher drove 1.3 m.
+- This is one trial of one task. It shows that the harness works with a real model. It is not an eval result.
+- Not the planned model: the account quota for Claude Haiku 5.5 was 0 tokens for each minute, and the AWS default is 10,000,000. AWS answered each call with "anthropic.claude-haiku-5-5 is not available for this account". I sent a quota request. Claude Haiku 4.5 had a quota of 5,000,000 tokens for each minute, so I used it. Its list price is 10 times the price of Claude Haiku 5.5.
+- Failure: the first call got "Authentication failed: Please make sure your API Key is valid". The short-term API key was made in `us-west-2`, and boto3 took `us-east-2` from the AWS config file of the PC. `AWS_DEFAULT_REGION=us-west-2` corrected it. The command now prints the Region.
+- Failure: with Claude Haiku 4.5, the first model call worked and the car drove 2.6 m. Then AWS refused the second call, because the Anthropic use case form was not submitted. That search ended with the stop value `error` after 1,285 input tokens and 139 output tokens. The run after the form worked.
+- Each failed model call became the stop value `error`, the three baselines still printed, and the command printed the first error text. No run stopped with a stack trace.
+- New: `--show` prints each message of the model agent while it runs. In the first good run I saw only the table. Decision 0024 records the choice.
+- The checks pass with 237 tests.
+- Not done: a run with Claude Haiku 5.5, more than one task, and 3 to 5 trials for each task. I have not compared the cost estimate with the AWS bill.
+- No picture: the run was on another PC, and its result file with the path of the car is not on this PC.
+
 ## 2026-11-23 The first search agent on Strands Agents, with a scripted model
 
 - New in `packages/agent`: the search agent on Strands Agents 1.65.0. It has six files and 435 lines: a table of names, the system prompt, four tools, the search function with its limits, and a scripted model. Decision 0023 records the choices.
