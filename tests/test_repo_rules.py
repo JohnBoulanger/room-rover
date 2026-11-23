@@ -117,6 +117,37 @@ DEVLOG_PICTURE_MESSAGE = (
 )
 BROKEN_PICTURE_MESSAGE = "A picture link points to a file that does not exist."
 
+LEARN_FOLDER = DOCS_FOLDER / "learn"
+LECTURE_PART = re.compile(r'data-lecture="(?P<part>[a-z-]+)"')
+LECTURE_PARTS = (
+    "purpose",
+    "idea",
+    "how",
+    "under-the-hood",
+    "ways-to-run",
+    "examples",
+    "hands-on",
+)
+LIST_ITEM = re.compile(r"<li[\s>]")
+MAX_LIST_ITEMS = 6
+QUIZ_PART = "quiz"
+NOT_PROSE = re.compile(r"<(script|style|pre)\b.*?</\1>", re.DOTALL)
+HTML_TAG = re.compile(r"<[^>]+>")
+MAX_PROSE_WORDS = 1800
+CODE_BLOCK = "<pre"
+UNDER_THE_HOOD_MARK = 'data-lecture="under-the-hood"'
+WAYS_TO_RUN_MARK = 'data-lecture="ways-to-run"'
+PAGES_WITH_ANOTHER_FORM = frozenset({"project-map.html", "robot-software-map.html"})
+LECTURE_MESSAGE = (
+    "Each learning page is a short lecture in sentences, not in bullet lists. Its sections carry "
+    "data-lecture marks in this order: purpose, idea, how, under-the-hood (what the code does "
+    "inside), ways-to-run (who calls the part: a test, a baseline, the model, an eval), examples, "
+    "hands-on. A quiz is optional, and it is the last section. A page has at most 6 list items, "
+    "for example for the hands-on tasks. A page has at most 1,800 words outside its code blocks, "
+    "and the under-the-hood section shows code in a pre block. The project map and the car "
+    "software map have another form."
+)
+
 
 def load_toml(path: Path) -> dict[str, Any]:
     with path.open("rb") as file:
@@ -350,6 +381,26 @@ def picture_links() -> list[tuple[Path, str]]:
     ]
 
 
+def lecture_problems(page: Path) -> list[str]:
+    text = page.read_text(encoding="utf-8-sig")
+    parts = [mark.group("part") for mark in LECTURE_PART.finditer(text)]
+    list_items = len(LIST_ITEM.findall(text))
+    problems: list[str] = []
+    if [part for part in parts if part in LECTURE_PARTS] != list(LECTURE_PARTS):
+        problems.append(f"{repo_path(page)} has the marks {parts}")
+    if QUIZ_PART in parts and parts[-1] != QUIZ_PART:
+        problems.append(f"{repo_path(page)} has a quiz that is not the last section")
+    if list_items > MAX_LIST_ITEMS:
+        problems.append(f"{repo_path(page)} has {list_items} list items")
+    prose_words = len(HTML_TAG.sub(" ", NOT_PROSE.sub("", text)).split())
+    if prose_words > MAX_PROSE_WORDS:
+        problems.append(f"{repo_path(page)} has {prose_words} words outside its code blocks")
+    under_the_hood = text.partition(UNDER_THE_HOOD_MARK)[2].partition(WAYS_TO_RUN_MARK)[0]
+    if CODE_BLOCK not in under_the_hood:
+        problems.append(f"{repo_path(page)} shows no code in its under-the-hood section")
+    return problems
+
+
 def test_every_python_dependency_has_a_reason() -> None:
     used = direct_python_dependencies()
     documented = set(stack_section("python"))
@@ -430,3 +481,12 @@ def test_every_picture_link_points_to_a_file() -> None:
         if not (document.parent / target).is_file()
     ]
     assert broken == [], f"{BROKEN_PICTURE_MESSAGE} Found: {broken}"
+
+
+def test_every_learning_page_is_a_short_lecture() -> None:
+    pages = sorted(
+        page for page in LEARN_FOLDER.glob("*.html") if page.name not in PAGES_WITH_ANOTHER_FORM
+    )
+    problems = [problem for page in pages for problem in lecture_problems(page)]
+    assert pages, "docs/learn/ has no lecture page."
+    assert problems == [], f"{LECTURE_MESSAGE} Found: {problems}"

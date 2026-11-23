@@ -11,3 +11,9 @@ Facts that the code cannot state by itself. Python code has no comments, and a t
 - `packages/core`: an `Item` with a `holder_id` sits on or in a piece of furniture. An `Item` without one stands on the floor.
 - `packages/sim`: in a ProcTHOR house record, the two numbers of a door hole are distances along `wall0`, from the first floor corner in the polygon of that wall. Decision 0018 has the measurement.
 - `packages/sim`: a `NavGrid` path length is the sum of straight and diagonal steps between cell centres. It can be up to about 8% longer than the straight line. The grid ignores furniture and the width of the car.
+- `packages/core`: the `height` of an `Item` is the height of its centre above the floor, in metres. For a ProcTHOR house it is the `y` of the object position.
+- `packages/core`: a `Detection` holds only what the real car can know: a kind and a position in the map frame. It has no item id.
+- `packages/core`: `Observer.look_around` blocks while the car turns one full circle.
+- `packages/sim`: the car in a `HouseWorld` always stands at the centre of a grid cell. A start point and a goal point snap to the nearest free cell. On arrival, the car takes the yaw of the goal. After a timeout, the car stands at the last cell that it reached in time, its yaw points along its last step, and the clock has advanced by the full timeout.
+- `packages/sim`: a look measures the sight range on the floor plan, from the car to the centre of an item. The line check walks in steps of 0.05 m at most, so it can be wrong by that distance at a wall corner. Furniture never blocks the line.
+- `packages/sim`: the top of a piece of furniture is taken as two times its `height`. An item held by a dresser with a `height` more than 0.03 m below that top is in a drawer. Decision 0019 has the measurement.
