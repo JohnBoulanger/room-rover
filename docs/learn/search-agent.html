@@ -2,8 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
 <style>
-  /* Layout: one reading column, like the house world page. Each file of the agent is one code
-     block with line numbers, and the notes below a block name the lines that matter. */
+  /* Layout: one reading column, like the house world page. */
   :root {
     --paper: #fbfaf7;
     --sunken: #f2f0ea;
@@ -117,18 +116,6 @@
     max-width: 52rem;
     tab-size: 4;
   }
-  .file { display: flex; flex-direction: column; gap: 0; max-width: 52rem; min-width: 0; }
-  .section > .file > figcaption {
-    font: 500 0.78rem/1.4 var(--mono);
-    color: var(--muted);
-    background: var(--sunken);
-    border-bottom: 1px solid var(--rule);
-    border-radius: 6px 6px 0 0;
-    padding: 0.45rem 1rem;
-    margin: 0;
-    max-width: none;
-  }
-  .file pre { border-radius: 0 0 6px 6px; padding-left: 0; }
   pre.code { counter-reset: line; }
   pre.code .ln { display: block; min-height: 1.6em; }
   pre.code .ln::before {
@@ -167,14 +154,6 @@
   .flow text.small { font-size: 10px; fill: var(--muted); }
   .flow text.phase { font: 600 10.5px var(--sans); letter-spacing: 0.08em; fill: var(--muted); }
   .flow text.mine { fill: var(--accent); }
-  .loop { border: 1px solid var(--rule); border-radius: 6px; max-width: 40rem; }
-  .loop svg { display: block; width: 100%; height: auto; }
-  .loop .box { fill: var(--sunken); stroke: var(--ink); stroke-width: 1.5; }
-  .loop .ours { fill: var(--tint); stroke: var(--accent); stroke-width: 1.5; }
-  .loop .arrow { stroke: var(--ink); stroke-width: 1.5; fill: none; }
-  .loop .head { fill: var(--ink); }
-  .loop text { font: 500 12px var(--mono); fill: var(--ink); }
-  .loop text.small { font-size: 10.5px; fill: var(--muted); }
 
   .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
   .controls button {
@@ -193,6 +172,7 @@
   .msg.new { outline: 1px solid var(--accent); }
   .msg .who { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .msg .body { font: 500 0.82rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  summary { cursor: pointer; font-weight: 600; }
   ol.tasks { padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.4rem; max-width: 42rem; }
 
   .words { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.8rem 2rem; }
@@ -220,92 +200,53 @@
   <header class="intro">
     <p class="label">ai-car · stage 2 · lesson</p>
     <h1>The search agent</h1>
-    <p class="lede">A deep lesson on the first model agent of the car. It shows each file of <code>packages/agent</code> in full, says what each part does, and says why it is built this way.</p>
+    <p class="lede">The first model agent of the car, in short: what it is, one search from start to grade, and the parts to know for an interview. The full code is in <code>packages/agent</code>.</p>
   </header>
 
   <section class="section" data-lecture="purpose" aria-labelledby="purpose-title">
     <h2 id="purpose-title">Purpose</h2>
-    <p>Stage 1 gave the car a test world and three search programs with fixed rules. A fixed rule cannot use common sense. It does not know that a coffee machine is usually in a kitchen. A language model knows that.</p>
-    <p>The search agent lets a model decide where the car goes. The model cannot run code. It can only read text and write text. So a program must stand between the model and the car. That program is the <b>harness</b>: it sends the task to the model, runs the tool that the model asks for, sends the result back, and stops the search at the right time.</p>
-    <p>This page is about that harness. It has 446 lines in six files. A library, Strands Agents, runs the loop. Our code gives the loop four tools, a prompt, and limits. The tests and the example on this page use a scripted model, which is a fake model that plays a list of answers. On 23 November 2026 a real model ran one search for the first time: Claude Haiku 4.5 found its target with 4 model calls.</p>
+    <p>A language model can only read text and write text. It cannot drive a car. So a program stands between the model and the car. That program is the <b>harness</b>. It sends the task to the model, runs the tool that the model asks for, sends the result back, and stops the search at the right time.</p>
+    <p>A library, Strands Agents, runs the loop. Our code gives the loop four tools, a prompt, and limits. On 23 November 2026 a real model ran one search for the first time: Claude Haiku 4.5 found its target with 4 model calls, for US$0.0074.</p>
   </section>
 
   <section class="section" data-lecture="idea" aria-labelledby="idea-title">
     <h2 id="idea-title">The idea</h2>
-    <p>The model has no memory and no hands. Each time, the harness sends one request with the full conversation so far. The model answers with text, with requests for tools, or with both. The harness runs the tools and adds the results to the conversation. Then it sends the next request. This cycle is the <b>agent loop</b>.</p>
-    <figure>
-      <div class="loop">
-        <svg viewBox="0 0 560 250" role="img" aria-label="The agent loop. The search function sends the first message to the Strands loop. The loop sends a request to the model. The model answers with a tool call. The loop runs one of the four tools. The tool calls the car and returns a text. The loop adds the text to the messages and sends the next request. Inside the loop, a hook and the limits from the search function can end it.">
-          <rect class="ours" x="20" y="20" width="150" height="46" rx="5"></rect>
-          <text x="34" y="40">search()</text>
-          <text class="small" x="34" y="56">search.py</text>
-          <rect class="box" x="205" y="20" width="150" height="210" rx="5"></rect>
-          <text x="219" y="40">Agent loop</text>
-          <text class="small" x="219" y="56">Strands Agents</text>
-          <text class="small" x="219" y="120">messages: a list</text>
-          <text class="small" x="219" y="136">that only grows</text>
-          <rect class="ours" x="217" y="170" width="126" height="46" rx="5"></rect>
-          <text x="229" y="190">Hook and limits</text>
-          <text class="small" x="229" y="206">search.py</text>
-          <rect class="box" x="390" y="20" width="150" height="46" rx="5"></rect>
-          <text x="404" y="40">The model</text>
-          <text class="small" x="404" y="56">scripted, or Bedrock</text>
-          <rect class="ours" x="390" y="110" width="150" height="46" rx="5"></rect>
-          <text x="404" y="130">Four tools</text>
-          <text class="small" x="404" y="146">tools.py</text>
-          <rect class="box" x="390" y="184" width="150" height="46" rx="5"></rect>
-          <text x="404" y="204">The car</text>
-          <text class="small" x="404" y="220">house world</text>
-          <path class="arrow" d="M170 43 H199"></path><path class="head" d="M205 43 l-8 -4 v8 z"></path>
-          <path class="arrow" d="M355 34 H384"></path><path class="head" d="M390 34 l-8 -4 v8 z"></path>
-          <path class="arrow" d="M390 54 H361"></path><path class="head" d="M355 54 l8 -4 v8 z"></path>
-          <path class="arrow" d="M355 124 H384"></path><path class="head" d="M390 124 l-8 -4 v8 z"></path>
-          <path class="arrow" d="M390 144 H361"></path><path class="head" d="M355 144 l8 -4 v8 z"></path>
-          <path class="arrow" d="M465 156 V178"></path><path class="head" d="M465 184 l-4 -8 h8 z"></path>
-          <text class="small" x="20" y="100">blue: packages/agent</text>
-          <text class="small" x="20" y="116">grey: all other code</text>
-        </svg>
-      </div>
-      <figcaption>One search. The blue boxes are the code on this page. The loop is grey because the Strands library runs it. Our part of the loop is the hook and the limits.</figcaption>
-    </figure>
-    <p>Three ideas shape the design. Each one moves a fact that must be exact out of the model and into code.</p>
+    <p>The model has no memory. Each time, the harness sends one request with the full conversation so far. The model answers with a request for a tool. The harness runs the tool and adds the result to the conversation. Then it sends the next request. This cycle is the <b>agent loop</b>.</p>
+    <p>Three rules shape the design. Each one moves a fact that must be exact out of the model and into code.</p>
     <p><b>The model speaks in names.</b> The model never writes a coordinate. Code gives each place a name such as <code>Sofa_1</code> and keeps the position behind the name.</p>
-    <p><b>The model can report only what the car saw.</b> The tool that ends a search accepts only a thing that a look returned. The model also never learns if its answer was correct.</p>
-    <p><b>Code stops the search.</b> A search ends when the model calls an end tool, or when code counts 60 turns or 400,000 tokens. The prompt does not name these limits, so the model cannot argue with them.</p>
+    <p><b>The model can report only what the car saw, and it never sees its grade.</b> The end tool accepts only a thing that a look returned. It gives the same reply to a correct report and to a wrong one. If the model saw its grade, it could report again until it got a success.</p>
+    <p><b>Code stops the search.</b> A search ends when the model calls an end tool, or when code counts 60 turns or 400,000 tokens. The prompt does not name these limits.</p>
   </section>
 
   <section class="section" data-lecture="how" aria-labelledby="how-title">
-    <h2 id="how-title">How it works: one search</h2>
-    <p>A caller calls <code>search(car, house, target_kind, model)</code> one time. The car is any object with the three methods of the house world: <code>pose</code>, <code>go_to</code>, and <code>look_around</code>. The house holds the rooms, the doors, and the furniture, but not the small objects.</p>
-    <p>First, code writes the first message. It names the target, says where the car is, and lists each room with its furniture. Each piece of furniture gets its name here.</p>
-    <p>Then the loop starts. In each turn the model picks a tool. The table shows the four tools.</p>
+    <h2 id="how-title">How it works: four tools and six ways to stop</h2>
+    <p>A caller calls <code>search(car, house, target_kind, model)</code> one time. First, code writes the first message: the target, where the car is, and each room with its furniture. Then the loop starts. In each turn the model picks one of four tools.</p>
     <div class="scroll">
       <table>
-        <thead><tr><th>Tool</th><th>Input</th><th>What it does</th><th>What the model gets back</th></tr></thead>
+        <thead><tr><th>Tool</th><th>Input</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><th><code>go_to</code></th><td>the name of a place</td><td>Drives the car to that place.</td><td>If the car arrived, where it is now, and the drive time.</td></tr>
-          <tr><th><code>look_around</code></th><td>nothing</td><td>Turns the car one full circle.</td><td>The name of each thing within about 1.5 m.</td></tr>
-          <tr><th><code>report_found</code></th><td>the name of a thing</td><td>Ends the search with the position of that thing.</td><td>"Recorded. The search has ended."</td></tr>
-          <tr><th><code>give_up</code></th><td>a reason</td><td>Ends the search with no position.</td><td>The same text.</td></tr>
+          <tr><th><code>go_to</code></th><td>the name of a place</td><td>Drives the car there. Returns where the car is and the drive time.</td></tr>
+          <tr><th><code>look_around</code></th><td>nothing</td><td>Turns the car one full circle. Returns the name of each thing within about 1.5 m.</td></tr>
+          <tr><th><code>report_found</code></th><td>the name of a thing</td><td>Ends the search with that thing. Returns "Recorded. The search has ended."</td></tr>
+          <tr><th><code>give_up</code></th><td>a reason</td><td>Ends the search with nothing. Returns the same text.</td></tr>
         </tbody>
       </table>
     </div>
-    <p>A tool can refuse. An unknown place name, or a report of a thing that no look returned, gives the model an error text. The search continues, and the model can correct its call.</p>
-    <p>A search stops in one of six ways. The caller gets the way as the <code>stop</code> value.</p>
+    <p>A tool can refuse. An unknown name gives the model an error text, and the model can correct its call. A search stops in one of six ways, and the caller gets the way as the <code>stop</code> value.</p>
     <div class="scroll">
       <table>
-        <thead><tr><th>Stop</th><th>What happened</th><th>A report in the result</th></tr></thead>
+        <thead><tr><th>Stop</th><th>What happened</th></tr></thead>
         <tbody>
-          <tr><th><code>found</code></th><td>The model called <code>report_found</code> with a thing that the car saw.</td><td>yes</td></tr>
-          <tr><th><code>gave_up</code></th><td>The model called <code>give_up</code>.</td><td>no</td></tr>
-          <tr><th><code>no_report</code></th><td>The model wrote only text and called no tool.</td><td>no</td></tr>
-          <tr><th><code>turn_limit</code></th><td>Code counted 60 turns.</td><td>no</td></tr>
-          <tr><th><code>token_limit</code></th><td>Code counted 400,000 tokens.</td><td>no</td></tr>
-          <tr><th><code>error</code></th><td>A model call failed, for example with wrong AWS credentials.</td><td>no</td></tr>
+          <tr><th><code>found</code></th><td>The model called <code>report_found</code> with a thing that the car saw.</td></tr>
+          <tr><th><code>gave_up</code></th><td>The model called <code>give_up</code>.</td></tr>
+          <tr><th><code>no_report</code></th><td>The model wrote only text and called no tool.</td></tr>
+          <tr><th><code>turn_limit</code></th><td>Code counted 60 turns.</td></tr>
+          <tr><th><code>token_limit</code></th><td>Code counted 400,000 tokens.</td></tr>
+          <tr><th><code>error</code></th><td>A model call failed, for example with wrong AWS credentials.</td></tr>
         </tbody>
       </table>
     </div>
-    <p><code>found</code> does not mean correct. It means that the model made a report. The report is a detection: the kind and the position of the thing that the model named. The grader in <code>car_evals</code> decides later if that thing is the target. A report of another kind, such as the sofa under the remote control, is a false find.</p>
+    <p><code>found</code> does not mean correct. It means that the model made a report. After the search, the grader checks if the reported thing is the target. A report of another kind is a <b>false find</b>.</p>
   </section>
 
   <section class="section" data-lecture="flow" aria-labelledby="flow-title">
@@ -429,6 +370,8 @@
 
   <section class="section" data-lecture="flow-steps" aria-labelledby="flow-steps-title">
     <h2 id="flow-steps-title">The 25 steps in words</h2>
+    <details>
+      <summary>Show the 25 steps in words</summary>
     <div class="scroll">
       <table class="steps">
         <tbody>
@@ -465,174 +408,19 @@
         </tbody>
       </table>
     </div>
+    </details>
   </section>
 
   <section class="section" data-lecture="flow-notes" aria-labelledby="flow-notes-title">
     <h2 id="flow-notes-title">Three things that the picture shows</h2>
-    <h3>The system prompt and the first message are two texts</h3>
-    <p>The file <code>prompt.py</code> makes both. <code>SYSTEM_PROMPT</code> is a fixed text: how the car works and how to search. It is the same for each search, and it goes to the model in its own field. <code>first_message()</code> is a function. It writes the text for this one search: the target, the position of the car, and the rooms with their furniture. That text is the first message with the role <code>user</code>. In step 5, the request holds the system prompt, the tool list, and all messages so far.</p>
-    <h3>The port is a contract, and the object decides which code runs</h3>
-    <p>In step 2, the eval command makes one <code>HouseWorld</code> object and gives it to <code>search()</code> as <code>car</code>. In step 8, the tool calls <code>car.go_to</code>. Python runs the <code>go_to</code> method of the object that it holds, and that object is the <code>HouseWorld</code>. So the caller of <code>search()</code> decides which car code runs.</p>
-    <p>The port <code>Car</code> is not code that runs. It is a list of three methods: <code>go_to</code>, <code>pose</code>, and <code>look_around</code>. The type checker uses it two times before any run. It checks that the tools use only these three methods, and it checks that <code>HouseWorld</code> has all three. For this reason <code>tools.py</code> does not import the house world. The real car will be a second class with the same three methods, and no line in <code>packages/agent</code> changes.</p>
-    <h3>The report and the grade are two steps</h3>
-    <p>In step 19, the tool checks only that a look returned the name. In step 24, after the search, the grader checks that the thing is the target. The model never gets the result of step 24.</p>
+    <p><b>The system prompt and the first message are two texts.</b> The system prompt is fixed: how the car works and how to search. The first message is new for each search: the target, the car position, and the rooms. Step 5 sends both, with the tool list and all messages so far.</p>
+    <p><b>The port decides which car runs.</b> The port <code>Car</code> is a list of three methods: <code>go_to</code>, <code>pose</code>, and <code>look_around</code>. In step 2 the caller gives <code>search()</code> a house world, so step 8 drives the house world. Later the caller gives it the real car, and no line of the agent changes.</p>
+    <p><b>The report and the grade are two steps.</b> In step 19 the tool checks only that a look returned the name. In step 24, after the search, the grader checks that the thing is the target. The model never gets the result of step 24.</p>
   </section>
 
   <section class="section" data-lecture="under-the-hood" aria-labelledby="hood-title">
-    <h2 id="hood-title">Under the hood: <code>search.py</code>, the harness</h2>
-    <p>Start here. This file is the entry point, and each other file serves it. The code is the exact file from the repository. A test fails if this page and the file differ.</p>
-    <figure class="file">
-      <figcaption>packages/agent/src/car_agent/search.py</figcaption>
-      <pre class="code" data-source="packages/agent/src/car_agent/search.py">from collections.abc import Callable
-from dataclasses import dataclass
-from enum import StrEnum
-
-from car_core import Car, Detection, House, Point2D
-from strands import Agent
-from strands.agent.conversation_manager import NullConversationManager
-from strands.hooks import AfterToolsEvent, MessageAddedEvent
-from strands.models import BedrockModel, CacheConfig, Model
-from strands.tools.executors import SequentialToolExecutor
-from strands.types import Limits
-from strands.types.content import Message, Messages
-from strands.types.event_loop import StopReason, Usage
-
-from car_agent.names import PlaceNames
-from car_agent.prompt import SYSTEM_PROMPT, first_message
-from car_agent.tools import Found, GaveUp, SearchTools
-
-MAX_TURNS = 60
-MAX_TOTAL_TOKENS = 400_000
-DEFAULT_LIMITS: Limits = {"turns": MAX_TURNS, "total_tokens": MAX_TOTAL_TOKENS}
-HARNESS_END = "The harness ended the search after an end tool."
-
-
-class Stop(StrEnum):
-    FOUND = "found"
-    GAVE_UP = "gave_up"
-    NO_REPORT = "no_report"
-    TURN_LIMIT = "turn_limit"
-    TOKEN_LIMIT = "token_limit"  # noqa: S105
-    ERROR = "error"
-
-
-_LIMIT_STOPS: dict[StopReason, Stop] = {
-    "limit_turns": Stop.TURN_LIMIT,
-    "limit_total_tokens": Stop.TOKEN_LIMIT,
-}
-
-
-@dataclass(frozen=True, slots=True)
-class SearchResult:
-    found: Detection | None
-    stop: Stop
-    error: str | None
-    model_calls: int
-    input_tokens: int
-    output_tokens: int
-    cache_read_tokens: int
-    cache_write_tokens: int
-    model_latency_s: float
-    transcript: Messages
-
-
-def bedrock_model(model_id: str) -&gt; Model:
-    return BedrockModel(model_id=model_id, cache_config=CacheConfig(strategy="auto"))
-
-
-def _input_tokens(usage: Usage) -&gt; int:
-    cached = usage.get("cacheReadInputTokens", 0) + usage.get("cacheWriteInputTokens", 0)
-    input_counts_cache = usage["inputTokens"] + usage["outputTokens"] == usage["totalTokens"]
-    return usage["inputTokens"] if input_counts_cache else usage["inputTokens"] + cached
-
-
-def search(  # noqa: PLR0913
-    car: Car,
-    house: House,
-    target_kind: str,
-    model: Model,
-    *,
-    limits: Limits = DEFAULT_LIMITS,
-    on_message: Callable[[Message], None] | None = None,
-) -&gt; SearchResult:
-    names = PlaceNames()
-    pose = car.pose()
-    prompt = first_message(house, target_kind, Point2D(pose.x, pose.y), names)
-    tools = SearchTools(car, house, names)
-
-    def end_after_report(event: AfterToolsEvent) -&gt; None:
-        if tools.outcome is not None:
-            event.end_turn = HARNESS_END
-
-    def pass_on_message(event: MessageAddedEvent) -&gt; None:
-        if on_message is not None:
-            on_message(event.message)
-
-    agent = Agent(
-        model=model,
-        tools=[tools.go_to, tools.look_around, tools.report_found, tools.give_up],
-        system_prompt=SYSTEM_PROMPT,
-        hooks=[end_after_report, pass_on_message],
-        tool_executor=SequentialToolExecutor(),
-        conversation_manager=NullConversationManager(),
-        callback_handler=None,
-    )
-    try:
-        result = agent(prompt, limits=limits)
-    except Exception as model_error:  # noqa: BLE001
-        loop_stop, error = Stop.ERROR, str(model_error)
-    else:
-        loop_stop, error = _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT), None
-    match tools.outcome:
-        case Found(thing):
-            found, stop = thing, Stop.FOUND
-        case GaveUp():
-            found, stop = None, Stop.GAVE_UP
-        case None:
-            found, stop = None, loop_stop
-    metrics = agent.event_loop_metrics
-    usage = metrics.accumulated_usage
-    return SearchResult(
-        found=found,
-        stop=stop,
-        error=error,
-        model_calls=metrics.cycle_count,
-        input_tokens=_input_tokens(usage),
-        output_tokens=usage["outputTokens"],
-        cache_read_tokens=usage.get("cacheReadInputTokens", 0),
-        cache_write_tokens=usage.get("cacheWriteInputTokens", 0),
-        model_latency_s=metrics.accumulated_metrics["latencyMs"] / 1000,
-        transcript=agent.messages,
-    )</pre>
-    </figure>
-    <h3>The limits and the stop values</h3>
-    <p><code>DEFAULT_LIMITS</code> is a plain dictionary that Strands understands. One turn is one model call and the tools that it asks for. <code>Stop</code> is a <code>StrEnum</code>: a fixed set of names that are also strings, so a result file can store them. <code>_LIMIT_STOPS</code> is a table from the two stop reasons of Strands to our stop values. A table needs no <code>if</code> chain. <code>HARNESS_END</code> is the text of the last message of a search that an end tool ended.</p>
-    <h3>The result</h3>
-    <p><code>SearchResult</code> is a frozen dataclass: a record that cannot change after it is made. It holds the answer (<code>found</code>, <code>stop</code>, and <code>error</code>), what the search cost (calls, tokens, latency), and the transcript, which is the full list of messages. <code>found</code> is a <code>Detection</code> from <code>car_core</code>: a kind and a position.</p>
-    <h3>The token count</h3>
-    <p>Model providers count cached input tokens in two different ways. <code>_input_tokens</code> uses a rule from the Strands source: if input plus output equals the total, the input already includes the cached tokens. If not, the function adds them. So each token is counted one time.</p>
-    <h3>The real model</h3>
-    <p><code>bedrock_model</code> is the only place that names Amazon Bedrock. <code>CacheConfig(strategy="auto")</code> turns on the prompt cache: Bedrock stores the start of a request that does not change, and reads it back at a lower price in the next turn.</p>
-  </section>
-
-  <section class="section" data-lecture="code-search" aria-labelledby="search-title">
-    <h2 id="search-title">Under the hood: the function <code>search</code>, step by step</h2>
-    <p>Read the function in the file above again, from its first line to its last. It does four things in order.</p>
-    <h3>It prepares one search</h3>
-    <p>The function makes three objects of ours: the name table, the first message, and the tools. Then it defines <code>end_after_report</code>. This small function is a <b>hook</b>: Strands calls it after each batch of tools. If an end tool set the outcome, the hook sets <code>end_turn</code> to our text, and Strands stops with no more model call. Strands writes that text as the last message, so the transcript shows that the harness ended the search and not the model. Without the hook, Strands would send the text "Recorded. The search has ended." to the model and pay for one more answer.</p>
-    <p>A second hook, <code>pass_on_message</code>, gives each new message to <code>on_message</code>. The eval command prints a search with it. This hook cannot end the loop.</p>
-    <h3>It builds the agent</h3>
-    <p>The <code>Agent</code> gets seven arguments. <code>SequentialToolExecutor</code> runs the tools of one turn one after the other, because the car cannot drive to two places at the same time. <code>NullConversationManager</code> keeps each message. The default of Strands keeps only the last 40. <code>callback_handler=None</code> stops Strands from printing each answer.</p>
-    <h3>It runs the loop, then reads the outcome</h3>
-    <p>The line <code>result = agent(prompt, limits=limits)</code> runs the full search. It returns only when the loop has stopped.</p>
-    <p>The call stands in a <code>try</code> block. A model call can fail: the network is down, the credentials are wrong, or the service is too busy. Then <code>search</code> returns the stop value <code>error</code> with the text of the exception, and the eval run continues with the next task. The block catches each type of exception. Strands does not wrap an error of the first model call, and Amazon Bedrock can raise many types there, so the code cannot name a short list.</p>
-    <p>The <code>match</code> block reads the outcome that the tools set. The outcome wins over the stop reason of the loop. Only with no outcome does <code>loop_stop</code> decide between a limit, an error, and <code>no_report</code>.</p>
-    <p>The numbers come from <code>agent.event_loop_metrics</code> and not from <code>result</code>, because after an error no <code>result</code> exists. So a search that failed in turn 3 still reports the tokens of turns 1 and 2.</p>
-  </section>
-
-  <section class="section" data-lecture="code-loop" aria-labelledby="loop-title">
-    <h2 id="loop-title">Under the hood: what Strands does inside <code>agent(prompt)</code></h2>
-    <p>The loop is not our code, but you must be able to explain it. The block below is a sketch in Python. It is <b>not</b> the Strands source. Each step in it is behaviour that a prototype showed on this PC on 23 November 2026.</p>
+    <h2 id="hood-title">Under the hood: what Strands does inside <code>agent(prompt)</code></h2>
+    <p>The loop is not our code, but you must be able to explain it. The block below is a sketch in Python, not the Strands source. A prototype showed each step on this PC on 23 November 2026.</p>
     <pre class="code" data-sketch="agent-loop">messages = [{"role": "user", "content": [{"text": prompt}]}]
 turns = 0
 while True:
@@ -659,139 +447,10 @@ while True:
 
     if a_hook_set_end_turn(results):
         return stop("end_turn")</pre>
-    <p><b>The request.</b> Each model call gets the full list of messages, the tool descriptions, and the system prompt. The model keeps nothing between two calls. This is why each turn costs more than the turn before: the list is longer.</p>
-    <p><b>The response.</b> It has content blocks and a stop reason. A text block is text. A <code>toolUse</code> block has an id, the name of a tool, and the input. The stop reason <code>tool_use</code> means "run these tools and call me again". Each other stop reason ends the loop.</p>
-    <p><b>The tool results.</b> Each tool call gets one result with the same id. The results go back as one message with the role <code>user</code>. A tool that raised also gets a result, with the status <code>error</code> and the text of the exception. This is how the model learns that <code>Sofa_9</code> does not exist.</p>
-    <p><b>The limits.</b> Strands checks them before a turn, not in the middle of one. So the tools of the last turn always finish, and a search can go a little above the token limit.</p>
-    <p><b>Where our code runs.</b> Our code runs at four points: in <code>model.stream</code> when the model is the scripted model, in the four tools, in the hook after the tools, and in the hook for each new message.</p>
-  </section>
-
-  <section class="section" data-lecture="code-tools" aria-labelledby="tools-title">
-    <h2 id="tools-title">Under the hood: <code>tools.py</code>, what the model can do</h2>
-    <figure class="file">
-      <figcaption>packages/agent/src/car_agent/tools.py</figcaption>
-      <pre class="code" data-source="packages/agent/src/car_agent/tools.py">from dataclasses import dataclass
-
-from car_core import Car, Detection, House, NavStatus, Point2D, Pose2D
-from strands import tool  # pyright: ignore[reportUnknownVariableType]
-
-from car_agent.names import PlaceNames
-from car_agent.prompt import where_the_car_is
-
-NAV_TIMEOUT_S = 600.0
-ENDED = "Recorded. The search has ended."
-
-_DRIVE_TEXT = {
-    NavStatus.ARRIVED: "Arrived at {place}.",
-    NavStatus.BLOCKED: "The car cannot reach {place}: no free path goes there.",
-    NavStatus.TIMED_OUT: "The car did not reach {place} in time and stopped on the way.",
-}
-
-
-@dataclass(frozen=True, slots=True)
-class Found:
-    thing: Detection
-
-
-@dataclass(frozen=True, slots=True)
-class GaveUp:
-    reason: str
-
-
-type Outcome = Found | GaveUp | None
-
-
-class SearchTools:
-    def __init__(self, car: Car, house: House, names: PlaceNames) -&gt; None:
-        self._car = car
-        self._house = house
-        self._names = names
-        self._seen: set[Detection] = set()
-        self.outcome: Outcome = None
-
-    def _check_searching(self) -&gt; None:
-        if self.outcome is not None:
-            msg = "The search has ended."
-            raise ValueError(msg)
-
-    @tool
-    def go_to(self, place: str) -&gt; str:
-        """Drive the car to a named place and stop next to it.
-
-        Use it to reach a piece of furniture before you look there. The result says if the car
-        arrived, where the car is now, and how long the drive took.
-
-        Args:
-            place: The name of a place, exactly as the first message or a look gave it, such as
-                Sofa_1.
-        """
-        self._check_searching()
-        goal = self._names.thing(place)
-        if goal is None:
-            msg = (
-                f"No place has the name {place!r}. Known places: {', '.join(self._names.names())}."
-            )
-            raise ValueError(msg)
-        result = self._car.go_to(Pose2D(goal.position.x, goal.position.y), timeout_s=NAV_TIMEOUT_S)
-        here = Point2D(result.final_pose.x, result.final_pose.y)
-        return (
-            f"{_DRIVE_TEXT[result.status].format(place=place.strip())} "
-            f"{where_the_car_is(self._house, here)} The drive took {result.duration_s:.0f} s."
-        )
-
-    @tool
-    def look_around(self) -&gt; str:
-        """Turn the car one full circle and list the things that it sees.
-
-        Use it after each drive. The car sees things within about 1.5 m that no wall hides. The
-        result gives the name of each thing, such as Laptop_1. Use these names with go_to and
-        report_found.
-        """
-        self._check_searching()
-        detections = self._car.look_around()
-        self._seen.update(detections)
-        seen = [self._names.name(detection.kind, detection.position) for detection in detections]
-        if not seen:
-            return "The car sees nothing here."
-        things = "thing" if len(seen) == 1 else "things"
-        return f"The car sees {len(seen)} {things}: {', '.join(seen)}."
-
-    @tool
-    def report_found(self, name: str) -&gt; str:
-        """Report that the car found the object, and end the search.
-
-        Call it as soon as a look returns the object. Report only a thing that a look returned.
-
-        Args:
-            name: The name of the thing as the look gave it, such as Laptop_1.
-        """
-        self._check_searching()
-        thing = self._names.thing(name)
-        if thing is None or thing not in self._seen:
-            msg = f"No look returned {name!r}. Report only a thing that a look returned."
-            raise ValueError(msg)
-        self.outcome = Found(thing)
-        return ENDED
-
-    @tool
-    def give_up(self, reason: str) -&gt; str:
-        """End the search without the object.
-
-        Call it only when you have looked at every reasonable place and the object is not there.
-
-        Args:
-            reason: One sentence that says why the search stops.
-        """
-        self._check_searching()
-        self.outcome = GaveUp(reason)
-        return ENDED</pre>
-    </figure>
-    <h3>The outcome is one value</h3>
-    <p><code>Outcome</code> is <code>Found</code>, <code>GaveUp</code>, or <code>None</code>. <code>None</code> means that the search still runs. Two booleans such as <code>is_found</code> and <code>is_ended</code> could disagree. One value cannot.</p>
-    <h3>One object for one search</h3>
-    <p><code>SearchTools</code> holds the car, the house, the name table, the detections that a look returned (<code>_seen</code>), and the outcome. <code>search()</code> makes a new object for each search, so nothing passes from one search to the next.</p>
-    <h3>The decorator <code>@tool</code></h3>
-    <p><code>@tool</code> is from Strands. It reads the name of the method, its type hints, and its docstring, and it builds the tool description that the model gets. So the docstring is not a note for a programmer. It is a part of the prompt. The block below is the real description that the scripted model got for <code>go_to</code>.</p>
+    <p><b>Each turn costs more than the turn before.</b> Each request holds all messages so far, and the list only grows.</p>
+    <p><b>A tool error does not crash the search.</b> The error text goes back to the model as a tool result with the status <code>error</code>. This is how the model learns that <code>Sofa_9</code> does not exist.</p>
+    <p><b>Our hook saves one model call.</b> After an end tool, the hook <code>end_after_report</code> ends the loop. Without it, Strands would send "Recorded" to the model and pay for one more answer.</p>
+    <p><b>The docstring is part of the prompt.</b> The decorator <code>@tool</code> reads the docstring and the type hints of a method and builds the tool description that the model reads. This is the real description of <code>go_to</code>:</p>
     <pre id="tool-spec"><!--fill:tool-spec-->{
   "name": "go_to",
   "description": "Drive the car to a named place and stop next to it.\n\nUse it to reach a piece of furniture before you look there. The result says if the car\narrived, where the car is now, and how long the drive took.",
@@ -810,302 +469,13 @@ class SearchTools:
     }
   }
 }<!--/fill:tool-spec--></pre>
-    <h3><code>go_to</code></h3>
-    <p>The method asks the name table for the thing behind the name and uses its position. An unknown name raises <code>ValueError</code> with the list of the known names, and Strands sends that text to the model. A known name becomes one call of <code>car.go_to</code> with a time limit of 600 s. The table <code>_DRIVE_TEXT</code> has one sentence for each of the three results of a drive.</p>
-    <h3><code>look_around</code></h3>
-    <p>The method stores each detection in <code>_seen</code>, and it asks the name table for a name. A sofa from the map gets its map name again. A new thing gets a new name.</p>
-    <h3><code>report_found</code> and <code>give_up</code></h3>
-    <p><code>report_found</code> has the one safety check of the agent: the detection behind the name, with its kind and its position, must be in <code>_seen</code>. A cup and a table at the same position are two detections, so a look that returned only the cup does not allow a report of the table. Then the method sets the outcome. It returns the same text for a correct and a wrong report. <code>give_up</code> sets the outcome with the reason. After that, <code>_check_searching</code> makes each tool raise "The search has ended."</p>
-  </section>
-
-  <section class="section" data-lecture="code-names" aria-labelledby="names-title">
-    <h2 id="names-title">Under the hood: <code>names.py</code>, the name table</h2>
-    <figure class="file">
-      <figcaption>packages/agent/src/car_agent/names.py</figcaption>
-      <pre class="code" data-source="packages/agent/src/car_agent/names.py">from collections import Counter
-
-from car_core import Detection, Point2D
-
-
-def _key(name: str) -&gt; str:
-    return name.strip().casefold()
-
-
-class PlaceNames:
-    def __init__(self) -&gt; None:
-        self._names: dict[Detection, str] = {}
-        self._things: dict[str, Detection] = {}
-        self._counts: Counter[str] = Counter()
-
-    def name(self, kind: str, position: Point2D) -&gt; str:
-        thing = Detection(kind, position)
-        if thing not in self._names:
-            self._counts[kind] += 1
-            name = f"{kind}_{self._counts[kind]}"
-            self._names[thing] = name
-            self._things[_key(name)] = thing
-        return self._names[thing]
-
-    def thing(self, name: str) -&gt; Detection | None:
-        return self._things.get(_key(name))
-
-    def names(self) -&gt; tuple[str, ...]:
-        return tuple(self._names.values())</pre>
-    </figure>
-    <p>The class has two dictionaries and one counter. A <code>Detection</code> is a kind and a position. <code>_names</code> goes from a detection to its name. <code>_things</code> goes from a name back to the detection. <code>_counts</code> holds the last number for each kind.</p>
-    <p><code>name()</code> gives the same name each time for the same kind at the same position. Only a new pair gets the next number: the first sofa is <code>Sofa_1</code>, and the second is <code>Sofa_2</code>. This is why a look can return a sofa that the map already has, and the model sees one name for it.</p>
-    <p><code>thing()</code> is the way back, from a name to the kind and the position. <code>_key</code> removes outer spaces and the difference between capital and small letters, so <code>" sofa_1"</code> also finds the sofa. An unknown name returns <code>None</code>, and the tool decides what to tell the model.</p>
-    <p><b>Why this way.</b> A model can write a wrong digit in a coordinate, and no code can see the mistake. A wrong name is not in the table, so the tool sees the mistake and says so. One limit: two detections are the same thing only when their positions are exactly equal. The house world gives exact positions. A real camera does not, so the real car needs a rule such as "the same kind within 0.3 m".</p>
-  </section>
-
-  <section class="section" data-lecture="code-prompt" aria-labelledby="prompt-title">
-    <h2 id="prompt-title">Under the hood: <code>prompt.py</code>, what the model reads first</h2>
-    <figure class="file">
-      <figcaption>packages/agent/src/car_agent/prompt.py</figcaption>
-      <pre class="code" data-source="packages/agent/src/car_agent/prompt.py">from collections import Counter
-
-from car_core import House, Point2D
-
-from car_agent.names import PlaceNames
-
-SYSTEM_PROMPT = """\
-You drive a small robot car that searches a home for one object.
-
-How the car works:
-- The car knows the rooms, the doors, and the large furniture of this home. It does not know \
-where the small objects are.
-- The car sees only things that are close to it, about 1.5 m, and that no wall hides. To learn \
-what is on or next to a piece of furniture, drive to it and look there.
-- Driving is slow. A good search finds the object with a short path.
-
-How to search:
-- Think about where people normally keep this object, and go to the most likely furniture first. \
-When two places are equally likely, take the nearer one.
-- Look after each drive. Do not go to the same place twice without a reason.
-- When a look returns the object, call report_found with its name at once. Report only a thing \
-that a look returned.
-- When you have looked at every reasonable place and the object is not there, call give_up.
-
-The search ends only when you call report_found or give_up."""
-
-
-def xy(point: Point2D) -&gt; str:
-    return f"({point.x:.2f}, {point.y:.2f})"
-
-
-def room_names(house: House) -&gt; dict[str, str]:
-    counts: Counter[str] = Counter()
-    names: dict[str, str] = {}
-    for room in house.rooms:
-        counts[room.kind] += 1
-        names[room.id] = f"{room.kind}_{counts[room.kind]}"
-    return names
-
-
-def where_the_car_is(house: House, position: Point2D) -&gt; str:
-    room = house.room_at(position)
-    in_room = "" if room is None else f" in {room_names(house)[room.id]}"
-    return f"The car is at {xy(position)}{in_room}."
-
-
-def first_message(house: House, target_kind: str, start: Point2D, names: PlaceNames) -&gt; str:
-    rooms = room_names(house)
-    lines = [f"Find: {target_kind}", "", where_the_car_is(house, start), ""]
-    lines.append("Rooms and furniture, with positions in metres (x, y):")
-    for room_id, room_name in rooms.items():
-        furniture = [item for item in house.items if item.room_id == room_id]
-        lines.append(room_name)
-        lines.extend(
-            f"  {names.name(item.kind, item.position)} {xy(item.position)}" for item in furniture
-        )
-        if not furniture:
-            lines.append("  (no furniture)")
-    lines.extend(["", "Doors:"])
-    lines.extend(f"{rooms[opening.room_a]} - {rooms[opening.room_b]}" for opening in house.openings)
-    return "\n".join(lines)</pre>
-    </figure>
-    <p>The model reads two texts before its first answer. They have different jobs.</p>
-    <p><b>The system prompt</b> is the job and the rules. It is the same for each search and each house. It has three parts: what the car is, how the car works, and how to search. It gives a reason with each rule, for example "Driving is slow", because a model follows a rule better when it knows the purpose. A backslash at the end of a line joins two lines of the text.</p>
-    <p><b>The first message</b> is the task and the map. It changes with each search. <code>first_message</code> writes the target, the position of the car, each room with its furniture, and the doors. The positions are in the text so that the model can compare distances.</p>
-    <p>The call <code>names.name(item.kind, item.position)</code> in <code>first_message</code> does two things at one time. It writes the name into the message, and it puts the name into the table. So each name that the model reads is a name that <code>go_to</code> knows.</p>
-    <p><code>room_names</code> numbers the rooms in the same way as the places: <code>Bedroom_1</code>, <code>Bedroom_2</code>. <code>where_the_car_is</code> has its own function because <code>go_to</code> in <code>tools.py</code> uses the same sentence in its result.</p>
-    <p><b>Why two texts.</b> The system prompt and the tool descriptions do not change, so the prompt cache can store them one time for all searches. The map is different for each house, so it comes after them.</p>
-  </section>
-
-  <section class="section" data-lecture="code-scripted" aria-labelledby="scripted-title">
-    <h2 id="scripted-title">Under the hood: <code>scripted_model.py</code>, a model with no network</h2>
-    <figure class="file">
-      <figcaption>packages/agent/src/car_agent/scripted_model.py</figcaption>
-      <pre class="code" data-source="packages/agent/src/car_agent/scripted_model.py">import copy
-import json
-from collections.abc import AsyncGenerator, Sequence
-from dataclasses import dataclass
-from typing import Any
-
-from strands.models import Model
-from strands.types.content import Messages
-from strands.types.event_loop import Usage
-from strands.types.streaming import StreamEvent
-from strands.types.tools import ToolSpec
-
-USAGE_PER_CALL: Usage = {"inputTokens": 1000, "outputTokens": 100, "totalTokens": 1100}
-
-
-@dataclass(frozen=True, slots=True)
-class ToolCall:
-    name: str
-    input: dict[str, Any]
-
-
-type Turn = str | Sequence[ToolCall]
-
-
-@dataclass(frozen=True, slots=True)
-class ModelRequest:
-    messages: Messages
-    tool_specs: list[ToolSpec]
-    system_prompt: str | None
-
-
-def _turn_events(turn: Turn, call_number: int) -&gt; list[StreamEvent]:
-    if isinstance(turn, str):
-        return [
-            {"contentBlockStart": {"start": {}}},
-            {"contentBlockDelta": {"delta": {"text": turn}}},
-            {"contentBlockStop": {}},
-            {"messageStop": {"stopReason": "end_turn"}},
-        ]
-    events: list[StreamEvent] = []
-    for index, call in enumerate(turn):
-        tool_use_id = f"call{call_number}_tool{index}"
-        events.append(
-            {
-                "contentBlockStart": {
-                    "start": {"toolUse": {"name": call.name, "toolUseId": tool_use_id}}
-                }
-            }
-        )
-        events.append(
-            {"contentBlockDelta": {"delta": {"toolUse": {"input": json.dumps(call.input)}}}}
-        )
-        events.append({"contentBlockStop": {}})
-    events.append({"messageStop": {"stopReason": "tool_use"}})
-    return events
-
-
-class ScriptedModel(Model):
-    def __init__(self, turns: Sequence[Turn], usage: Usage = USAGE_PER_CALL) -&gt; None:
-        self._turns = list(turns)
-        self._usage = usage
-        self.requests: list[ModelRequest] = []
-
-    def update_config(self, **model_config: object) -&gt; None:
-        pass
-
-    def get_config(self) -&gt; dict[str, Any]:
-        return {}
-
-    async def structured_output(
-        self, *_args: object, **_kwargs: object
-    ) -&gt; AsyncGenerator[Any, None]:
-        msg = "The scripted model has no structured output."
-        raise NotImplementedError(msg)
-        yield
-
-    async def stream(
-        self,
-        messages: Messages,
-        tool_specs: list[ToolSpec] | None = None,
-        system_prompt: str | None = None,
-        **_kwargs: object,
-    ) -&gt; AsyncGenerator[StreamEvent, None]:
-        self.requests.append(ModelRequest(copy.deepcopy(messages), tool_specs or [], system_prompt))
-        if not self._turns:
-            msg = f"The script has no turn left for model call {len(self.requests)}."
-            raise RuntimeError(msg)
-        yield {"messageStart": {"role": "assistant"}}
-        for event in _turn_events(self._turns.pop(0), len(self.requests)):
-            yield event
-        yield {"metadata": {"usage": self._usage, "metrics": {"latencyMs": 1}}}</pre>
-    </figure>
-    <p>A test must not call a real model. A real model costs money, needs a network, and gives a different answer each time. <code>ScriptedModel</code> is a model that plays a list of turns. One turn is a text, or a list of <code>ToolCall</code> objects.</p>
-    <p>Strands accepts each class that extends <code>Model</code> and has a method <code>stream</code>. The method is an <code>async</code> generator: it gives its answer in small parts with <code>yield</code>, in the same way as a real model that sends its answer word by word. The parts are dictionaries in the stream format of Amazon Bedrock.</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Event</th><th>Meaning</th></tr></thead>
-        <tbody>
-          <tr><th><code>messageStart</code></th><td>An answer starts. Its role is <code>assistant</code>.</td></tr>
-          <tr><th><code>contentBlockStart</code></th><td>One block starts. For a tool call it holds the name and the id.</td></tr>
-          <tr><th><code>contentBlockDelta</code></th><td>A part of the block: text, or the tool input as JSON text.</td></tr>
-          <tr><th><code>contentBlockStop</code></th><td>The block is complete.</td></tr>
-          <tr><th><code>messageStop</code></th><td>The answer is complete. It holds the stop reason.</td></tr>
-          <tr><th><code>metadata</code></th><td>The token usage and the latency of this call.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p><code>_turn_events</code> makes these events for one turn. A text turn ends with the stop reason <code>end_turn</code>. A turn with tool calls ends with <code>tool_use</code>.</p>
-    <p><code>stream</code> also stores each request in <code>self.requests</code>, with a deep copy of the messages. The copy is necessary because Strands adds to the same list later. With the copy, a test can check what the model got in request 1.</p>
-    <p>Each call reports 1,000 input tokens and 100 output tokens. These numbers are not real. They let a test reach the token limit. When the script has no turn left, <code>stream</code> raises an error that names the model call. The methods <code>update_config</code>, <code>get_config</code>, and <code>structured_output</code> exist only because the base class demands them.</p>
-  </section>
-
-  <section class="section" data-lecture="code-exports" aria-labelledby="exports-title">
-    <h2 id="exports-title">Under the hood: <code>__init__.py</code>, the public names</h2>
-    <figure class="file">
-      <figcaption>packages/agent/src/car_agent/__init__.py</figcaption>
-      <pre class="code" data-source="packages/agent/src/car_agent/__init__.py">from car_agent.names import PlaceNames
-from car_agent.prompt import SYSTEM_PROMPT
-from car_agent.scripted_model import USAGE_PER_CALL, ModelRequest, ScriptedModel, ToolCall, Turn
-from car_agent.search import (
-    DEFAULT_LIMITS,
-    MAX_TOTAL_TOKENS,
-    MAX_TURNS,
-    SearchResult,
-    Stop,
-    bedrock_model,
-    search,
-)
-
-__all__ = [
-    "DEFAULT_LIMITS",
-    "MAX_TOTAL_TOKENS",
-    "MAX_TURNS",
-    "SYSTEM_PROMPT",
-    "USAGE_PER_CALL",
-    "ModelRequest",
-    "PlaceNames",
-    "ScriptedModel",
-    "SearchResult",
-    "Stop",
-    "ToolCall",
-    "Turn",
-    "bedrock_model",
-    "search",
-]</pre>
-    </figure>
-    <p>This file has no logic. It lists the names that other packages may import, so a caller writes <code>from car_agent import search</code> and does not need to know the file. The tools and the outcome types are not in the list. Only <code>search()</code> uses them.</p>
-    <p>One rule is not in the code. It is in <code>pyproject.toml</code>, and a tool checks it: <code>car_agent</code> must not import the simulator, the evals, or a hardware module. The agent reaches the car only through the three methods of the <code>Car</code> port in <code>car_core</code>. So the same agent can drive the house world today and the real car later.</p>
   </section>
 
   <section class="section" data-lecture="ways-to-run" aria-labelledby="run-title">
-    <h2 id="run-title">Ways to run it: who calls <code>search()</code></h2>
-    <p>The agent never starts by itself. A caller gives it a car, a house, a target, and a model. The callers differ in two things: which model answers, and what a run costs.</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Caller</th><th>Model</th><th>Cost</th><th>State</th></tr></thead>
-        <tbody>
-          <tr><th>A test</th><td><code>ScriptedModel</code></td><td>nothing</td><td><span class="yes">built</span>, <code>packages/agent/tests/test_search.py</code></td></tr>
-          <tr><th>Your own script</th><td><code>ScriptedModel</code></td><td>nothing</td><td><span class="yes">built</span>, see the hands-on part</td></tr>
-          <tr><th>The eval runner</th><td>Claude on Amazon Bedrock</td><td>money for each token</td><td><span class="yes">built</span>, <span class="no">never run</span></td></tr>
-          <tr><th>The real car</th><td>Claude on Amazon Bedrock</td><td>money for each token</td><td><span class="no">not built</span>, stage 7</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p><b>The eval runner.</b> The command below runs the three baselines and the model agent on the same 20 tasks, and prints one row for each.</p>
-    <pre>uv run python -m car_evals val.jsonl.gz --max-tasks 20 --agent</pre>
-    <p><code>--agent</code> with no value uses Claude Haiku 5.5. In <code>car_evals</code>, the function <code>model_entrant</code> wraps <code>search()</code> so that the agent looks like a baseline: a function that takes a car and a map and returns a report. The runner gives it the same known map as the two normal baselines. Each trial stores the model calls, the tokens, a cost estimate, and the transcript.</p>
-    <p><b>Watch a search.</b> Add <code>--show</code> to print each message while the agent runs: the text of the model, each tool call with its input, and each tool result.</p>
-    <p><b>The cost guard.</b> Before a model run, the command prints a bound for the cost: the number of tasks, times the token limit, times the output price, which is the highest price of a token. If the bound is above <code>--max-cost</code>, which is US$10 by default, the command stops before the first model call.</p>
-    <p><b>What is missing for a real run.</b> The PC needs AWS credentials, and the AWS account needs access to the model in Amazon Bedrock. The model id <code>global.anthropic.claude-haiku-5-5</code> follows the form of the default id in the Strands source. No call has tested it.</p>
+    <h2 id="run-title">Ways to run it</h2>
+    <p>The tests call <code>search()</code> with a <b>scripted model</b>: a fake model that plays a fixed list of answers. It needs no network and costs nothing. The eval runner calls it with Claude on Amazon Bedrock, and each token costs money.</p>
+    <pre>uv run python -m car_evals val.jsonl.gz --max-tasks 20 --agent --show</pre>
+    <p>This runs the three baselines and the model agent on the same 20 tasks, and prints one row for each. <code>--show</code> prints each message while the agent runs. Before the first model call, the command computes the highest possible cost and stops if it is above <code>--max-cost</code>, which is US$10 by default.</p>
   </section>
 
   <section class="section" data-lecture="examples" aria-labelledby="examples-title">
@@ -1149,23 +519,19 @@ result = search(car, known_part(house), "CoffeeMachine", ScriptedModel(script))
 print(result.stop, result.found, result.model_calls)
 for message in result.transcript:
     print(message["role"], message["content"])</pre>
-    <p>For each task, first write down what you expect. Then change the script and run it. The answers are below the list.</p>
+    <p>For each task, first write down what you expect. Then change the script and run it.</p>
     <ol class="tasks">
-      <li>Run it as it is. It prints <code>found</code>, a detection of the kind <code>CoffeeMachine</code>, and 3 model calls. Find the line in <code>tools.py</code> that made the detection.</li>
-      <li>Change the report to <code>Kettle_1</code>. The car also saw that thing at the counter top. What is <code>stop</code> now, and what would the grader say?</li>
-      <li>Change the report to <code>Fridge_1</code>, and add a fourth turn that calls <code>give_up</code> with a reason. The fridge is on the map, but no look returned it. Read the error text in the transcript, and read the stop value.</li>
-      <li>Remove the turn with the report, and print <code>result.error</code>. The script now has no turn left when Strands asks for the third one. Say why a real model cannot cause this error.</li>
-      <li>Give <code>search()</code> the argument <code>limits={"turns": 2}</code>. Which stop value do you get, and how many model calls?</li>
-      <li>Put <code>go_to</code> and <code>look_around</code> for the counter top into one turn, as two tool calls. How many model calls does the search need now?</li>
+      <li>Change the report to <code>Kettle_1</code>, which the car also saw. What is <code>stop</code>, and what would the grader say?</li>
+      <li>Change the report to <code>Fridge_1</code>, which no look returned, and add a fourth turn that calls <code>give_up</code>. Read the error text in the transcript.</li>
+      <li>Give <code>search()</code> the argument <code>limits={"turns": 2}</code>. Which stop value do you get?</li>
     </ol>
-    <p class="note">Answers from a run on 23 November 2026. Task 2: <code>found</code> with a <code>Kettle</code>, and the grader says false find, because the kind is not the target. Task 3: the error is "No look returned 'Fridge_1'", and the stop is <code>gave_up</code> after 4 model calls. Task 4: the stop is <code>error</code> with "The script has no turn left for model call 3." A real model always answers. Task 5: <code>turn_limit</code> after 2 model calls. Task 6: 2 model calls.</p>
+    <p class="note">Answers from a run on 23 November 2026. Task 1: <code>found</code>, and the grader says false find. Task 2: "No look returned 'Fridge_1'", then <code>gave_up</code>. Task 3: <code>turn_limit</code> after 2 model calls.</p>
   </section>
 
   <section class="section" data-lecture="limits" aria-labelledby="limits-title">
-    <h2 id="limits-title">Limits</h2>
-    <p>No real model has run this agent. Each number on this page is from the scripted model, so the page says nothing about how well a model searches.</p>
-    <p>The agent has no belief and no memory yet. The model plans from the conversation only. Decision 0016 says that code must hold the belief, and stage 3 builds that. This first agent is the comparison for it.</p>
-    <p>An error from the model ends one search with the stop value <code>error</code>. The search is not tried again. When the model ends its turn with text and no tool, the search ends as <code>no_report</code>, and no second request asks the model to continue. The cost is an estimate from list prices.</p>
+    <h2 id="limits-title">Limits, and how the agent gets better</h2>
+    <p>Only one search with a real model has run. No eval numbers with a model exist yet, so this page says nothing about how well a model searches. The agent has no memory between searches, and it plans from the conversation only.</p>
+    <p>The agent does not learn from its grades. You improve it: run the evals, read the transcripts of the failed searches, change one part (the prompt, a tool description, a tool, a limit, or the model), and run the same tasks again. Keep the change only if the numbers get better.</p>
   </section>
 
   <section class="section" data-lecture="words" aria-labelledby="words-title">
@@ -1178,7 +544,7 @@ for message in result.transcript:
     <div class="questions" id="questions"></div>
   </section>
 
-  <p class="note">More detail: decision 0023 (this agent), decision 0016 (the full design), decision 0017 (the evals), and decision 0021 (the furniture list). The code is in <code>packages/agent</code>. The house is one of the ProcTHOR-10K houses, Allen Institute for AI, Apache License 2.0.</p>
+  <p class="note">More detail: decision 0023 (this agent) and decision 0017 (the evals). The house is one of the ProcTHOR-10K houses, Allen Institute for AI, Apache License 2.0.</p>
 </main>
 
 <script>

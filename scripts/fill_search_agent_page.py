@@ -1,11 +1,10 @@
-"""Fill docs/learn/search-agent.html from the agent code and from one scripted search.
+"""Fill docs/learn/search-agent.html from one scripted search.
 
 Run it after a change in packages/agent: uv run poe learn
 """
 
 import html
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -26,12 +25,6 @@ SCRIPT = (
     (ToolCall("look_around", {}),),
     (ToolCall("report_found", {"name": "CoffeeMachine_1"}),),
 )
-SOURCE_BLOCK = re.compile(r'(<pre class="code" data-source="([^"]+)">).*?</pre>', re.DOTALL)
-
-
-def source_block(match: re.Match[str]) -> str:
-    source = (REPO_ROOT / match[2]).read_text(encoding="utf-8").rstrip("\n")
-    return f"{match[1]}{html.escape(source, quote=False)}</pre>"
 
 
 def fill(page: str, start: str, end: str, text: str) -> str:
@@ -97,7 +90,7 @@ def main() -> None:
     }
     go_to_spec = next(spec for spec in model.requests[0].tool_specs if spec["name"] == "go_to")
 
-    page = SOURCE_BLOCK.sub(source_block, PAGE.read_text(encoding="utf-8"))
+    page = PAGE.read_text(encoding="utf-8")
     page = fill(
         page,
         "<!--fill:tool-spec-->",

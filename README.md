@@ -71,7 +71,7 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `packages/agent` | `car_agent`: the search agent on Strands Agents. It has the names of the places, the system prompt, the four tools, the search function with its limits, and a scripted model for tests. |
 | `packages/evals` | `car_evals`: the search tasks, the grader, three search programs with no model, the model agent as a fourth entrant, the cost estimate, and the eval runner. `uv run python -m car_evals <house file>` prints the results table, and `--agent` adds the model agent. |
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
-| `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. `scripts/fill_search_agent_page.py` fills the search agent lesson from the agent code, and `uv run poe learn` runs it. |
+| `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. `scripts/fill_search_agent_page.py` fills the search agent lesson from one scripted search, and `uv run poe learn` runs it. |
 | `docs/decisions/` | Decision records: each design choice and the options that lost. |
 | `docs/learn/` | Learning pages: small interactive HTML pages. `project-map.html` is the short overview. Each other page goes deeper into one part, such as `house-world.html` and `search-agent.html`. |
 | `docs/devlog.md` | The dev log: dates, numbers, and failures. |
