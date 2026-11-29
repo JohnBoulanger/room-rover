@@ -2,6 +2,31 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-29 Both designs on the test houses
+
+- Run: the first 30 tasks of the test houses (`test.jsonl.gz --houses 200 --tasks-per-house 3 --seed 1 --max-tasks 30`), 3 trials each, Claude Haiku 4.5, at commit `4e429cb`. Four conditions: the furniture list, rooms only, failures on, and find again with memory and moved targets (25 of the 30 tasks have a find-again task, and 12 of them moved). No agent change used these houses before.
+- SPL, nearest room first / loop design / rated design: furniture list 0.362 / 0.435 / 0.434, rooms only 0.275 / 0.446 / 0.364, failures on 0.230 / 0.342 / 0.336, find again 0.379 / 0.473 / 0.507.
+- Paired 95% intervals per task: in rooms only, the loop design beat the rated design by 0.082 (+0.006 to +0.159). With failures on and in rooms only, both designs beat nearest room first, and the interval does not include 0. In find again, the rated design beat it by 0.128 (+0.017 to +0.239). With the furniture list, the gain over nearest room first was +0.073 for both, and the interval includes 0 (-0.015 to +0.165).
+- Found: the loop design found the target in 100%, 100%, 88.9%, and 93.3% of the trials, and the rated design in 96.7%, 96.7%, 72.2%, and 100%. With failures on, the loop design found more, by 0.167 (+0.044 to +0.289). No trial reported a false thing.
+- Failure: the rated design gave up in all 3 trials of one task, in each condition without failures: a pen on a dresser in test house 5. The first look saw the dresser 1.30 m away, so the design marked the dresser as checked. The pen is 1.63 m from that look, so the look did not see it, and the car never drove to the dresser.
+- Failure: with failures on, the rated design gave up in 25 of 90 trials, and 24 of them met a missed look. The design never goes back to a place, so one missed look ends the search for that place. It found 72.2%, about the same as the perfect searcher, which drives once (73.3%).
+- Failure: on the 12 moved find-again tasks, memory took the loop design to an SPL of 0.171, below nearest room first (0.339, interval of the difference -0.266 to -0.077). It gave up in 5 of its 36 trials, after it looked from 1.78 m to 2.80 m from the target.
+- Cost for each trial: 2.14, 2.01, 3.67, and 2.64 US cents for the loop design, and 0.32, 0.21, 0.32, and 0.32 for the rated design. The eight runs cost US$10.02.
+
+![SPL and found share of nearest room first and both designs in four conditions on the test houses, and the cost for each trial](images/test-houses-eval.png)
+
+## 2026-11-29 A memory that is wrong
+
+- New: `--moved`. In about half of the find-again tasks, each thing of the target kind that the tour saw moves to one piece of furniture in another room before the second search. So the memory can be wrong.
+- Run: the same 32 find-again tasks from the first 40 training tasks, 1 trial each, Claude Haiku 4.5, both designs with and without memory. 12 of the 32 tasks moved.
+- Result: on the 20 not-moved tasks, memory raised the SPL of the loop design from 0.393 to 0.563 (95% interval of the change per task +0.079 to +0.269) and of the rated design from 0.390 to 0.555 (+0.072 to +0.267).
+- Result: on the 12 moved tasks, memory lowered the SPL of the loop design from 0.318 to 0.211 (-0.255 to +0.018) and of the rated design from 0.292 to 0.217 (-0.180 to +0.011). Each design was worse with memory on 7 of the 12. Both intervals include 0, so 12 tasks with 1 trial do not prove the loss.
+- On all 32 tasks, memory still gave a higher mean SPL: 0.431 against 0.365 for the loop design and 0.428 against 0.353 for the rated design. Both intervals include 0.
+- Each of the 128 trials found the target.
+- Cost: US$1.94.
+
+![SPL of both designs with and without memory, on the not-moved and the moved tasks](images/moved-eval.png)
+
 ## 2026-11-29 A memory of an earlier search
 
 - New: find-again tasks. A fixed tour, nearest room first, searches for one thing and remembers each small thing that its looks saw. From where the tour ended, the car searches for a second thing that the tour saw. With `--memory`, the two designs get the sightings of the target kind. The loop design reads them in the first message, and the rated design drives to them first. The baselines never get them.

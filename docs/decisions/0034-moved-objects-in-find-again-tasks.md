@@ -82,4 +82,27 @@ When I lose my keys, I first look where I saw them last. Sometimes another perso
 
 ## What the eval shows
 
-The coordinator adds the measurement after the run.
+Both designs with Claude Haiku 4.5 (`global.anthropic.claude-haiku-4-5-20251001-v1:0`), on the same 32 find-again tasks as the baselines, 1 trial each, at commit `4e429cb`: `uv run python -m car_evals train.jsonl.gz --houses 200 --tasks-per-house 3 --seed 1 --max-tasks 40 --trials 1 --find-again --moved --agent <model> --design loop|rated`, with and without `--memory`. The four runs cost US$1.94 in total.
+
+| Design | Memory | All 32 tasks: SPL | 20 not-moved tasks: SPL | 12 moved tasks: SPL | Mean path | Cost for each trial |
+| --- | --- | --- | --- | --- | --- | --- |
+| Loop | Off | 0.365 | 0.393 | 0.318 | 27.9 m | US$0.0302 |
+| Loop | On | 0.431 | 0.563 | 0.211 | 21.7 m | US$0.0228 |
+| Rated | Off | 0.353 | 0.390 | 0.292 | 36.9 m | US$0.0039 |
+| Rated | On | 0.428 | 0.555 | 0.217 | 28.2 m | US$0.0038 |
+
+The differences that memory makes, with paired 95% bootstrap intervals over the tasks:
+
+| Design | All 32 tasks | 20 not-moved tasks | 12 moved tasks |
+| --- | --- | --- | --- |
+| Loop | +0.066 [-0.027, +0.158] | +0.170 [+0.079, +0.269] | -0.107 [-0.255, +0.018] |
+| Rated | +0.075 [-0.005, +0.159] | +0.165 [+0.072, +0.267] | -0.075 [-0.180, +0.011] |
+
+![SPL of both designs with and without memory, on the not-moved and the moved tasks](../images/moved-eval.png)
+
+- Each search found the target, and no search reported a false thing.
+- When the memory is right, it helps both designs, and the interval does not include 0.
+- When the memory is wrong, the SPL of both designs is lower with memory: on 7 of the 12 moved tasks for each design. The interval includes 0, so 12 tasks with 1 trial do not show that the loss is real.
+- On all 32 tasks, the mean SPL is higher with memory for both designs, but the interval includes 0.
+- The rated design with memory lost more on the moved tasks than the scripted rated design above, where all ratings are 0: 0.217 against 0.207 with memory, and 0.292 against 0.170 without. With memory, the model gives high ratings to the places of the old sightings, and the code drives to all of them before it goes on.
+- In the 25 find-again tasks of the test houses, with 3 trials (the dev log of 29 November 2026), the loop design gave up on 5 of its 36 trials of a moved task. In each of them, it did not drive to the furniture that held the target. Its nearest look was from 1.78 m to 2.80 m from the target, so the 1.5 m rule did not let it see the target. Then it said that it had checked every room.
