@@ -35,6 +35,33 @@ def test_a_room_does_not_contain_the_points_outside_its_outline(point: Point2D) 
     assert not KITCHEN.contains(point)
 
 
+def test_the_inside_point_of_a_room_is_its_centroid_when_the_centroid_is_inside() -> None:
+    assert KITCHEN.inside_point() == Point2D(2.0, 2.0)
+    centroid = L_SHAPED_LIVING_ROOM.inside_point()
+    assert (centroid.x, centroid.y) == (pytest.approx(19 / 3), pytest.approx(5 / 3))
+
+
+def test_the_inside_point_of_a_thin_l_shaped_room_is_inside_when_the_centroid_is_not() -> None:
+    thin_l = Room(
+        "room|3",
+        "Hallway",
+        (
+            Point2D(0.0, 0.0),
+            Point2D(4.0, 0.0),
+            Point2D(4.0, 1.0),
+            Point2D(1.0, 1.0),
+            Point2D(1.0, 4.0),
+            Point2D(0.0, 4.0),
+        ),
+    )
+    centroid_y = 9.5 / 7
+
+    assert not thin_l.contains(Point2D(centroid_y, centroid_y))
+    point = thin_l.inside_point()
+    assert (point.x, point.y) == (pytest.approx(0.5), pytest.approx(centroid_y))
+    assert thin_l.contains(point)
+
+
 def test_an_l_shaped_room_does_not_contain_its_notch() -> None:
     assert L_SHAPED_LIVING_ROOM.contains(Point2D(5.0, 1.0))
     assert L_SHAPED_LIVING_ROOM.contains(Point2D(7.0, 3.0))

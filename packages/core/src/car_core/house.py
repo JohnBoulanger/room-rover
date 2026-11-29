@@ -9,16 +9,39 @@ class Room:
     kind: str
     outline: tuple[Point2D, ...]
 
+    def _edges(self) -> list[tuple[Point2D, Point2D]]:
+        corners = self.outline
+        return list(zip(corners, corners[1:] + corners[:1], strict=True))
+
     def contains(self, point: Point2D) -> bool:
         inside = False
-        corners = self.outline
-        for start, end in zip(corners, corners[1:] + corners[:1], strict=True):
+        for start, end in self._edges():
             edge_spans_point = (start.y > point.y) != (end.y > point.y)
             if edge_spans_point:
                 edge_x = start.x + (point.y - start.y) * (end.x - start.x) / (end.y - start.y)
                 if point.x < edge_x:
                     inside = not inside
         return inside
+
+    def inside_point(self) -> Point2D:
+        six_areas = x_sum = y_sum = 0.0
+        for start, end in self._edges():
+            cross = start.x * end.y - end.x * start.y
+            six_areas += 3 * cross
+            x_sum += (start.x + end.x) * cross
+            y_sum += (start.y + end.y) * cross
+        centroid = Point2D(x_sum / six_areas, y_sum / six_areas)
+        if self.contains(centroid):
+            return centroid
+        crossings = sorted(
+            start.x + (centroid.y - start.y) * (end.x - start.x) / (end.y - start.y)
+            for start, end in self._edges()
+            if (start.y > centroid.y) != (end.y > centroid.y)
+        )
+        left, right = max(
+            zip(crossings[::2], crossings[1::2], strict=True), key=lambda span: span[1] - span[0]
+        )
+        return Point2D((left + right) / 2, centroid.y)
 
 
 @dataclass(frozen=True, slots=True)
