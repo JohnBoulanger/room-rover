@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from car_core import House, Item, Metres, Point2D
-from car_sim import DEFAULT_SIGHT_RANGE, NavGrid, has_clear_line, items_in_the_open
+from car_sim import DEFAULT_SIGHT_RANGE, NavGrid, is_in_sight, items_in_the_open
 
 FURNITURE_KINDS = frozenset(
     {
@@ -67,9 +67,7 @@ def target_kinds(house: House) -> tuple[str, ...]:
 
 
 def is_in_view(house: House, eye: Point2D, item: Item) -> bool:
-    return eye.distance_to(item.position) <= DEFAULT_SIGHT_RANGE and has_clear_line(
-        house, eye, item.position
-    )
+    return is_in_sight(house, eye, item, DEFAULT_SIGHT_RANGE)
 
 
 def nearest_viewpoint(

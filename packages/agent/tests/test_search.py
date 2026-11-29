@@ -228,7 +228,9 @@ def test_a_look_names_known_furniture_with_its_map_name() -> None:
         "success",
         "Arrived at CounterTop_1. The car is at (6.38, 10.12) in Kitchen_1. The drive took 17 s.",
     )
-    assert look[1].startswith("The car sees 17 things: CounterTop_1, SoapBottle_1, Pencil_1,")
+    assert look[1].startswith(
+        "The car sees 26 things: DiningTable_1, Chair_1, Chair_2, Chair_3, Chair_4, CounterTop_1,"
+    )
     assert "CoffeeMachine_1" in look[1]
 
 
@@ -549,6 +551,19 @@ def test_a_rated_search_drives_to_each_piece_one_time_and_then_gives_up(status: 
     assert car.looks == 11
 
 
+def test_a_rated_search_still_drives_to_a_piece_that_a_look_returned_from_far() -> None:
+    furniture = tuple(Detection(item.kind, item.position) for item in known_map().items)
+    car = CountingCar(NavStatus.ARRIVED, furniture)
+
+    result, _ = rate([[give_ratings({})]], car)
+
+    near = {thing.position for thing in furniture if thing.position.distance_to(START) <= 1.5}
+    driven = {Point2D(goal.x, goal.y) for goal in car.goals}
+    assert result.stop is Stop.GAVE_UP
+    assert len(near) == 2
+    assert driven == {thing.position for thing in furniture} - near
+
+
 @pytest.mark.parametrize(
     ("script", "stop"), [([], Stop.ERROR), (["I rate nothing."], Stop.NO_REPORT)]
 )
@@ -566,8 +581,9 @@ def test_a_rating_call_with_no_ratings_ends_the_search_before_any_drive(
 
 
 class CountingCar:
-    def __init__(self, status: NavStatus) -> None:
+    def __init__(self, status: NavStatus, detections: tuple[Detection, ...] = ()) -> None:
         self.status = status
+        self.detections = detections
         self.goals: list[Pose2D] = []
         self.looks = 0
 
@@ -580,4 +596,4 @@ class CountingCar:
 
     def look_around(self) -> tuple[Detection, ...]:
         self.looks += 1
-        return ()
+        return self.detections

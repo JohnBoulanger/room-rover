@@ -43,10 +43,17 @@ def items_in_the_open(house: House) -> tuple[Item, ...]:
     )
 
 
+def is_in_sight(house: House, eye: Point2D, item: Item, sight_range: Metres) -> bool:
+    if item.holder_id is None:
+        room = house.room_at(eye)
+        if room is not None and room.id == item.room_id:
+            return True
+    return eye.distance_to(item.position) <= sight_range and has_clear_line(
+        house, eye, item.position
+    )
+
+
 def visible_items(house: House, eye: Point2D, sight_range: Metres) -> tuple[Item, ...]:
     return tuple(
-        item
-        for item in items_in_the_open(house)
-        if eye.distance_to(item.position) <= sight_range
-        and has_clear_line(house, eye, item.position)
+        item for item in items_in_the_open(house) if is_in_sight(house, eye, item, sight_range)
     )

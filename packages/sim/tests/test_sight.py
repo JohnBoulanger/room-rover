@@ -81,14 +81,27 @@ def test_an_eye_on_the_line_of_a_wall_sees_its_own_room_and_through_the_door_onl
     assert has_clear_line(house(), on_the_door_line, Point2D(3.0, 1.0))
 
 
-def test_items_are_visible_up_to_the_sight_range() -> None:
-    near = Item("Chair|1", "Chair", Point2D(2.0, 1.0), 0.5, "kitchen")
-    at_the_range = Item("Box|1", "Box", Point2D(2.5, 1.0), 0.2, "kitchen")
-    too_far = Item("Stool|1", "Stool", Point2D(2.6, 1.0), 0.3, "kitchen")
+def test_a_small_item_on_furniture_is_visible_up_to_the_sight_range() -> None:
+    counter = Item("CounterTop|1", "CounterTop", Point2D(2.5, 1.0), 0.9, "kitchen")
+    near = Item("Mug|1", "Mug", Point2D(2.0, 1.0), 1.0, "kitchen", "CounterTop|1")
+    at_the_range = Item("Cup|1", "Cup", Point2D(2.5, 1.0), 1.0, "kitchen", "CounterTop|1")
+    too_far = Item("Bowl|1", "Bowl", Point2D(2.6, 1.0), 1.0, "kitchen", "CounterTop|1")
 
-    seen = visible_items(house(near, at_the_range, too_far), Point2D(1.0, 1.0), SIGHT_RANGE)
+    seen = visible_items(
+        house(counter, near, at_the_range, too_far), Point2D(1.0, 1.0), SIGHT_RANGE
+    )
 
-    assert seen == (near, at_the_range)
+    assert seen == (counter, near, at_the_range)
+
+
+def test_an_item_on_the_floor_is_visible_from_each_point_of_its_room_and_only_there() -> None:
+    far_in_the_kitchen = Item("Fridge|1", "Fridge", Point2D(3.8, 3.8), 0.9, "kitchen")
+    round_the_corner = Item("Sofa|1", "Sofa", Point2D(7.0, 3.5), 0.4, "living")
+    other_room = house(far_in_the_kitchen, round_the_corner)
+
+    assert visible_items(other_room, Point2D(0.2, 0.2), SIGHT_RANGE) == (far_in_the_kitchen,)
+    assert visible_items(other_room, Point2D(4.5, 1.5), SIGHT_RANGE) == (round_the_corner,)
+    assert not has_clear_line(other_room, Point2D(4.5, 1.5), round_the_corner.position)
 
 
 def test_an_item_behind_a_wall_is_not_visible_and_one_behind_the_door_is() -> None:

@@ -20,6 +20,7 @@ from car_agent.tools import NAV_TIMEOUT_S
 
 FLOOR = 0.5
 K_M = 1.0
+CLOSE_LOOK_M = 1.5
 LOWEST_RATING = 0
 HIGHEST_RATING = 10
 
@@ -86,11 +87,14 @@ def _drive_by_ratings(  # noqa: PLR0913
         target = next((thing for thing in seen if thing.kind == target_kind), None)
         if target is not None:
             return target
-        unchecked = {
-            name: position for name, position in unchecked.items() if furniture[name] not in seen
-        }
         pose = car.pose()
-        place = next_place(unchecked, ratings, Point2D(pose.x, pose.y), floor=floor, k_m=k_m)
+        here = Point2D(pose.x, pose.y)
+        unchecked = {
+            name: position
+            for name, position in unchecked.items()
+            if furniture[name] not in seen or here.distance_to(position) > CLOSE_LOOK_M
+        }
+        place = next_place(unchecked, ratings, here, floor=floor, k_m=k_m)
         if place is None:
             return None
         goal = unchecked.pop(place)

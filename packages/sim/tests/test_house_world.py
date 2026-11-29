@@ -249,10 +249,10 @@ def test_each_look_records_the_step_of_the_trail_where_the_car_stood() -> None:
     assert world.trail[world.look_steps[1]] == Point2D(3.125, 3.625)
 
 
-def test_a_shorter_sight_range_sees_less() -> None:
+def test_a_shorter_sight_range_sees_less_but_still_sees_the_furniture_of_the_room() -> None:
     world = HouseWorld(two_rooms(DOOR), IN_KITCHEN, sight_range=0.5)
 
-    assert world.look_around() == ()
+    assert world.look_around() == (Detection("DiningTable", TABLE.position),)
 
 
 def test_in_a_sample_house_the_car_drives_to_a_remote_control_and_sees_it() -> None:

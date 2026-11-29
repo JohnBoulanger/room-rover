@@ -273,6 +273,16 @@ def test_each_target_of_the_kind_counts_as_a_success() -> None:
     assert grade(at_the_second, "RemoteControl", house, AT_THE_SOFA) is Outcome.FALSE_FIND
 
 
+def test_a_target_of_the_kind_on_the_floor_counts_when_a_look_across_its_room_saw_it() -> None:
+    television = Item("Television|1", "Television", Point2D(7.5, 0.5), 0.5, "living")
+    across_the_room = (Point2D(4.625, 3.625),)
+
+    assert across_the_room[0].distance_to(television.position) > 1.5
+    assert grade(report_of(television), "Television", home(television), across_the_room) is (
+        Outcome.SUCCESS
+    )
+
+
 def test_nearest_room_first_searches_its_own_room_before_the_next_room() -> None:
     world = HouseWorld(HOUSE, KITCHEN_CORNER)
 
