@@ -24,6 +24,12 @@ class Detection:
     position: Point2D
 
 
+@dataclass(frozen=True, slots=True)
+class Sighting:
+    kind: str
+    position: Point2D
+
+
 class Clock(Protocol):
     def now(self) -> Seconds: ...
 

@@ -1,5 +1,6 @@
 import threading
 from collections import Counter
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 from typing import cast
@@ -19,7 +20,17 @@ from car_agent import (
     rated_search,
     search,
 )
-from car_core import FURNITURE_KINDS, Car, Detection, House, NavResult, NavStatus, Point2D, Pose2D
+from car_core import (
+    FURNITURE_KINDS,
+    Car,
+    Detection,
+    House,
+    NavResult,
+    NavStatus,
+    Point2D,
+    Pose2D,
+    Sighting,
+)
 from car_sim import Fault, Faults, HouseWorld, read_houses
 from strands.models import BedrockModel
 from strands.types.content import Message, Messages
@@ -834,3 +845,101 @@ class CountingCar:
     def look_around(self) -> tuple[Detection, ...]:
         self.looks += 1
         return self.scripted_looks.pop(0) if self.scripted_looks else self.detections
+
+
+def first_text(model: ScriptedModel) -> str:
+    return model.requests[0].messages[0]["content"][0].get("text", "")
+
+
+LAPTOP_SEEN = Sighting("Laptop", Point2D(3.37, 5.36))
+
+
+def test_with_memory_the_first_message_gives_only_the_sightings_of_the_target_kind() -> None:
+    machine = Sighting("CoffeeMachine", coffee_machine().position)
+    without, with_no_target, with_the_target = (ScriptedModel(["I stop."]) for _ in range(3))
+    house = known_map()
+
+    search(HouseWorld(full_house(), START), house, "CoffeeMachine", without)
+    search(
+        HouseWorld(full_house(), START),
+        house,
+        "CoffeeMachine",
+        with_no_target,
+        memory=[LAPTOP_SEEN],
+    )
+    search(
+        HouseWorld(full_house(), START),
+        house,
+        "CoffeeMachine",
+        with_the_target,
+        memory=[LAPTOP_SEEN, machine],
+    )
+
+    assert first_text(with_no_target) == first_text(without)
+    assert first_text(with_the_target) == (
+        f"{first_text(without)}\n"
+        "\n"
+        "In an earlier search, the car saw:\n"
+        "  CoffeeMachine at (5.22, 10.35), next to CounterTop_1."
+    )
+
+
+def test_with_rooms_only_a_sighting_in_the_first_message_names_its_room() -> None:
+    model = ScriptedModel(["I stop."])
+    memory = [Sighting("CoffeeMachine", coffee_machine().position)]
+
+    search(HouseWorld(full_house(), START), rooms_map(), "CoffeeMachine", model, memory=memory)
+
+    assert first_text(model).endswith(
+        "In an earlier search, the car saw:\n  CoffeeMachine at (5.22, 10.35), in Kitchen_1."
+    )
+
+
+def test_the_system_prompt_says_that_a_sighting_can_be_old() -> None:
+    assert (
+        "The first message can say where the car saw the object in an earlier search. The object "
+        "can be gone since then. Look there first, and when it is not there, search on."
+    ) in SYSTEM_PROMPT
+
+
+def test_with_memory_a_rated_search_drives_to_the_sighting_first_and_finds_the_target() -> None:
+    world = GoalRecorder(full_house(), START)
+    machine = coffee_machine().position
+    model = ScriptedModel([[give_ratings({"Bed_2": 10})]])
+
+    result = rated_search(
+        world,
+        known_map(),
+        "CoffeeMachine",
+        model,
+        memory=[LAPTOP_SEEN, Sighting("CoffeeMachine", machine)],
+    )
+
+    assert result.found == coffee_machine()
+    assert result.stop is Stop.FOUND
+    assert world.goals == [machine]
+    assert len(world.look_steps) == 3
+    assert "earlier search" not in first_text(model)
+
+
+def test_with_memory_a_rated_search_goes_on_when_the_target_has_moved_away() -> None:
+    house = full_house()
+    old = next(item for item in house.items if item.kind == "CoffeeMachine")
+    table = next(item for item in house.items if item.id == "DiningTable|3|1|0")
+    moved = replace(old, position=Point2D(3.2, 5.1), room_id=table.room_id, holder_id=table.id)
+    world = GoalRecorder(
+        House(house.rooms, house.openings, (*(i for i in house.items if i != old), moved)), START
+    )
+
+    result = rated_search(
+        world,
+        known_map(),
+        "CoffeeMachine",
+        ScriptedModel([[give_ratings({})]]),
+        memory=[Sighting("CoffeeMachine", old.position)],
+    )
+
+    assert result.found == Detection("CoffeeMachine", moved.position)
+    assert result.stop is Stop.FOUND
+    assert world.goals[0] == old.position
+    assert len(world.goals) > 1

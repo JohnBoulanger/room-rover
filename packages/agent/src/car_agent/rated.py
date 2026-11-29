@@ -1,7 +1,7 @@
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 
-from car_core import FURNITURE_KINDS, Car, Detection, House, NavStatus, Point2D, Pose2D
+from car_core import FURNITURE_KINDS, Car, Detection, House, NavStatus, Point2D, Pose2D, Sighting
 from strands import tool  # pyright: ignore[reportUnknownVariableType]
 from strands.models import Model
 from strands.types import Limits
@@ -102,6 +102,22 @@ def _confirmed_target(car: Car, seen: Sequence[Detection], target_kind: str) -> 
     return None
 
 
+def _check_sightings(
+    car: Car, target_kind: str, sightings: Sequence[Sighting], *, checked: set[Detection]
+) -> Detection | None:
+    seen = car.look_around()
+    unvisited = [sighting.position for sighting in sightings]
+    while (target := _confirmed_target(car, seen, target_kind)) is None:
+        here = _here(car)
+        checked.update(thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M)
+        if not unvisited:
+            return None
+        goal = min(unvisited, key=here.distance_to)
+        unvisited.remove(goal)
+        seen = _drive_and_look(car, goal)
+    return target
+
+
 def _check_places(  # noqa: PLR0913
     car: Car,
     target_kind: str,
@@ -132,19 +148,14 @@ def _check_rooms(  # noqa: PLR0913
     names: PlaceNames,
     ratings: Mapping[str, int],
     *,
-    seen: Sequence[Detection],
     checked: set[Detection],
     floor: float,
     k_m: float,
 ) -> Detection | None:
-    here = _here(car)
-    checked.update(thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M)
-    target = _confirmed_target(car, seen, target_kind)
     unvisited = room_points(house)
-    while target is None:
-        room_name = next_place(unvisited, ratings, _here(car), floor=floor, k_m=k_m)
-        if room_name is None:
-            return None
+    while (
+        room_name := next_place(unvisited, ratings, _here(car), floor=floor, k_m=k_m)
+    ) is not None:
         room_point = unvisited.pop(room_name)
         seen = _drive_and_look(car, room_point)
         room = house.room_at(room_point)
@@ -156,7 +167,9 @@ def _check_rooms(  # noqa: PLR0913
         target = _check_places(
             car, target_kind, furniture, {}, seen=seen, checked=checked, floor=floor, k_m=k_m
         )
-    return target
+        if target is not None:
+            return target
+    return None
 
 
 def rated_search(  # noqa: PLR0913
@@ -169,6 +182,7 @@ def rated_search(  # noqa: PLR0913
     on_message: Callable[[Message], None] | None = None,
     floor: float = FLOOR,
     k_m: float = K_M,
+    memory: Sequence[Sighting] = (),
 ) -> SearchResult:
     names = PlaceNames()
     prompt = first_message(house, target_kind, _here(car), names)
@@ -183,27 +197,27 @@ def rated_search(  # noqa: PLR0913
     stop, error = run_agent(agent, prompt, limits)
     found = None
     if rating.ratings is not None:
-        seen = car.look_around()
         checked: set[Detection] = set()
-        if furniture:
+        sightings = [sighting for sighting in memory if sighting.kind == target_kind]
+        found = _check_sightings(car, target_kind, sightings, checked=checked)
+        if found is None and furniture:
             found = _check_places(
                 car,
                 target_kind,
                 furniture,
                 rating.ratings,
-                seen=seen,
+                seen=(),
                 checked=checked,
                 floor=floor,
                 k_m=k_m,
             )
-        else:
+        elif found is None:
             found = _check_rooms(
                 car,
                 house,
                 target_kind,
                 names,
                 rating.ratings,
-                seen=seen,
                 checked=checked,
                 floor=floor,
                 k_m=k_m,

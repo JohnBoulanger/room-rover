@@ -2,7 +2,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from car_core import Car, Detection, House, Point2D
+from car_core import Car, Detection, House, Point2D, Sighting
 from strands import Agent
 from strands.agent.conversation_manager import NullConversationManager
 from strands.hooks import AfterToolsEvent, MessageAddedEvent
@@ -122,10 +122,12 @@ def search(  # noqa: PLR0913
     *,
     limits: Limits = DEFAULT_LIMITS,
     on_message: Callable[[Message], None] | None = None,
+    memory: Sequence[Sighting] = (),
 ) -> SearchResult:
     names = PlaceNames()
     pose = car.pose()
-    prompt = first_message(house, target_kind, Point2D(pose.x, pose.y), names)
+    sightings = [sighting for sighting in memory if sighting.kind == target_kind]
+    prompt = first_message(house, target_kind, Point2D(pose.x, pose.y), names, sightings)
     tools = SearchTools(car, house, names)
     agent = make_agent(
         model,

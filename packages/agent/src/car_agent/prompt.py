@@ -1,8 +1,11 @@
 from collections import Counter
+from collections.abc import Sequence
 
-from car_core import House, Point2D
+from car_core import House, Point2D, Sighting
 
 from car_agent.names import PlaceNames
+
+NEXT_TO_M = 1.5
 
 SYSTEM_PROMPT = """\
 You drive a small robot car that searches a home for one object.
@@ -26,6 +29,8 @@ and look. The look gives the names of the furniture of that room.
 drive one more time. When it fails again, go on to the next place.
 - A look can miss a thing or show a thing that is not there. When a look returns the object, look \
 again before you report it. Call report_found only for a thing that two looks returned.
+- The first message can say where the car saw the object in an earlier search. The object can \
+be gone since then. Look there first, and when it is not there, search on.
 - When you have looked at every reasonable place and the object is not there, call give_up.
 
 The search ends only when you call report_found or give_up."""
@@ -70,7 +75,21 @@ def where_the_car_is(house: House, position: Point2D) -> str:
     return f"The car is at {xy(position)}{in_room}."
 
 
-def first_message(house: House, target_kind: str, start: Point2D, names: PlaceNames) -> str:
+def next_to(house: House, position: Point2D, names: PlaceNames) -> str:
+    item = min(house.items, key=lambda item: item.position.distance_to(position), default=None)
+    if item is not None and item.position.distance_to(position) <= NEXT_TO_M:
+        return f", next to {names.name(item.kind, item.position)}"
+    room = house.room_at(position)
+    return "" if room is None else f", in {room_names(house)[room.id]}"
+
+
+def first_message(
+    house: House,
+    target_kind: str,
+    start: Point2D,
+    names: PlaceNames,
+    sightings: Sequence[Sighting] = (),
+) -> str:
     rooms = room_names(house)
     no_furniture = "(no furniture)" if house.items else "(furniture not known)"
     lines = [f"Find: {target_kind}", "", where_the_car_is(house, start), ""]
@@ -85,4 +104,10 @@ def first_message(house: House, target_kind: str, start: Point2D, names: PlaceNa
             lines.append(f"  {no_furniture}")
     lines.extend(["", "Doors:"])
     lines.extend(f"{rooms[opening.room_a]} - {rooms[opening.room_b]}" for opening in house.openings)
+    if sightings:
+        lines.extend(["", "In an earlier search, the car saw:"])
+        lines.extend(
+            f"  {seen.kind} at {xy(seen.position)}{next_to(house, seen.position, names)}."
+            for seen in sightings
+        )
     return "\n".join(lines)

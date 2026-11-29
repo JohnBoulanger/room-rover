@@ -9,6 +9,7 @@ from car_core.ports import (
     NavResult,
     NavStatus,
     Observer,
+    Sighting,
     Speaker,
 )
 
@@ -29,6 +30,7 @@ __all__ = [
     "Point2D",
     "Pose2D",
     "Room",
+    "Sighting",
     "Speaker",
     "step_crosses_segment",
 ]
