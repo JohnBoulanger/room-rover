@@ -2,6 +2,20 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-28 The model rates the furniture once, and code chooses each drive
+
+- New: a second design, the rated agent (decision 0028). One model call rates each piece of furniture from 0 to 10 for the target. Then code chooses each drive by (rating + 0.5) / (distance + 1 m) and looks after each drive, until a look returns the target. `--design rated` runs it, and `uv run poe sweep` replays the recorded ratings with other planner values, with no model.
+- Training tasks (the same 20 as the entry below, 3 trials): 60 of 60 successes, an SPL of 0.538, a mean path of 14.6 m, 1.0 model call, and US$0.0034 for each trial. The first design got 0.548 with 6.07 calls and US$0.0141. The run cost US$0.2039.
+- Validation tasks (the 30 of the first eval, 3 trials): 90 of 90 successes, an SPL of 0.514, a mean path of 13.7 m, and US$0.0036 for each trial. The first design got 0.505, a mean path of 20.6 m, and US$0.0171. The run cost US$0.3250.
+- Task by task, the difference in SPL was −0.010 on the training tasks (95% bootstrap interval −0.056 to +0.037) and +0.009 on the validation tasks (−0.041 to +0.057). So the SPL is the same within the noise, at about a quarter of the cost.
+- The longest path changed in both directions: 95.2 m against 67.6 m on the training tasks, and 114.3 m against 329.6 m on the validation tasks.
+- Failure of a tuning step: the sweep on the training ratings found "ratings only" best, with an SPL of 0.563. On the validation ratings it gave 0.481, below the default with 0.514. The best of 30 settings on 20 tasks was noise, so the defaults stay. "Distance only" gave 0.337 and 0.381.
+- Both designs stay. The first design can use what a look shows, and the rated design is cheaper.
+- Cost of this budget: US$0.53 of the new US$10, from the token counts and the list price.
+- Not done: a learning page for the rated agent, the "rooms only" condition, and a run on the test houses.
+
+![Left: the SPL of each of the 30 validation tasks for both designs. Middle: the mean SPL on the training and validation tasks. Right: the cost for each trial](images/rated-design-eval.png)
+
 ## 2026-11-28 An agent change that made the path longer
 
 - The idea: in the first eval, 13 of 90 model trials went back into a room that they had left, and these trials hold 75% of the extra path of the model agent. The model has the coordinates of the furniture, but it did not compute distances. So after each look, the tool result listed the 8 nearest pieces of furniture that no look had returned yet, with straight-line distances, and the prompt pointed at the list (commit 32cef5e).

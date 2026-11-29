@@ -1,6 +1,6 @@
 # 0028 The model rates the furniture one time, and code chooses each drive
 
-Status: proposed. Date: 2026-11-28. Area: agent.
+Status: accepted. Date: 2026-11-28. Area: agent.
 
 ## Question
 
@@ -55,4 +55,20 @@ The model knows where people keep things, and code knows the distances. So the m
 
 ## What the eval shows
 
-The coordinator adds the measurement after the run.
+Both designs ran with Claude Haiku 4.5, 3 trials for each task. The training tasks are the 20 of decision 0027. The validation tasks are the 30 of the first eval in `docs/devlog.md`.
+
+| | Training: model chooses | Training: rated | Validation: model chooses | Validation: rated |
+| --- | --- | --- | --- | --- |
+| Success | 60 of 60 | 60 of 60 | 90 of 90 | 90 of 90 |
+| SPL | 0.548 | 0.538 | 0.505 | 0.514 |
+| Mean path | 13.6 m | 14.6 m | 20.6 m | 13.7 m |
+| Longest path | 67.6 m | 95.2 m | 329.6 m | 114.3 m |
+| Model calls for each trial | 6.07 | 1.0 | 7.0 | 1.0 |
+| Cost for each trial | US$0.0141 | US$0.0034 | US$0.0171 | US$0.0036 |
+
+- The SPL is the same within the noise. Task by task, the rated agent minus the first design is −0.010 on the training tasks (95% bootstrap interval −0.056 to +0.037) and +0.009 on the validation tasks (−0.041 to +0.057).
+- The rated agent costs about a quarter: US$0.2039 for the 60 training trials and US$0.3250 for the 90 validation trials.
+- The sweep on the training ratings gave an SPL from 0.520 to 0.563 over the 30 pairs. "Ratings only" was the best there, with 0.563. On the validation ratings it was 0.481, below K 1 m with 0.514. So the best pair on 20 tasks did not hold on 30 other tasks, and I keep K 1 m and FLOOR 0.5. "Distance only" gave 0.337 and 0.381.
+- The rule rating ÷ (distance + K) adds little over the ratings alone on these tasks. Most of the gain over the baselines comes from the ratings: the common sense of the model.
+
+So I keep both designs. The rated agent gives the same SPL for a quarter of the cost and with one model call. The first design stays, because it can use what a look shows, and the later task kinds need that: memory, recovery, and a moving target. The next eval condition, "rooms only" of decision 0021, will show if the two designs differ when the furniture list is gone.
