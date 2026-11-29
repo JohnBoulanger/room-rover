@@ -41,3 +41,6 @@ captures/
 *.db3
 *.posegraph
 *.pbstream
+
+# Worktrees of Claude Code agents
+.claude/worktrees/
