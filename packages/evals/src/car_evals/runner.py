@@ -1,11 +1,11 @@
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import fmean
 from typing import Protocol
 
 from car_agent import SearchResult, rated_search, search
-from car_core import Car, House, Metres, Point2D
+from car_core import Car, House, Metres, Point2D, Sighting
 from car_sim import Fault, Faults, HouseWorld, NavGrid
 from strands.models import Model
 from strands.types import Limits
@@ -22,6 +22,7 @@ class Entrant:
     name: str
     search: Searcher
     knows_every_item: bool = False
+    uses_memory: bool = False
 
 
 BASELINES = (
@@ -43,6 +44,7 @@ class AgentSearch(Protocol):
         *,
         limits: Limits,
         on_message: Callable[[Message], None] | None,
+        memory: Sequence[Sighting],
     ) -> SearchResult: ...
 
 
@@ -65,11 +67,17 @@ def model_entrant(
         car: Car, home: HomeMap, target_kind: str, _rng: random.Random
     ) -> Report:
         result = agent_search(
-            car, home.house, target_kind, model, limits=limits, on_message=on_message
+            car,
+            home.house,
+            target_kind,
+            model,
+            limits=limits,
+            on_message=on_message,
+            memory=home.memory,
         )
         return Report(result.found, ModelUse(result, price.cost_usd(result)))
 
-    return Entrant(name, search_with_the_model)
+    return Entrant(name, search_with_the_model, uses_memory=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +94,7 @@ class Trial:
     look_steps: tuple[int, ...]
     model_use: ModelUse | None = None
     faults_met: Mapping[Fault, int] = field(default_factory=dict[Fault, int])
+    memory: tuple[Sighting, ...] = ()
 
     @property
     def spl(self) -> float:
@@ -127,6 +136,7 @@ def run_task(  # noqa: PLR0913
     *,
     condition: Condition = Condition.FURNITURE,
     faults: bool = False,
+    memory: bool = False,
 ) -> tuple[Trial, ...]:
     full_map = HomeMap(house, NavGrid(house))
     known_map = HomeMap(known_part(house, condition), full_map.grid)
@@ -140,6 +150,8 @@ def run_task(  # noqa: PLR0913
     graded: list[Trial] = []
     for entrant in entrants:
         home = full_map if entrant.knows_every_item else known_map
+        if memory and entrant.uses_memory:
+            home = replace(home, memory=task.sightings)
         rng = searcher_rng(task)
         for repeat in range(trials):
             world = HouseWorld(
@@ -161,6 +173,7 @@ def run_task(  # noqa: PLR0913
                     look_steps=tuple(world.look_steps),
                     model_use=report.model_use,
                     faults_met=dict(world.faults_met),
+                    memory=home.memory,
                 )
             )
     return tuple(graded)
@@ -179,11 +192,16 @@ def run_tasks(  # noqa: PLR0913
     *,
     condition: Condition = Condition.FURNITURE,
     faults: bool = False,
+    memory: bool = False,
 ) -> tuple[Trial, ...]:
     ran: list[Trial] = []
     for task in tasks:
         house = houses[task.house_index]
-        ran.extend(run_task(task, house, entrants, trials, condition=condition, faults=faults))
+        ran.extend(
+            run_task(
+                task, house, entrants, trials, condition=condition, faults=faults, memory=memory
+            )
+        )
         if stop_before(ran):
             break
     return tuple(ran)

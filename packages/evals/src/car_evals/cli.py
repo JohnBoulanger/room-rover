@@ -8,11 +8,13 @@ from itertools import islice
 from pathlib import Path
 
 from car_agent import DEFAULT_LIMITS, MAX_TOTAL_TOKENS, bedrock_model
+from car_core import House
 from car_sim import P_BLOCK, P_MISS, P_PHANTOM, P_TIMEOUT, Fault, read_houses
 from strands.models import BedrockModel, Model
 from strands.types.content import Message
 
 from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
+from car_evals.find_again import find_again_task
 from car_evals.grader import ModelUse
 from car_evals.runner import (
     BASELINES,
@@ -25,7 +27,7 @@ from car_evals.runner import (
     summarise,
 )
 from car_evals.show import message_lines
-from car_evals.tasks import Condition, make_tasks
+from car_evals.tasks import Condition, SearchTask, make_tasks
 
 TRAIL_DECIMALS = 3
 DEFAULT_MODEL_ID = "global.anthropic.claude-haiku-5-5"
@@ -34,6 +36,7 @@ CONDITION_TEXT = {
     Condition.FURNITURE: "the known map has the rooms, the doors, and the furniture",
     Condition.ROOMS: "the known map has the rooms and the doors, and no furniture",
 }
+ON_OFF = {False: "off", True: "on"}
 FAULTS_TEXT = {
     False: "off",
     True: (
@@ -123,6 +126,10 @@ def trial_record(trial: Trial) -> dict[str, object]:
         "look_steps": list(trial.look_steps),
         "model_use": None if trial.model_use is None else model_use_record(trial.model_use),
         "faults_met": {fault.value: trial.faults_met.get(fault, 0) for fault in Fault},
+        "sightings": [
+            {"kind": sighting.kind, "position": [sighting.position.x, sighting.position.y]}
+            for sighting in trial.memory
+        ],
     }
 
 
@@ -208,6 +215,23 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--find-again",
+        action="store_true",
+        help=(
+            "make a find-again task from each task: the nearest room first program searches for "
+            "the target with no failures, and then the searchers search from where it stopped for "
+            "another small thing that it saw (default: off)"
+        ),
+    )
+    parser.add_argument(
+        "--memory",
+        action="store_true",
+        help=(
+            "give the model agent the small things that the first search of a find-again task "
+            "saw, with their positions; it needs --find-again (default: off)"
+        ),
+    )
+    parser.add_argument(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
@@ -225,20 +249,42 @@ def make_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def main(
-    arguments: Sequence[str] | None = None, make_model: Callable[[str], Model] = bedrock_model
-) -> None:
-    parser = make_parser()
+def parse_options(
+    parser: argparse.ArgumentParser, arguments: Sequence[str] | None
+) -> argparse.Namespace:
     options = parser.parse_args(arguments)
+    if options.memory and not options.find_again:
+        parser.error("--memory needs --find-again: only a find-again task has an earlier search")
+    return options
 
-    houses = list(islice(read_houses(options.house_file), options.houses))
+
+def search_tasks(options: argparse.Namespace, houses: Sequence[House]) -> list[SearchTask]:
     tasks = list(
         islice(make_tasks(houses, options.tasks_per_house, options.seed), options.max_tasks)
     )
     sys.stdout.write(
         f"Condition: {options.condition}. In it, {CONDITION_TEXT[options.condition]}. "
-        f"Failures: {FAULTS_TEXT[options.faults]}.\n"
+        f"Failures: {FAULTS_TEXT[options.faults]}. Find again: {ON_OFF[options.find_again]}. "
+        f"Memory: {ON_OFF[options.memory]}.\n"
     )
+    if not options.find_again:
+        return tasks
+    again = [find_again_task(task, houses[task.house_index]) for task in tasks]
+    kept = [task for task in again if task is not None]
+    sys.stdout.write(
+        f"Find-again tasks: {len(kept)} of {len(again)}. {len(again) - len(kept)} skipped: "
+        "the first search saw no other small thing that the car must drive to see again.\n"
+    )
+    return kept
+
+
+def main(
+    arguments: Sequence[str] | None = None, make_model: Callable[[str], Model] = bedrock_model
+) -> None:
+    parser = make_parser()
+    options = parse_options(parser, arguments)
+    houses = list(islice(read_houses(options.house_file), options.houses))
+    tasks = search_tasks(options, houses)
     entrants = list(BASELINES)
     task_bound: float | None = None
     stop_before: Callable[[Sequence[Trial]], bool] = never_stop
@@ -292,6 +338,7 @@ def main(
         stop_before,
         condition=options.condition,
         faults=options.faults,
+        memory=options.memory,
     )
     tasks_ran = len(trials) // (len(entrants) * options.trials)
     summaries = summarise(trials)
@@ -307,6 +354,8 @@ def main(
         result = {
             "condition": options.condition.value,
             "faults": options.faults,
+            "find_again": options.find_again,
+            "memory": options.memory,
             "summaries": [asdict(summary) for summary in summaries],
             "trials": [trial_record(trial) for trial in trials],
         }

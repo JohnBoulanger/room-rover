@@ -113,3 +113,16 @@ def test_the_sweep_refuses_a_run_with_failures(
         load_the_script().main([str(SAMPLE_FILE), str(out)])
 
     assert "is a --faults run" in capsys.readouterr().err
+
+
+def test_the_sweep_refuses_a_run_with_memory(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+    results = scripted_rated_run(out)
+    out.write_text(json.dumps(results | {"memory": True}), encoding="utf-8")
+
+    with pytest.raises(SystemExit):
+        load_the_script().main([str(SAMPLE_FILE), str(out)])
+
+    assert "is a --memory run" in capsys.readouterr().err

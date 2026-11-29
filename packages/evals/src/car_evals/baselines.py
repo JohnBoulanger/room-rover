@@ -3,7 +3,7 @@ import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from car_core import FURNITURE_KINDS, Car, Detection, House, Metres, Point2D, Pose2D
+from car_core import FURNITURE_KINDS, Car, Detection, House, Metres, Point2D, Pose2D, Sighting
 from car_sim import NavGrid
 
 from car_evals.grader import Report
@@ -17,6 +17,7 @@ NOT_FOUND = Report(found=None)
 class HomeMap:
     house: House
     grid: NavGrid
+    memory: tuple[Sighting, ...] = ()
 
 
 type Searcher = Callable[[Car, HomeMap, str, random.Random], Report]

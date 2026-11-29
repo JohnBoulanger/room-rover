@@ -3,7 +3,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
-from car_core import FURNITURE_KINDS, House, Item, Metres, Point2D
+from car_core import FURNITURE_KINDS, House, Item, Metres, Point2D, Sighting
 from car_sim import DEFAULT_SIGHT_RANGE, NavGrid, is_in_sight, items_in_the_open
 
 MAX_SEED = 2**32
@@ -11,6 +11,7 @@ MAX_SEED = 2**32
 
 class TaskKind(StrEnum):
     FIND_ONE = "find_one"
+    FIND_AGAIN = "find_again"
 
 
 class Condition(StrEnum):
@@ -25,6 +26,7 @@ class SearchTask:
     target_kind: str
     kind: TaskKind
     seed: int
+    sightings: tuple[Sighting, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

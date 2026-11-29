@@ -145,6 +145,8 @@ def main(arguments: Sequence[str] | None = None) -> None:
         parser.error(f"{options.results} has no trial of the {RATED_AGENT}")
     if results.get("faults", False):
         parser.error(f"{options.results} is a --faults run, and the sweep replays no failures")
+    if results.get("memory", False):
+        parser.error(f"{options.results} is a --memory run, and the sweep replays no memory")
     houses = read_the_houses(options.house_file, results)
     trials = replays(results, houses, SETTINGS)
     sys.stdout.write(f"{table(results, trials, SETTINGS)}\n")
