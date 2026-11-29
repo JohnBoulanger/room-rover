@@ -16,6 +16,7 @@ from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
 from car_evals.grader import ModelUse
 from car_evals.runner import (
     BASELINES,
+    DESIGNS,
     Summary,
     Trial,
     model_entrant,
@@ -154,6 +155,15 @@ def make_parser() -> argparse.ArgumentParser:
         help=f"also run the model agent on Amazon Bedrock (default model: {DEFAULT_MODEL_ID})",
     )
     parser.add_argument(
+        "--design",
+        choices=sorted(DESIGNS),
+        default="loop",
+        help=(
+            "the agent that --agent adds: loop, where the model chooses each drive, or rated, "
+            "where the model rates the furniture and code chooses each drive (default: loop)"
+        ),
+    )
+    parser.add_argument(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
@@ -212,7 +222,7 @@ def main(
         region = region_of(model)
         if region is not None:
             sys.stdout.write(f"Amazon Bedrock Region: {region}.\n")
-        entrants.append(model_entrant(model, price, DEFAULT_LIMITS, on_message))
+        entrants.append(model_entrant(model, price, DEFAULT_LIMITS, on_message, options.design))
         trials_per_task = len(entrants) * options.trials
 
         def above_the_cap(so_far: Sequence[Trial]) -> bool:

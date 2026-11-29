@@ -149,6 +149,33 @@ def test_model_errors_are_counted_after_the_table_and_written_with_each_trial(
     ]
 
 
+def test_the_design_option_rated_adds_the_rated_agent_to_the_table(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+    make_model = ModelMaker(tasks=0)
+    make_model.script = [[ToolCall("give_ratings", {"ratings": {}})]] * 2
+    arguments = [str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1", "--agent"]
+
+    main([*arguments, "--design", "rated", "--out", str(out)], make_model)
+
+    lines = capsys.readouterr().out.splitlines()
+    assert [line[:20].strip() for line in lines[3:7]] == [*BASELINE_NAMES, "rated agent"]
+    assert lines[6].split()[2:4] == ["2", "100.0%"]
+    assert lines[6].split()[-4:-1] == ["1.0", "1000", "100"]
+    result = json.loads(out.read_text(encoding="utf-8"))
+    rated = [trial["model_use"] for trial in result["trials"] if trial["searcher"] == "rated agent"]
+    assert [use["stop"] for use in rated] == ["found", "found"]
+
+
+def test_with_no_design_option_the_agent_is_the_model_agent(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(ONE_TASK_WITH_THE_AGENT, ModelMaker(tasks=1))
+
+    assert capsys.readouterr().out.splitlines()[-2].startswith("model agent ")
+
+
 ONE_TASK_WITH_THE_AGENT = [str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "1", "--agent"]
 TWO_TASKS_WITH_THE_AGENT = [str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1", "--agent"]
 

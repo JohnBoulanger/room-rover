@@ -9,7 +9,9 @@ from car_evals.cost import PRICES, Price, price_of
 from car_evals.grader import FOUND_TOLERANCE, ModelUse, Outcome, Report, grade
 from car_evals.runner import (
     BASELINES,
+    DESIGNS,
     MODEL_AGENT,
+    RATED_AGENT,
     Entrant,
     Summary,
     Trial,
@@ -36,10 +38,12 @@ from car_evals.tasks import (
 
 __all__ = [
     "BASELINES",
+    "DESIGNS",
     "FOUND_TOLERANCE",
     "FURNITURE_KINDS",
     "MODEL_AGENT",
     "PRICES",
+    "RATED_AGENT",
     "Entrant",
     "HomeMap",
     "ModelUse",

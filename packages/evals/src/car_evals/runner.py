@@ -2,8 +2,9 @@ import random
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from statistics import fmean
+from typing import Protocol
 
-from car_agent import search
+from car_agent import SearchResult, rated_search, search
 from car_core import Car, House, Metres, Point2D
 from car_sim import HouseWorld, NavGrid
 from strands.models import Model
@@ -29,6 +30,26 @@ BASELINES = (
     Entrant("perfect searcher", perfect, knows_every_item=True),
 )
 MODEL_AGENT = "model agent"
+RATED_AGENT = "rated agent"
+
+
+class AgentSearch(Protocol):
+    def __call__(  # noqa: PLR0913
+        self,
+        car: Car,
+        house: House,
+        target_kind: str,
+        model: Model,
+        *,
+        limits: Limits,
+        on_message: Callable[[Message], None] | None,
+    ) -> SearchResult: ...
+
+
+DESIGNS: dict[str, tuple[str, AgentSearch]] = {
+    "loop": (MODEL_AGENT, search),
+    "rated": (RATED_AGENT, rated_search),
+}
 
 
 def model_entrant(
@@ -36,14 +57,19 @@ def model_entrant(
     price: Price,
     limits: Limits,
     on_message: Callable[[Message], None] | None = None,
+    design: str = "loop",
 ) -> Entrant:
+    name, agent_search = DESIGNS[design]
+
     def search_with_the_model(
         car: Car, home: HomeMap, target_kind: str, _rng: random.Random
     ) -> Report:
-        result = search(car, home.house, target_kind, model, limits=limits, on_message=on_message)
+        result = agent_search(
+            car, home.house, target_kind, model, limits=limits, on_message=on_message
+        )
         return Report(result.found, ModelUse(result, price.cost_usd(result)))
 
-    return Entrant(MODEL_AGENT, search_with_the_model)
+    return Entrant(name, search_with_the_model)
 
 
 @dataclass(frozen=True, slots=True)
