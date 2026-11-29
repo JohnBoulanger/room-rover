@@ -1,5 +1,6 @@
 import argparse
 import json
+import math
 import re
 import sys
 import time
@@ -7,6 +8,7 @@ from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import torch
 from PIL import Image
 from torchvision.ops import batched_nms, box_convert
@@ -17,6 +19,7 @@ from transformers import (
     Owlv2Processor,
 )
 from ultralytics import YOLOWorld, settings
+from ultralytics.utils.nms import non_max_suppression
 
 WORK = Path.home() / "ai-car-perception"
 WEIGHTS = WORK / "weights"
@@ -24,6 +27,8 @@ SCORE_FLOOR = 0.02
 NMS_IOU = 0.5
 MAX_BOXES = 300
 DEVICE = "cuda"
+YOLO_STRIDE = 32
+YOLO_PAD_GREY = 114 / 255
 
 type Record = dict[str, Any]
 type Boxes = tuple[torch.Tensor, torch.Tensor, torch.Tensor]
@@ -92,14 +97,22 @@ def grounding_dino(model_name: str) -> Detect:
 def yolo_world(model_name: str) -> Detect:
     WEIGHTS.mkdir(parents=True, exist_ok=True)
     settings.update({"weights_dir": str(WEIGHTS)})
-    model = YOLOWorld(WEIGHTS / model_name)
+    network = YOLOWorld(WEIGHTS / model_name).model.to(DEVICE).eval()
+    network.set_classes(["object"], cache_clip_model=True)
+    text_features: dict[str, torch.Tensor] = {}
 
     def detect_one(image: Image.Image, kind: str) -> Scored:
-        model.model.set_classes([words(kind)], cache_clip_model=True)
-        result = model.predict(
-            image, conf=SCORE_FLOOR, imgsz=image.width, max_det=MAX_BOXES, verbose=False
-        )[0]
-        return result.boxes.xyxy, result.boxes.conf
+        if kind not in text_features:
+            text_features[kind] = network.get_text_pe([words(kind)], cache_clip_model=True)
+        pixels = torch.from_numpy(np.asarray(image)).to(DEVICE).permute(2, 0, 1).float() / 255
+        height, width = (math.ceil(side / YOLO_STRIDE) * YOLO_STRIDE for side in pixels.shape[1:])
+        left, top = (width - pixels.shape[2]) // 2, (height - pixels.shape[1]) // 2
+        padding = (left, width - pixels.shape[2] - left, top, height - pixels.shape[1] - top)
+        padded = torch.nn.functional.pad(pixels, padding, value=YOLO_PAD_GREY)
+        prediction = network.predict(padded[None], txt_feats=text_features[kind])
+        output = non_max_suppression(prediction, SCORE_FLOOR, NMS_IOU, max_det=MAX_BOXES)[0]
+        shift = torch.tensor([left, top, left, top], device=DEVICE)
+        return output[:, :4] - shift, output[:, 4]
 
     return per_kind(detect_one)
 

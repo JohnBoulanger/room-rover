@@ -27,6 +27,8 @@ HEIGHT_COLORS = {0.3: "#f47230", 1.0: "#257de0"}
 TEXT = "#191919"
 TEXT_SECONDARY = "#666666"
 GRID = "#e6e6e6"
+FOUND_COLOR = "#00b894"
+MISSED_COLOR = "#f2a600"
 
 type Record = dict[str, Any]
 type LookKey = tuple[int, int, float]
@@ -258,32 +260,51 @@ def found_curve(results: Results, threshold: float) -> tuple[list[float], list[f
     return centres, rates
 
 
+def box_patch(box: Sequence[float], color: str, style: str) -> patches.Rectangle:
+    x0, y0, x1, y1 = box
+    return patches.Rectangle(
+        (x0, y0), x1 - x0, y1 - y0, fill=False, linewidth=2, edgecolor=color, linestyle=style
+    )
+
+
 def draw_frame(axis: Axes, views: Path, detector: str, image: str, threshold: float) -> None:
+    look = next(
+        r
+        for r in read_jsonl(views / "views.jsonl")
+        if any(f["image"] == image for f in r["frames"])
+    )
+    frame = next(f for f in look["frames"] if f["image"] == image)
     detection = next(
         r for r in read_jsonl(views / f"detections-{detector}.jsonl") if r["image"] == image
     )
+    found = score_frame(frame, look["items"], detection["boxes"]).best
     axis.imshow(Image.open(views / "images" / image))
-    for kind, value, x0, y0, x1, y1 in detection["boxes"]:
+    for thing in frame["objects"]:
+        item = look["items"][thing["id"]]
+        if (
+            item["small"]
+            and thing["pixels"] >= MIN_PIXELS
+            and found.get(thing["id"], 0) < threshold
+        ):
+            axis.add_patch(box_patch(thing["box"], MISSED_COLOR, "--"))
+    for kind, value, *box in detection["boxes"]:
         if value < threshold:
             continue
-        axis.add_patch(
-            patches.Rectangle(
-                (x0, y0), x1 - x0, y1 - y0, fill=False, linewidth=2, edgecolor="#00b894"
-            )
-        )
+        axis.add_patch(box_patch(box, FOUND_COLOR, "-"))
         axis.text(
-            x0,
-            y0 - 6,
+            box[0],
+            box[1] - 6,
             f"{kind} {value:.2f}",
             color="white",
             fontsize=9,
-            bbox={"facecolor": "#191919", "alpha": 0.75, "pad": 1.5, "edgecolor": "none"},
+            bbox={"facecolor": TEXT, "alpha": 0.75, "pad": 1.5, "edgecolor": "none"},
         )
     axis.set_axis_off()
     axis.set_title(
-        f"{detector}, camera at 1.0 m, boxes with a score of {threshold:.2f} or more",
+        f"{detector}, camera at 1 m. Solid: boxes with a score of {threshold:.2f} or more. "
+        "Dashed: small objects in view that it missed.",
         color=TEXT,
-        fontsize=11,
+        fontsize=10,
         loc="left",
     )
 
@@ -308,16 +329,7 @@ def draw_curve(axis: Axes, curves: dict[float, tuple[list[float], list[float]]])
             markersize=5,
             label=f"camera at {height:g} m",
         )
-        axis.annotate(
-            f"{height:g} m",
-            (centres[-1], rates[-1]),
-            xytext=(6, 0),
-            textcoords="offset points",
-            color=TEXT,
-            fontsize=9,
-            va="center",
-        )
-    axis.set_xlim(0, PLOT_END_M + 0.6)
+    axis.set_xlim(0, PLOT_END_M)
     axis.set_ylim(0, 1.05)
     axis.set_xlabel("distance from the camera to the object centre (m)", color=TEXT)
     axis.set_ylabel("share of objects that one look finds", color=TEXT)
