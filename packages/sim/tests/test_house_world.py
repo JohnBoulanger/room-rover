@@ -1,4 +1,5 @@
 import math
+from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from car_core import (
     Item,
     Localizer,
     Navigator,
+    NavResult,
     NavStatus,
     Observer,
     Opening,
@@ -16,7 +18,18 @@ from car_core import (
     Pose2D,
     Room,
 )
-from car_sim import HouseWorld, NavGrid, read_houses
+from car_sim import (
+    P_BLOCK,
+    P_MISS,
+    P_PHANTOM,
+    P_TIMEOUT,
+    PHANTOM_CLEARANCE_M,
+    Fault,
+    Faults,
+    HouseWorld,
+    NavGrid,
+    read_houses,
+)
 
 SAMPLE_FILE = Path(__file__).parent / "data" / "procthor_sample.jsonl"
 
@@ -82,13 +95,20 @@ def test_a_start_outside_the_house_is_an_error() -> None:
         HouseWorld(two_rooms(DOOR), FAR_OUTSIDE)
 
 
-@pytest.mark.parametrize("setting", ["speed_mps", "turn_rate_radps", "sight_range"])
+WORLD_WITH_SETTING: dict[str, Callable[[float], HouseWorld]] = {
+    "speed": lambda value: HouseWorld(two_rooms(DOOR), IN_KITCHEN, speed_mps=value),
+    "turn rate": lambda value: HouseWorld(two_rooms(DOOR), IN_KITCHEN, turn_rate_radps=value),
+    "sight range": lambda value: HouseWorld(two_rooms(DOOR), IN_KITCHEN, sight_range=value),
+}
+
+
+@pytest.mark.parametrize("setting", sorted(WORLD_WITH_SETTING))
 @pytest.mark.parametrize("value", [0.0, -1.0])
 def test_the_speed_the_turn_rate_and_the_sight_range_must_be_positive(
     setting: str, value: float
 ) -> None:
     with pytest.raises(ValueError, match="greater than 0"):
-        HouseWorld(two_rooms(DOOR), IN_KITCHEN, **{setting: value})
+        WORLD_WITH_SETTING[setting](value)
 
 
 @pytest.mark.parametrize("timeout_s", [0.0, -5.0])
@@ -269,3 +289,150 @@ def test_in_a_sample_house_the_car_drives_to_a_remote_control_and_sees_it() -> N
     assert result.status is NavStatus.ARRIVED
     assert Detection("RemoteControl", remote.position) in after
     assert world.clock.now() == pytest.approx(world.distance_driven / 0.3 + 4 * math.pi)
+
+
+MANY = 2000
+RATE_BOUND = 0.03
+BACK_IN_KITCHEN = Pose2D(IN_KITCHEN.x, IN_KITCHEN.y)
+ROOM_ENDS = (IN_LIVING_ROOM, BACK_IN_KITCHEN)
+
+
+def only(fault: Fault, probability: float = 1.0) -> Faults:
+    rates = dict.fromkeys(Fault, 0.0) | {fault: probability}
+    return Faults(
+        "Mug",
+        "test",
+        p_block=rates[Fault.BLOCKED],
+        p_timeout=rates[Fault.TIMED_OUT],
+        p_miss=rates[Fault.MISSED],
+        p_phantom=rates[Fault.PHANTOM],
+    )
+
+
+def world_with(faults: Faults | None, start: Point2D = IN_KITCHEN) -> HouseWorld:
+    return HouseWorld(two_rooms(DOOR), start, faults=faults)
+
+
+def test_a_blocked_drive_leaves_the_car_in_place_and_the_second_try_arrives() -> None:
+    world = world_with(only(Fault.BLOCKED))
+    pose_before = world.pose()
+
+    first = world.go_to(IN_LIVING_ROOM, timeout_s=LONG_TIMEOUT_S)
+    second = world.go_to(IN_LIVING_ROOM, timeout_s=LONG_TIMEOUT_S)
+    back = world.go_to(BACK_IN_KITCHEN, timeout_s=LONG_TIMEOUT_S)
+
+    assert first == NavResult(NavStatus.BLOCKED, pose_before, 0.0)
+    assert second.status is NavStatus.ARRIVED
+    assert world.pose().distance_to(IN_LIVING_ROOM) < 0.25
+    assert back.status is NavStatus.BLOCKED
+
+
+def test_a_failed_drive_stops_halfway_along_its_path_and_stays_there() -> None:
+    world = world_with(only(Fault.TIMED_OUT))
+    path = NavGrid(two_rooms(DOOR)).path(KITCHEN_CELL_CENTRE, Point2D(7.1, 3.6))
+    assert path is not None
+    path_m = sum(a.distance_to(b) for a, b in pairwise(path))
+
+    result = world.go_to(IN_LIVING_ROOM, timeout_s=LONG_TIMEOUT_S)
+    stop = Point2D(result.final_pose.x, result.final_pose.y)
+
+    assert result.status is NavStatus.TIMED_OUT
+    assert stop in path[1:-1]
+    assert world.distance_driven == pytest.approx(path_m / 2, abs=0.25 * math.sqrt(2))
+    assert result.duration_s == pytest.approx(world.distance_driven / 0.3)
+    assert world.pose() == result.final_pose
+
+
+def test_a_miss_removes_the_target_from_a_look_and_keeps_the_furniture() -> None:
+    world = world_with(only(Fault.MISSED))
+
+    assert world.look_around() == (Detection("DiningTable", TABLE.position),)
+
+
+def test_a_phantom_adds_one_target_at_a_piece_of_furniture_that_the_look_returned() -> None:
+    world = world_with(only(Fault.PHANTOM), Point2D(IN_LIVING_ROOM.x, IN_LIVING_ROOM.y))
+
+    seen = world.look_around()
+    phantoms = [thing for thing in seen if thing.kind == "Mug"]
+
+    assert len(phantoms) == 1
+    assert Detection("Sofa", phantoms[0].position) in seen
+    assert phantoms[0].position.distance_to(MUG.position) > PHANTOM_CLEARANCE_M
+
+
+def test_a_phantom_never_lands_on_furniture_next_to_a_real_target() -> None:
+    world = world_with(only(Fault.PHANTOM))
+
+    assert world.look_around() == (
+        Detection("DiningTable", TABLE.position),
+        Detection("Mug", MUG.position),
+    )
+
+
+def test_drives_are_blocked_at_their_rate_and_each_second_try_arrives() -> None:
+    world = world_with(only(Fault.BLOCKED, P_BLOCK))
+    blocked = 0
+    for drive in range(MANY):
+        goal = ROOM_ENDS[drive % 2]
+        if world.go_to(goal, timeout_s=LONG_TIMEOUT_S).status is NavStatus.BLOCKED:
+            blocked += 1
+            assert world.go_to(goal, timeout_s=LONG_TIMEOUT_S).status is NavStatus.ARRIVED
+
+    assert abs(blocked / MANY - P_BLOCK) < RATE_BOUND
+
+
+def test_drives_stop_halfway_at_their_rate() -> None:
+    world = world_with(only(Fault.TIMED_OUT, P_TIMEOUT))
+    statuses = [
+        world.go_to(ROOM_ENDS[drive % 2], timeout_s=LONG_TIMEOUT_S).status for drive in range(MANY)
+    ]
+
+    assert abs(statuses.count(NavStatus.TIMED_OUT) / MANY - P_TIMEOUT) < RATE_BOUND
+
+
+def test_looks_miss_the_target_at_their_rate() -> None:
+    world = world_with(only(Fault.MISSED, P_MISS))
+    misses = sum(Detection("Mug", MUG.position) not in world.look_around() for _ in range(MANY))
+
+    assert abs(misses / MANY - P_MISS) < RATE_BOUND
+
+
+def test_looks_add_a_phantom_at_their_rate() -> None:
+    world = world_with(only(Fault.PHANTOM, P_PHANTOM), Point2D(IN_LIVING_ROOM.x, IN_LIVING_ROOM.y))
+    phantoms = sum(any(thing.kind == "Mug" for thing in world.look_around()) for _ in range(MANY))
+
+    assert abs(phantoms / MANY - P_PHANTOM) < RATE_BOUND
+
+
+def drives_and_looks(world: HouseWorld) -> list[object]:
+    results: list[object] = []
+    for drive in range(100):
+        results.append(world.go_to(ROOM_ENDS[drive % 2], timeout_s=LONG_TIMEOUT_S))
+        results.append(world.look_around())
+    return results
+
+
+def test_the_same_seed_gives_the_same_failures_and_another_seed_other_failures() -> None:
+    first = drives_and_looks(world_with(Faults("Mug", "seed 1")))
+    again = drives_and_looks(world_with(Faults("Mug", "seed 1")))
+    other = drives_and_looks(world_with(Faults("Mug", "seed 2")))
+
+    assert first == again
+    assert first != other
+
+
+def test_with_failures_off_each_drive_arrives_and_each_look_sees_what_is_there() -> None:
+    off = drives_and_looks(world_with(None))
+    never = drives_and_looks(world_with(Faults("Mug", "x", 0.0, 0.0, 0.0, 0.0)))
+
+    assert off == never
+    assert all(
+        result.status is NavStatus.ARRIVED for result in off if isinstance(result, NavResult)
+    )
+
+
+@pytest.mark.parametrize("fault", list(Fault))
+@pytest.mark.parametrize("probability", [-0.1, 1.1])
+def test_a_probability_must_be_from_0_to_1(fault: Fault, probability: float) -> None:
+    with pytest.raises(ValueError, match="from 0 to 1"):
+        only(fault, probability)

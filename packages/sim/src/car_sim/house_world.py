@@ -1,7 +1,20 @@
 import math
+import random
+from collections import Counter
+from itertools import accumulate, pairwise
 
-from car_core import Detection, House, Metres, NavResult, NavStatus, Point2D, Pose2D
+from car_core import (
+    FURNITURE_KINDS,
+    Detection,
+    House,
+    Metres,
+    NavResult,
+    NavStatus,
+    Point2D,
+    Pose2D,
+)
 
+from car_sim.faults import PHANTOM_CLEARANCE_M, Fault, Faults
 from car_sim.nav_grid import NavGrid
 from car_sim.sight import visible_items
 from car_sim.world import SimClock
@@ -11,8 +24,13 @@ DEFAULT_TURN_RATE_RADPS = 1.0
 DEFAULT_SIGHT_RANGE: Metres = 1.5
 
 
+def _first_half(path: tuple[Point2D, ...]) -> tuple[Point2D, ...]:
+    driven = list(accumulate(a.distance_to(b) for a, b in pairwise(path)))
+    return path[: 1 + sum(length <= driven[-1] / 2 for length in driven)]
+
+
 class HouseWorld:
-    def __init__(
+    def __init__(  # noqa: PLR0913
         self,
         house: House,
         start: Point2D,
@@ -20,6 +38,7 @@ class HouseWorld:
         speed_mps: float = DEFAULT_SPEED_MPS,
         turn_rate_radps: float = DEFAULT_TURN_RATE_RADPS,
         sight_range: Metres = DEFAULT_SIGHT_RANGE,
+        faults: Faults | None = None,
     ) -> None:
         for name, value in (
             ("speed", speed_mps),
@@ -40,10 +59,14 @@ class HouseWorld:
         self._speed_mps = speed_mps
         self._look_duration_s = 2 * math.pi / turn_rate_radps
         self._sight_range = sight_range
+        self._faults = faults
+        self._rng = random.Random("" if faults is None else faults.seed)
+        self._blocked_goals: set[Point2D] = set()
         self.clock = SimClock()
         self.distance_driven: Metres = 0.0
         self.trail: list[Point2D] = [self._position]
         self.look_steps: list[int] = []
+        self.faults_met: Counter[Fault] = Counter()
 
     def pose(self) -> Pose2D:
         return Pose2D(self._position.x, self._position.y, self._yaw)
@@ -52,9 +75,21 @@ class HouseWorld:
         if timeout_s <= 0:
             msg = f"Timeout must be greater than 0, got {timeout_s} s."
             raise ValueError(msg)
-        path = self._grid.path(self._position, Point2D(goal.x, goal.y))
+        goal_point = Point2D(goal.x, goal.y)
+        path = self._grid.path(self._position, goal_point)
         if path is None:
             return NavResult(NavStatus.BLOCKED, self.pose(), 0.0)
+
+        status = NavStatus.ARRIVED
+        if self._faults is not None and len(path) > 1:
+            is_a_second_try = goal_point in self._blocked_goals
+            self._blocked_goals.discard(goal_point)
+            if not is_a_second_try and self._happens(Fault.BLOCKED, self._faults.p_block):
+                self._blocked_goals.add(goal_point)
+                return NavResult(NavStatus.BLOCKED, self.pose(), 0.0)
+            if self._happens(Fault.TIMED_OUT, self._faults.p_timeout):
+                path = _first_half(path)
+                status = NavStatus.TIMED_OUT
 
         driven = 0.0
         for point in path[1:]:
@@ -68,17 +103,47 @@ class HouseWorld:
             driven += step
 
         duration_s = driven / self._speed_mps
-        self._yaw = goal.yaw
+        if status is NavStatus.ARRIVED:
+            self._yaw = goal.yaw
         self._finish_drive(driven, duration_s)
-        return NavResult(NavStatus.ARRIVED, self.pose(), duration_s)
+        return NavResult(status, self.pose(), duration_s)
 
     def look_around(self) -> tuple[Detection, ...]:
         self.clock.advance(self._look_duration_s)
         self.look_steps.append(len(self.trail) - 1)
-        return tuple(
+        seen = tuple(
             Detection(item.kind, item.position)
             for item in visible_items(self._house, self._position, self._sight_range)
         )
+        if self._faults is None:
+            return seen
+        return self._with_wrong_detections(seen, self._faults)
+
+    def _with_wrong_detections(
+        self, seen: tuple[Detection, ...], faults: Faults
+    ) -> tuple[Detection, ...]:
+        kept = tuple(
+            thing
+            for thing in seen
+            if thing.kind != faults.target_kind or not self._happens(Fault.MISSED, faults.p_miss)
+        )
+        targets = [item.position for item in self._house.items if item.kind == faults.target_kind]
+        places = [
+            thing
+            for thing in kept
+            if thing.kind in FURNITURE_KINDS
+            and all(thing.position.distance_to(target) > PHANTOM_CLEARANCE_M for target in targets)
+        ]
+        if places and self._happens(Fault.PHANTOM, faults.p_phantom):
+            place = self._rng.choice(places)
+            kept = (*kept, Detection(faults.target_kind, place.position))
+        return kept
+
+    def _happens(self, fault: Fault, probability: float) -> bool:
+        if self._rng.random() >= probability:
+            return False
+        self.faults_met[fault] += 1
+        return True
 
     def _finish_drive(self, driven: Metres, duration_s: float) -> None:
         self.distance_driven += driven

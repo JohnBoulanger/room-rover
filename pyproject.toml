@@ -65,6 +65,10 @@ ignore = [
     # The evals draw random numbers from a seed so that a run repeats. They are not secrets.
     "S311",
 ]
+"packages/sim/src/car_sim/house_world.py" = [
+    # The failures of the house world come from a seed so that a trial repeats. They are not secrets.
+    "S311",
+]
 "packages/sim/src/car_sim/procthor.py" = [
     # The typed records use the key names of the ProcTHOR house files, such as roomType.
     "N815",

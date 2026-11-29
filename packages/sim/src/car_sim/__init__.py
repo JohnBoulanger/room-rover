@@ -1,3 +1,12 @@
+from car_sim.faults import (
+    P_BLOCK,
+    P_MISS,
+    P_PHANTOM,
+    P_TIMEOUT,
+    PHANTOM_CLEARANCE_M,
+    Fault,
+    Faults,
+)
 from car_sim.house_world import DEFAULT_SIGHT_RANGE, HouseWorld
 from car_sim.nav_grid import NavGrid
 from car_sim.procthor import load_house, read_houses
@@ -6,7 +15,14 @@ from car_sim.world import FakeWorld, SimClock, SimLocalizer, SimNavigator, SimSp
 
 __all__ = [
     "DEFAULT_SIGHT_RANGE",
+    "PHANTOM_CLEARANCE_M",
+    "P_BLOCK",
+    "P_MISS",
+    "P_PHANTOM",
+    "P_TIMEOUT",
     "FakeWorld",
+    "Fault",
+    "Faults",
     "HouseWorld",
     "NavGrid",
     "SimClock",
