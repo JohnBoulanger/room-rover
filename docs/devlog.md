@@ -2,6 +2,17 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-28 Both designs check a detection and try a failed drive again
+
+- Change: a thing counts as found only when two looks returned it. The loop design's `report_found` refuses a thing that one look returned, and the rated design looks up to 3 times from one place. After a blocked drive or a timeout, both designs try the same place once more. The text for a blocked drive now says that a second try can work.
+- Run with failures on, the same 20 training tasks, 2 trials each: the loop design found 37 of 40 (before 27), with 1 false find (before 9) and an SPL of 0.404 (before 0.349). The rated design found 36 of 40 (before 31), with 0 false finds (before 5) and an SPL of 0.467 (before 0.384).
+- Task by task, the found rate of the loop design rose by 0.250, with a 95% interval of +0.100 to +0.425. The loop design tried a blocked drive again 9 of 14 times. Before, it did 0 of 14.
+- Run with failures off, 1 trial: the loop design found 20 of 20 with an SPL of 0.483 (before 0.508), and the rated design 20 of 20 with 0.538 (before 0.551). Both differences are inside the noise.
+- Cost: the loop design uses 13.8 model calls for each trial with failures, against 9.2 before. The four runs cost US$2.05. Total of the new US$10: US$6.36.
+- Result: both changes stay.
+
+![Found, false find, and SPL with failures on, before and after the change, for both designs](images/recovery-eval.png)
+
 ## 2026-11-28 Both designs with failures on
 
 - Run: `--faults` on the first 20 training tasks, 2 trials each, Claude Haiku 4.5, with the furniture list. A drive is blocked one time with a chance of 10% and stops halfway with 10%. A look misses the target with 20% and shows a false target with 5%.

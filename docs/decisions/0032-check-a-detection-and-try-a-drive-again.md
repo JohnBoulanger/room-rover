@@ -69,4 +69,18 @@ A detector can be wrong. So the car does what a person does: it looks a second t
 
 ## What the eval shows
 
-The coordinator adds the measurement after the run.
+Both designs ran again with `--faults` on the first 20 training tasks, 2 trials each, Claude Haiku 4.5, at commit e8eb241. The runs before this change are the end of decision 0031.
+
+| | Loop before | Loop after | Rated before | Rated after |
+| --- | --- | --- | --- | --- |
+| Found | 27 of 40 | 37 of 40 | 31 of 40 | 36 of 40 |
+| pass^2 | 45.0% | 85.0% | 60.0% | 85.0% |
+| False finds | 9 | 1 | 5 | 0 |
+| SPL | 0.349 | 0.404 | 0.384 | 0.467 |
+| Model calls for each trial | 9.2 | 13.8 | 1.0 | 1.0 |
+| Cost for each trial | US$0.0231 | US$0.0345 | US$0.0034 | US$0.0035 |
+
+- Task by task, the found rate of the loop design rose by 0.250 (95% bootstrap interval +0.100 to +0.425), and its SPL by 0.055 (−0.023 to +0.129). The found rate of the rated design rose by 0.125 (0.000 to +0.250), and its SPL by 0.083 (0.000 to +0.175).
+- The loop design now tried a blocked drive again 9 of 14 times. Before, it did 0 of 14 times.
+- With failures off, 1 trial on the same 20 tasks: the loop design found 20 of 20 with an SPL of 0.483, against 0.508 before (−0.025, interval −0.087 to +0.031). The rated design found 20 of 20 with 0.538, against 0.551 (−0.013, interval −0.047 to +0.017). So I see no loss with failures off. The loop design costs US$0.0229 for each trial with failures off, against US$0.0200 before.
+- The four runs cost US$2.05: US$1.3792 and US$0.1414 with failures, US$0.4571 and US$0.0719 without.
