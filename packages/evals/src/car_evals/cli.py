@@ -25,11 +25,15 @@ from car_evals.runner import (
     summarise,
 )
 from car_evals.show import message_lines
-from car_evals.tasks import make_tasks
+from car_evals.tasks import Condition, make_tasks
 
 TRAIL_DECIMALS = 3
 DEFAULT_MODEL_ID = "global.anthropic.claude-haiku-5-5"
 DEFAULT_MAX_COST_USD = 10.0
+CONDITION_TEXT = {
+    Condition.FURNITURE: "the known map has the rooms, the doors, and the furniture",
+    Condition.ROOMS: "the known map has the rooms and the doors, and no furniture",
+}
 
 
 def table(summaries: Sequence[Summary]) -> str:
@@ -164,6 +168,17 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--condition",
+        type=Condition,
+        choices=list(Condition),
+        default=Condition.FURNITURE,
+        help=(
+            "what the searchers know before a search: furniture, the rooms, the doors, and the "
+            "furniture, or rooms, only the rooms and the doors (default: furniture); the perfect "
+            "searcher always knows each object"
+        ),
+    )
+    parser.add_argument(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
@@ -190,6 +205,9 @@ def main(
     houses = list(islice(read_houses(options.house_file), options.houses))
     tasks = list(
         islice(make_tasks(houses, options.tasks_per_house, options.seed), options.max_tasks)
+    )
+    sys.stdout.write(
+        f"Condition: {options.condition}. In it, {CONDITION_TEXT[options.condition]}.\n"
     )
     entrants = list(BASELINES)
     task_bound: float | None = None
@@ -236,7 +254,9 @@ def main(
             return cost + bound > options.max_cost
 
         stop_before = above_the_cap
-    trials = run_tasks(tasks, houses, entrants, options.trials, stop_before)
+    trials = run_tasks(
+        tasks, houses, entrants, options.trials, stop_before, condition=options.condition
+    )
     tasks_ran = len(trials) // (len(entrants) * options.trials)
     summaries = summarise(trials)
     sys.stdout.write(
@@ -248,6 +268,7 @@ def main(
     sys.stdout.write(error_line(trials))
     if options.out is not None:
         result = {
+            "condition": options.condition.value,
             "summaries": [asdict(summary) for summary in summaries],
             "trials": [trial_record(trial) for trial in trials],
         }

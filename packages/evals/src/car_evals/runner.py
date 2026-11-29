@@ -14,7 +14,7 @@ from strands.types.content import Message
 from car_evals.baselines import HomeMap, Searcher, nearest_room_first, perfect, random_room_order
 from car_evals.cost import Price
 from car_evals.grader import ModelUse, Outcome, Report, grade
-from car_evals.tasks import SearchTask, goal_of_valid_task, known_part
+from car_evals.tasks import Condition, SearchTask, goal_of_valid_task, known_part
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,10 +115,15 @@ def searcher_rng(task: SearchTask) -> random.Random:
 
 
 def run_task(
-    task: SearchTask, house: House, entrants: Iterable[Entrant], trials: int = 1
+    task: SearchTask,
+    house: House,
+    entrants: Iterable[Entrant],
+    trials: int = 1,
+    *,
+    condition: Condition = Condition.FURNITURE,
 ) -> tuple[Trial, ...]:
     full_map = HomeMap(house, NavGrid(house))
-    known_map = HomeMap(known_part(house), NavGrid(known_part(house)))
+    known_map = HomeMap(known_part(house, condition), full_map.grid)
     shortest = goal_of_valid_task(task, house, full_map.grid)
     if shortest is None:
         msg = (
@@ -156,16 +161,18 @@ def never_stop(_trials: Sequence[Trial]) -> bool:
     return False
 
 
-def run_tasks(
+def run_tasks(  # noqa: PLR0913
     tasks: Iterable[SearchTask],
     houses: Sequence[House],
     entrants: Sequence[Entrant],
     trials: int = 1,
     stop_before: Callable[[Sequence[Trial]], bool] = never_stop,
+    *,
+    condition: Condition = Condition.FURNITURE,
 ) -> tuple[Trial, ...]:
     ran: list[Trial] = []
     for task in tasks:
-        ran.extend(run_task(task, houses[task.house_index], entrants, trials))
+        ran.extend(run_task(task, houses[task.house_index], entrants, trials, condition=condition))
         if stop_before(ran):
             break
     return tuple(ran)

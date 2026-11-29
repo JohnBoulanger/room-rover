@@ -3,11 +3,11 @@ import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from car_core import Car, House, Item, Metres, Point2D, Pose2D
+from car_core import Car, Detection, House, Metres, Point2D, Pose2D
 from car_sim import NavGrid
 
 from car_evals.grader import Report
-from car_evals.tasks import nearest_viewpoint
+from car_evals.tasks import FURNITURE_KINDS, nearest_viewpoint
 
 NAV_TIMEOUT_S = 600.0
 NOT_FOUND = Report(found=None)
@@ -27,40 +27,62 @@ def _position(car: Car) -> Point2D:
     return Point2D(pose.x, pose.y)
 
 
-def _path_length(car: Car, home: HomeMap, place: Item) -> Metres:
-    length = home.grid.path_length(_position(car), place.position)
+def _path_length(car: Car, home: HomeMap, place: Point2D) -> Metres:
+    length = home.grid.path_length(_position(car), place)
     return math.inf if length is None else length
 
 
-def _look_for(car: Car, target_kind: str) -> Report:
-    for detection in car.look_around():
-        if detection.kind == target_kind:
-            return Report(found=detection)
-    return NOT_FOUND
+def _target_in(seen: Sequence[Detection], target_kind: str) -> Report:
+    return next((Report(found=thing) for thing in seen if thing.kind == target_kind), NOT_FOUND)
 
 
-def _furniture_by_room(car: Car, home: HomeMap) -> dict[str, list[Item]]:
-    rooms: dict[str, list[Item]] = {}
-    for place in home.house.items:
+def _drive_and_look(car: Car, place: Point2D) -> tuple[Detection, ...]:
+    car.go_to(Pose2D(place.x, place.y), timeout_s=NAV_TIMEOUT_S)
+    return car.look_around()
+
+
+def _places_by_room(car: Car, home: HomeMap) -> dict[str, list[Point2D]]:
+    if home.house.items:
+        places = [(item.room_id, item.position) for item in home.house.items]
+    else:
+        places = [(room.id, room.inside_point()) for room in home.house.rooms]
+    rooms: dict[str, list[Point2D]] = {}
+    for room_id, place in places:
         if _path_length(car, home, place) < math.inf:
-            rooms.setdefault(place.room_id, []).append(place)
+            rooms.setdefault(room_id, []).append(place)
     return rooms
 
 
-def _search_room(car: Car, home: HomeMap, furniture: Sequence[Item], target_kind: str) -> Report:
-    not_searched = list(furniture)
+def _search_places(car: Car, home: HomeMap, places: Sequence[Point2D], target_kind: str) -> Report:
+    not_searched = list(places)
     while not_searched:
         place = min(not_searched, key=lambda place: _path_length(car, home, place))
         not_searched.remove(place)
-        car.go_to(Pose2D(place.position.x, place.position.y), timeout_s=NAV_TIMEOUT_S)
-        report = _look_for(car, target_kind)
+        report = _target_in(_drive_and_look(car, place), target_kind)
         if report.found is not None:
             return report
     return NOT_FOUND
 
 
+def _search_room(car: Car, home: HomeMap, places: Sequence[Point2D], target_kind: str) -> Report:
+    if home.house.items:
+        return _search_places(car, home, places, target_kind)
+    (room_point,) = places
+    seen = _drive_and_look(car, room_point)
+    report = _target_in(seen, target_kind)
+    if report.found is not None:
+        return report
+    room = home.house.room_at(room_point)
+    furniture = [
+        thing.position
+        for thing in seen
+        if thing.kind in FURNITURE_KINDS and home.house.room_at(thing.position) == room
+    ]
+    return _search_places(car, home, furniture, target_kind)
+
+
 def random_room_order(car: Car, home: HomeMap, target_kind: str, rng: random.Random) -> Report:
-    rooms = _furniture_by_room(car, home)
+    rooms = _places_by_room(car, home)
     order = sorted(rooms)
     rng.shuffle(order)
     for room_id in order:
@@ -71,7 +93,7 @@ def random_room_order(car: Car, home: HomeMap, target_kind: str, rng: random.Ran
 
 
 def nearest_room_first(car: Car, home: HomeMap, target_kind: str, _rng: random.Random) -> Report:
-    rooms = _furniture_by_room(car, home)
+    rooms = _places_by_room(car, home)
     while rooms:
         nearest_room = min(
             rooms,
@@ -87,5 +109,4 @@ def perfect(car: Car, home: HomeMap, target_kind: str, _rng: random.Random) -> R
     viewpoint = nearest_viewpoint(home.house, home.grid, _position(car), target_kind)
     if viewpoint is None:
         return NOT_FOUND
-    car.go_to(Pose2D(viewpoint.position.x, viewpoint.position.y), timeout_s=NAV_TIMEOUT_S)
-    return _look_for(car, target_kind)
+    return _target_in(_drive_and_look(car, viewpoint.position), target_kind)

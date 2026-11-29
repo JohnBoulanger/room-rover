@@ -23,6 +23,7 @@ from car_evals.runner import (
 )
 from car_evals.tasks import (
     FURNITURE_KINDS,
+    Condition,
     SearchTask,
     TaskKind,
     Viewpoint,
@@ -44,6 +45,7 @@ __all__ = [
     "MODEL_AGENT",
     "PRICES",
     "RATED_AGENT",
+    "Condition",
     "Entrant",
     "HomeMap",
     "ModelUse",

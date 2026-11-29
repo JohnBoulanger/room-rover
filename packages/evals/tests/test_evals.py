@@ -7,6 +7,7 @@ from car_core import Car, Detection, House, Item, Opening, Point2D, Room
 from car_evals import (
     BASELINES,
     FOUND_TOLERANCE,
+    Condition,
     Entrant,
     HomeMap,
     Outcome,
@@ -100,6 +101,7 @@ def home(*extra_items: Item) -> House:
 HOUSE = home()
 GRID = NavGrid(HOUSE)
 KNOWN_MAP = HomeMap(known_part(HOUSE), GRID)
+ROOMS_MAP = HomeMap(known_part(HOUSE, Condition.ROOMS), GRID)
 FULL_MAP = HomeMap(HOUSE, GRID)
 
 
@@ -130,6 +132,12 @@ def test_the_known_part_of_a_house_is_its_rooms_openings_and_floor_furniture() -
     assert known.rooms == HOUSE.rooms
     assert known.openings == HOUSE.openings
     assert known.items == (TABLE, FRIDGE, SOFA, BED)
+
+
+def test_the_known_part_in_the_rooms_condition_has_the_rooms_and_openings_and_no_items() -> None:
+    known = known_part(HOUSE, Condition.ROOMS)
+
+    assert known == House(HOUSE.rooms, HOUSE.openings, ())
 
 
 def test_a_target_kind_is_a_small_object_that_furniture_holds_in_the_open() -> None:
@@ -334,6 +342,52 @@ def test_a_baseline_looks_at_each_furniture_that_it_can_reach_and_then_gives_up(
     assert len(world.look_steps) == REACHABLE_FURNITURE
 
 
+def test_with_rooms_only_a_baseline_looks_at_the_room_point_then_at_the_furniture_it_saw() -> None:
+    world = HouseWorld(HOUSE, KITCHEN_CORNER)
+
+    report = nearest_room_first(world, ROOMS_MAP, "Mug", random.Random(1))
+
+    looked_from = [world.trail[step] for step in world.look_steps]
+    assert report == report_of(MUG)
+    assert len(looked_from) == 2
+    assert looked_from[0].distance_to(KITCHEN.inside_point()) < 0.25
+    assert looked_from[0].distance_to(MUG.position) > 1.5
+    assert looked_from[1] == AT_THE_TABLE[0]
+
+
+def test_with_rooms_only_random_room_order_takes_the_room_order_from_the_seed() -> None:
+    kitchen_first = HouseWorld(HOUSE, KITCHEN_CORNER)
+    living_room_first = HouseWorld(HOUSE, KITCHEN_CORNER)
+
+    first_report = random_room_order(
+        kitchen_first, ROOMS_MAP, "RemoteControl", random.Random(seed_with_first_room("kitchen"))
+    )
+    second_report = random_room_order(
+        living_room_first,
+        ROOMS_MAP,
+        "RemoteControl",
+        random.Random(seed_with_first_room("living")),
+    )
+
+    assert first_report == second_report == report_of(REMOTE)
+    assert len(kitchen_first.look_steps) == 5
+    assert len(living_room_first.look_steps) == 2
+
+
+@pytest.mark.parametrize("search", [random_room_order, nearest_room_first])
+def test_with_rooms_only_a_baseline_skips_a_thing_on_the_floor_that_is_not_furniture(
+    search: Searcher,
+) -> None:
+    world = HouseWorld(HOUSE, KITCHEN_CORNER)
+
+    report = search(world, ROOMS_MAP, "Statue", random.Random(1))
+
+    reachable_rooms = 2
+    assert report == Report(found=None)
+    assert len(world.look_steps) == reachable_rooms + REACHABLE_FURNITURE
+    assert all(point.distance_to(FLOOR_LAMP.position) > 0.5 for point in world.trail)
+
+
 def test_the_perfect_searcher_drives_the_shortest_path_and_looks_one_time() -> None:
     world = HouseWorld(HOUSE, KITCHEN_CORNER)
     viewpoint = nearest_viewpoint(HOUSE, GRID, KITCHEN_CORNER, "RemoteControl")
@@ -411,6 +465,27 @@ def test_a_searcher_gets_the_known_map_and_only_a_perfect_one_gets_each_item() -
     )
 
     assert maps[0].house.items == (TABLE, FRIDGE, SOFA, BED)
+    assert maps[1].house.items == ITEMS
+
+
+def test_in_the_rooms_condition_a_searcher_gets_no_items_and_a_perfect_one_gets_each_item() -> None:
+    maps: list[HomeMap] = []
+
+    def record_the_map(_car: Car, home_map: HomeMap, _kind: str, _rng: random.Random) -> Report:
+        maps.append(home_map)
+        return Report(found=None)
+
+    run_tasks(
+        [task(KITCHEN_CORNER, "RemoteControl")],
+        [HOUSE],
+        (
+            Entrant("a searcher", record_the_map),
+            Entrant("a perfect searcher", record_the_map, knows_every_item=True),
+        ),
+        condition=Condition.ROOMS,
+    )
+
+    assert maps[0].house == House(HOUSE.rooms, HOUSE.openings, ())
     assert maps[1].house.items == ITEMS
 
 

@@ -35,6 +35,11 @@ class TaskKind(StrEnum):
     FIND_ONE = "find_one"
 
 
+class Condition(StrEnum):
+    FURNITURE = "furniture"
+    ROOMS = "rooms"
+
+
 @dataclass(frozen=True, slots=True)
 class SearchTask:
     house_index: int
@@ -50,9 +55,13 @@ class Viewpoint:
     path_m: Metres
 
 
-def known_part(house: House) -> House:
+def known_part(house: House, condition: Condition = Condition.FURNITURE) -> House:
     furniture = tuple(
-        item for item in house.items if item.holder_id is None and item.kind in FURNITURE_KINDS
+        item
+        for item in house.items
+        if condition is Condition.FURNITURE
+        and item.holder_id is None
+        and item.kind in FURNITURE_KINDS
     )
     return House(house.rooms, house.openings, furniture)
 

@@ -10,6 +10,9 @@ from car_evals.cli import main, region_of
 from strands.models import Model
 
 SAMPLE_FILE = Path(__file__).parents[2] / "sim" / "tests" / "data" / "procthor_sample.jsonl"
+FURNITURE_LINE = (
+    "Condition: furniture. In it, the known map has the rooms, the doors, and the furniture."
+)
 BASELINE_NAMES = ["random room order", "nearest room first", "perfect searcher"]
 
 
@@ -18,7 +21,7 @@ def test_the_command_prints_one_row_for_each_baseline(
 ) -> None:
     main([str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1"])
 
-    lines = capsys.readouterr().out.splitlines()
+    lines = capsys.readouterr().out.splitlines()[1:]
     assert lines[0] == "2 tasks in 2 houses, 1 trials for each task"
     assert lines[1].split() == [
         "searcher",
@@ -54,7 +57,10 @@ def test_the_command_writes_each_trial_with_its_trail(
     main([str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "2", "--out", str(out)])
 
     result = json.loads(out.read_text(encoding="utf-8"))
-    assert capsys.readouterr().out.startswith("2 tasks in 1 houses, 1 trials for each task\n")
+    assert capsys.readouterr().out.startswith(
+        f"{FURNITURE_LINE}\n2 tasks in 1 houses, 1 trials for each task\n"
+    )
+    assert result["condition"] == "furniture"
     assert [summary["searcher"] for summary in result["summaries"]] == BASELINE_NAMES
     assert len(result["trials"]) == 2 * len(BASELINE_NAMES)
     for trial in result["trials"]:
@@ -68,6 +74,25 @@ def test_the_command_writes_each_trial_with_its_trail(
         assert 0.0 < trial["spl"] <= 1.0
 
 
+def test_the_condition_option_rooms_names_the_condition_first_and_writes_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+
+    main([str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1", "--condition", "rooms"])
+    rooms_lines = capsys.readouterr().out.splitlines()
+    main([str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1", "--out", str(out)])
+    furniture_lines = capsys.readouterr().out.splitlines()
+
+    assert rooms_lines[0] == (
+        "Condition: rooms. In it, the known map has the rooms and the doors, and no furniture."
+    )
+    assert furniture_lines[0] == FURNITURE_LINE
+    assert rooms_lines[5] == furniture_lines[5]
+    assert rooms_lines[3] != furniture_lines[3]
+    assert json.loads(out.read_text(encoding="utf-8"))["condition"] == "furniture"
+
+
 def test_the_package_runs_as_a_module(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -77,7 +102,9 @@ def test_the_package_runs_as_a_module(
 
     runpy.run_module("car_evals", run_name="__main__")
 
-    assert capsys.readouterr().out.startswith("1 tasks in 1 houses, 1 trials for each task\n")
+    assert capsys.readouterr().out.startswith(
+        f"{FURNITURE_LINE}\n1 tasks in 1 houses, 1 trials for each task\n"
+    )
 
 
 class ModelMaker:
@@ -103,7 +130,8 @@ def test_the_agent_option_adds_the_model_agent_and_writes_what_the_model_used(
 
     lines = capsys.readouterr().out.splitlines()
     assert make_model.asked_for == ["global.anthropic.claude-haiku-5-5"]
-    assert lines[0] == (
+    assert lines[0] == FURNITURE_LINE
+    assert lines[1] == (
         "Model agent: global.anthropic.claude-haiku-5-5. Cost bound of one task: 1 trials x "
         "400000 tokens at the output price of US$0.5 for each million tokens = US$0.20. "
         "The run stops before a task when the measured cost plus this bound is above "
@@ -160,9 +188,9 @@ def test_the_design_option_rated_adds_the_rated_agent_to_the_table(
     main([*arguments, "--design", "rated", "--out", str(out)], make_model)
 
     lines = capsys.readouterr().out.splitlines()
-    assert [line[:20].strip() for line in lines[3:7]] == [*BASELINE_NAMES, "rated agent"]
-    assert lines[6].split()[2:4] == ["2", "100.0%"]
-    assert lines[6].split()[-4:-1] == ["1.0", "1000", "100"]
+    assert [line[:20].strip() for line in lines[4:8]] == [*BASELINE_NAMES, "rated agent"]
+    assert lines[7].split()[2:4] == ["2", "100.0%"]
+    assert lines[7].split()[-4:-1] == ["1.0", "1000", "100"]
     result = json.loads(out.read_text(encoding="utf-8"))
     rated = [trial["model_use"] for trial in result["trials"] if trial["searcher"] == "rated agent"]
     assert [use["stop"] for use in rated] == ["found", "found"]
@@ -266,7 +294,7 @@ def test_the_run_stops_before_the_task_whose_bound_does_not_fit_in_the_max_cost(
     main([*THREE_TASKS_WITH_THE_AGENT, "--max-cost", "2.002"], ModelMaker(tasks=2))
 
     lines = capsys.readouterr().out.splitlines()
-    assert lines[1] == "2 tasks in 3 houses, 1 trials for each task"
+    assert lines[2] == "2 tasks in 3 houses, 1 trials for each task"
     assert lines[-3].split()[:3] == ["model", "agent", "2"]
     assert lines[-2] == "Measured model cost: US$0.0030."
     assert lines[-1] == (
@@ -281,7 +309,7 @@ def test_a_run_that_fits_in_the_max_cost_runs_each_task_and_prints_no_stop_line(
     main([*THREE_TASKS_WITH_THE_AGENT, "--max-cost", "2.01"], ModelMaker(tasks=3))
 
     lines = capsys.readouterr().out.splitlines()
-    assert lines[1] == "3 tasks in 3 houses, 1 trials for each task"
+    assert lines[2] == "3 tasks in 3 houses, 1 trials for each task"
     assert lines[-1] == "Measured model cost: US$0.0045."
     assert not [line for line in lines if line.startswith("Stopped")]
 
@@ -318,7 +346,7 @@ def test_a_model_with_no_known_price_is_an_error(capsys: pytest.CaptureFixture[s
 def test_max_tasks_keeps_only_the_first_tasks(capsys: pytest.CaptureFixture[str]) -> None:
     main([str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "3", "--max-tasks", "2"])
 
-    assert capsys.readouterr().out.startswith("2 tasks in 1 houses, 1 trials for each task\n")
+    assert capsys.readouterr().out.splitlines()[1] == "2 tasks in 1 houses, 1 trials for each task"
 
 
 def test_the_trials_option_runs_each_task_that_many_times(
@@ -341,8 +369,8 @@ def test_the_trials_option_runs_each_task_that_many_times(
     )
 
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "2 tasks in 2 houses, 2 trials for each task"
-    assert [line[20:].split()[0] for line in lines[2:]] == ["4", "4", "4"]
+    assert lines[1] == "2 tasks in 2 houses, 2 trials for each task"
+    assert [line[20:].split()[0] for line in lines[3:]] == ["4", "4", "4"]
     result = json.loads(out.read_text(encoding="utf-8"))
     repeats = [(trial["searcher"], trial["seed"], trial["repeat"]) for trial in result["trials"]]
     assert len(set(repeats)) == len(repeats) == 2 * 2 * len(BASELINE_NAMES)
