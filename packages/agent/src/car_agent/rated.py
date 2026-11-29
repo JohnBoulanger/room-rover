@@ -1,6 +1,7 @@
+from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 
-from car_core import FURNITURE_KINDS, Car, Detection, House, Point2D, Pose2D
+from car_core import FURNITURE_KINDS, Car, Detection, House, NavStatus, Point2D, Pose2D
 from strands import tool  # pyright: ignore[reportUnknownVariableType]
 from strands.models import Model
 from strands.types import Limits
@@ -16,13 +17,15 @@ from car_agent.search import (
     run_agent,
     search_result,
 )
-from car_agent.tools import NAV_TIMEOUT_S
+from car_agent.tools import LOOKS_TO_REPORT, NAV_TIMEOUT_S
 
 FLOOR = 0.5
 K_M = 1.0
 CLOSE_LOOK_M = 1.5
 LOWEST_RATING = 0
 HIGHEST_RATING = 10
+DRIVE_TRIES = 2
+LOOKS_IN_ONE_PLACE = 3
 
 
 def next_place(
@@ -80,12 +83,23 @@ def _here(car: Car) -> Point2D:
 
 
 def _drive_and_look(car: Car, goal: Point2D) -> tuple[Detection, ...]:
-    car.go_to(Pose2D(goal.x, goal.y), timeout_s=NAV_TIMEOUT_S)
+    for _ in range(DRIVE_TRIES):
+        result = car.go_to(Pose2D(goal.x, goal.y), timeout_s=NAV_TIMEOUT_S)
+        if result.status is NavStatus.ARRIVED:
+            break
     return car.look_around()
 
 
-def _target_in(seen: Sequence[Detection], target_kind: str) -> Detection | None:
-    return next((thing for thing in seen if thing.kind == target_kind), None)
+def _confirmed_target(car: Car, seen: Sequence[Detection], target_kind: str) -> Detection | None:
+    looks = Counter(thing for thing in set(seen) if thing.kind == target_kind)
+    if not looks:
+        return None
+    for _ in range(LOOKS_IN_ONE_PLACE - 1):
+        looks.update(thing for thing in set(car.look_around()) if thing.kind == target_kind)
+        thing, count = looks.most_common(1)[0]
+        if count >= LOOKS_TO_REPORT:
+            return thing
+    return None
 
 
 def _check_places(  # noqa: PLR0913
@@ -99,7 +113,7 @@ def _check_places(  # noqa: PLR0913
     floor: float,
     k_m: float,
 ) -> Detection | None:
-    while (target := _target_in(seen, target_kind)) is None:
+    while (target := _confirmed_target(car, seen, target_kind)) is None:
         here = _here(car)
         checked.update(thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M)
         positions = {name: thing.position for name, thing in places.items() if thing not in checked}
@@ -125,7 +139,7 @@ def _check_rooms(  # noqa: PLR0913
 ) -> Detection | None:
     here = _here(car)
     checked.update(thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M)
-    target = _target_in(seen, target_kind)
+    target = _confirmed_target(car, seen, target_kind)
     unvisited = room_points(house)
     while target is None:
         room_name = next_place(unvisited, ratings, _here(car), floor=floor, k_m=k_m)

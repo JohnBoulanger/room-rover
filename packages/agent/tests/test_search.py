@@ -1,4 +1,5 @@
 import threading
+from collections import Counter
 from functools import cache
 from pathlib import Path
 from typing import cast
@@ -19,7 +20,7 @@ from car_agent import (
     search,
 )
 from car_core import FURNITURE_KINDS, Car, Detection, House, NavResult, NavStatus, Point2D, Pose2D
-from car_sim import HouseWorld, read_houses
+from car_sim import Fault, Faults, HouseWorld, read_houses
 from strands.models import BedrockModel
 from strands.types.content import Message, Messages
 from strands.types.event_loop import Usage
@@ -589,7 +590,7 @@ def test_a_rated_search_looks_drives_to_the_best_unchecked_piece_and_finds_the_t
     assert result.error is None
     assert result.model_calls == len(model.requests) == 1
     assert world.pose() == COUNTER_STOP
-    assert len(world.look_steps) == 2
+    assert len(world.look_steps) == 3
     request = model.requests[0]
     assert request.system_prompt == RATING_PROMPT
     assert request.messages[0]["content"][0].get("text", "").startswith("Find: CoffeeMachine\n")
@@ -625,16 +626,61 @@ def test_an_unknown_name_and_a_rating_above_10_are_tool_errors_that_the_model_ca
     assert world.pose() == COUNTER_STOP
 
 
-@pytest.mark.parametrize("status", [NavStatus.ARRIVED, NavStatus.BLOCKED])
-def test_a_rated_search_drives_to_each_piece_one_time_and_then_gives_up(status: NavStatus) -> None:
+@pytest.mark.parametrize(
+    ("status", "tries"),
+    [(NavStatus.ARRIVED, 1), (NavStatus.BLOCKED, 2), (NavStatus.TIMED_OUT, 2)],
+)
+def test_a_rated_search_drives_to_each_piece_two_times_at_most_and_then_gives_up(
+    status: NavStatus, tries: int
+) -> None:
     car = CountingCar(status)
 
     result, _ = rate([[give_ratings({})]], car)
 
     assert result.found is None
     assert result.stop is Stop.GAVE_UP
-    assert len(car.goals) == len(set(car.goals)) == len(known_map().items) == 10
+    assert len(set(car.goals)) == len(known_map().items) == 10
+    assert set(Counter(car.goals).values()) == {tries}
     assert car.looks == 11
+
+
+def test_a_rated_search_drives_again_after_a_blocked_drive_and_finds_the_target() -> None:
+    faults = Faults("CoffeeMachine", "seed", p_block=1.0, p_timeout=0.0, p_miss=0.0, p_phantom=0.0)
+    world = GoalRecorder(full_house(), START, faults)
+
+    result, _ = rate([[give_ratings({"Bed_1": 10, "CounterTop_1": 9})]], world)
+
+    assert result.found == coffee_machine()
+    assert world.pose() == COUNTER_STOP
+    assert world.faults_met[Fault.BLOCKED] == 1
+    counter_top = next(item for item in known_map().items if item.kind == "CounterTop")
+    assert world.goals == [counter_top.position] * 2
+
+
+PHANTOM = Detection("CoffeeMachine", Point2D(16.29, 5.48))
+
+
+@pytest.mark.parametrize(
+    ("looks", "drives"),
+    [
+        pytest.param([(coffee_machine(),), (coffee_machine(),)], 0, id="two looks"),
+        pytest.param([(coffee_machine(),), (), (coffee_machine(),)], 0, id="a miss in the second"),
+        pytest.param(
+            [(PHANTOM,), (), (), (coffee_machine(),), (coffee_machine(),)], 1, id="phantom"
+        ),
+    ],
+)
+def test_a_rated_search_reports_a_target_that_two_of_three_looks_from_one_place_returned(
+    looks: list[tuple[Detection, ...]], drives: int
+) -> None:
+    car = CountingCar(NavStatus.ARRIVED, looks=looks)
+
+    result, _ = rate([[give_ratings({})]], car)
+
+    assert result.found == coffee_machine()
+    assert result.stop is Stop.FOUND
+    assert car.looks == len(looks)
+    assert len(car.goals) == drives
 
 
 def test_a_rated_search_still_drives_to_a_piece_that_a_look_returned_from_far() -> None:
@@ -684,8 +730,8 @@ def test_with_rooms_only_a_rated_search_rates_the_rooms_and_searches_the_best_ro
 
 
 class GoalRecorder(HouseWorld):
-    def __init__(self, house: House, start: Point2D) -> None:
-        super().__init__(house, start)
+    def __init__(self, house: House, start: Point2D, faults: Faults | None = None) -> None:
+        super().__init__(house, start, faults=faults)
         self.goals: list[Point2D] = []
 
     def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult:
@@ -765,9 +811,16 @@ def test_with_rooms_only_the_model_rates_room_names_and_a_furniture_name_is_an_e
 
 
 class CountingCar:
-    def __init__(self, status: NavStatus, detections: tuple[Detection, ...] = ()) -> None:
+    def __init__(
+        self,
+        status: NavStatus,
+        detections: tuple[Detection, ...] = (),
+        *,
+        looks: list[tuple[Detection, ...]] | None = None,
+    ) -> None:
         self.status = status
         self.detections = detections
+        self.scripted_looks = list(looks or [])
         self.goals: list[Pose2D] = []
         self.looks = 0
 
@@ -780,4 +833,4 @@ class CountingCar:
 
     def look_around(self) -> tuple[Detection, ...]:
         self.looks += 1
-        return self.detections
+        return self.scripted_looks.pop(0) if self.scripted_looks else self.detections
