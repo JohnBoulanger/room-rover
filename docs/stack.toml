@@ -26,3 +26,35 @@ why = "Runs the agent loop: it calls the model, runs the tool that the model pic
 
 [python.shellcheck-py]
 why = "Lints the shell scripts, such as the ROS 2 setup script that runs as root. It finds quoting and error-handling mistakes before a script runs."
+
+# The perception measurement in perception/ runs in WSL from its own project and lock (decision 0035). These packages never enter the main workspace.
+
+[perception.ai2thor]
+why = "Renders the ProcTHOR houses in 3D with a camera and gives an instance mask for each frame. The masks are the ground truth for the objects in view. Decision 0012 chose it."
+
+[perception.clip]
+why = "The text encoder that YOLO-World needs to turn the object names into class embeddings. Ultralytics loads it from this repository and does not list it as a dependency."
+
+[perception.matplotlib]
+why = "Draws the picture of the measurement: a frame with the detector boxes and the share of objects found by distance."
+
+[perception.numpy]
+why = "Reads the instance masks as arrays and finds the pixel count and the box of each object in a frame."
+
+[perception.pillow]
+why = "Writes the rendered frames as JPEG files and reads them again for the detectors."
+
+[perception.python-xlib]
+why = "Asks the X display of WSLg for its size before AI2-THOR starts. After a run, the display reports 640 by 480 pixels for a short time, and AI2-THOR then refuses to start."
+
+[perception.torch]
+why = "Runs the detectors on the GPU. The build for CUDA 12.8 comes from the PyTorch package index, because the default build on PyPI can differ from it."
+
+[perception.torchvision]
+why = "Gives box conversion and non-maximum suppression on the GPU. It must come from the same CUDA index as torch, or its compiled operators do not load."
+
+[perception.transformers]
+why = "Loads OWLv2 and Grounding DINO with their processors from the Hugging Face hub."
+
+[perception.ultralytics]
+why = "Loads YOLO-World, the third detector of the comparison."
