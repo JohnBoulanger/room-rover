@@ -3,11 +3,11 @@ import random
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from car_core import Car, Detection, House, Metres, Point2D, Pose2D
+from car_core import FURNITURE_KINDS, Car, Detection, House, Metres, Point2D, Pose2D
 from car_sim import NavGrid
 
 from car_evals.grader import Report
-from car_evals.tasks import FURNITURE_KINDS, nearest_viewpoint
+from car_evals.tasks import nearest_viewpoint
 
 NAV_TIMEOUT_S = 600.0
 NOT_FOUND = Report(found=None)

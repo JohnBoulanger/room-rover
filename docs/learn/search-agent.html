@@ -225,8 +225,8 @@
       <table>
         <thead><tr><th>Tool</th><th>Input</th><th>What it does</th></tr></thead>
         <tbody>
-          <tr><th><code>go_to</code></th><td>the name of a place</td><td>Drives the car there. Returns where the car is and the drive time.</td></tr>
-          <tr><th><code>look_around</code></th><td>nothing</td><td>Turns the car one full circle. Returns the name of each thing within about 1.5 m.</td></tr>
+          <tr><th><code>go_to</code></th><td>the name of a room or a place</td><td>Drives the car there. Returns where the car is and the drive time.</td></tr>
+          <tr><th><code>look_around</code></th><td>nothing</td><td>Turns the car one full circle. Returns the name of each thing on the floor of the room, such as the furniture, and of each small thing within about 1.5 m.</td></tr>
           <tr><th><code>report_found</code></th><td>the name of a thing</td><td>Ends the search with that thing. Returns "Recorded. The search has ended."</td></tr>
           <tr><th><code>give_up</code></th><td>a reason</td><td>Ends the search with nothing. Returns the same text.</td></tr>
         </tbody>
@@ -392,7 +392,7 @@
           <tr><th>12</th><td>The model asks for <code>look_around</code>.</td></tr>
           <tr><th>13</th><td>Strands runs our <code>look_around</code>.</td></tr>
           <tr><th>14</th><td>The tool calls <code>look_around</code> on the car object.</td></tr>
-          <tr><th>15</th><td>The house world returns each thing within 1.5 m that no wall hides.</td></tr>
+          <tr><th>15</th><td>The house world returns each thing on the floor of the room, and each small thing within 1.5 m that no wall hides.</td></tr>
           <tr><th>16</th><td>The tool gives each thing a name, records it as seen, and returns the names.</td></tr>
           <tr class="phase"><th colspan="2">Turn: report</th></tr>
           <tr><th>17</th><td>Strands sends the next request, now with the names from the look.</td></tr>
@@ -453,12 +453,12 @@ while True:
     <p><b>The docstring is part of the prompt.</b> The decorator <code>@tool</code> reads the docstring and the type hints of a method and builds the tool description that the model reads. This is the real description of <code>go_to</code>:</p>
     <pre id="tool-spec"><!--fill:tool-spec-->{
   "name": "go_to",
-  "description": "Drive the car to a named place and stop next to it.\n\nUse it to reach a piece of furniture before you look there. The result says if the car\narrived, where the car is now, and how long the drive took.",
+  "description": "Drive the car to a named place and stop next to it.\n\nUse it to reach a room or a piece of furniture before you look there. The result says if\nthe car arrived, where the car is now, and how long the drive took.",
   "inputSchema": {
     "json": {
       "properties": {
         "place": {
-          "description": "The name of a place, exactly as the first message or a look gave it, such as\nSofa_1.",
+          "description": "The name of a room or a place, exactly as the first message or a look gave it,\nsuch as Kitchen_1 or Sofa_1.",
           "type": "string"
         }
       },

@@ -8,15 +8,19 @@ SYSTEM_PROMPT = """\
 You drive a small robot car that searches a home for one object.
 
 How the car works:
-- The car knows the rooms, the doors, and the large furniture of this home. It does not know \
-where the small objects are.
-- The car sees only things that are close to it, about 1.5 m, and that no wall hides. To learn \
-what is on or next to a piece of furniture, drive to it and look there.
+- The car knows the rooms and the doors of this home. The first message lists the large \
+furniture of each room, or says that the furniture is not known. The car does not know where the \
+small objects are.
+- A look shows each thing on the floor of the room that the car is in, such as the furniture, at \
+any distance. It shows the small things only within about 1.5 m, when no wall hides them. To \
+learn what is on or next to a piece of furniture, drive to it and look there.
 - Driving is slow. A good search finds the object with a short path.
 
 How to search:
 - Think about where people normally keep this object, and go to the most likely furniture first. \
 When two places are equally likely, take the nearer one.
+- When the furniture is not known, drive into the most likely room with go_to and the room name, \
+and look. The look gives the names of the furniture of that room.
 - Look after each drive. Do not go to the same place twice without a reason.
 - When a look returns the object, call report_found with its name at once. Report only a thing \
 that a look returned.
@@ -27,15 +31,17 @@ The search ends only when you call report_found or give_up."""
 RATING_PROMPT = """\
 You help a small robot car that searches a home for one object.
 
-The car knows the rooms, the doors, and the large furniture of this home. It does not know where \
-the small objects are. It sees only things that are close to it, about 1.5 m.
+The car knows the rooms and the doors of this home. The first message lists the large furniture \
+of each room, or says that the furniture is not known. The car does not know where the small \
+objects are.
 
 Rate each piece of furniture of the first message: how likely is the object on it or next to it? \
-Give a whole number from 0 (the object is never there) to 10 (the object is almost surely there). \
-Think about where people normally keep this object. Rate only the likelihood, not the distance: \
-the car adds the distances itself and chooses each drive.
+When the furniture is not known, rate each room of the first message: how likely is the object in \
+that room? Give a whole number from 0 (the object is never there) to 10 (the object is almost \
+surely there). Think about where people normally keep this object. Rate only the likelihood, not \
+the distance: the car adds the distances itself and chooses each drive.
 
-Give all the ratings in one call of give_ratings. A piece that you leave out gets 0."""
+Give all the ratings in one call of give_ratings. A name that you leave out gets 0."""
 
 
 def xy(point: Point2D) -> str:
@@ -51,6 +57,11 @@ def room_names(house: House) -> dict[str, str]:
     return names
 
 
+def room_points(house: House) -> dict[str, Point2D]:
+    names = room_names(house)
+    return {names[room.id]: room.inside_point() for room in house.rooms}
+
+
 def where_the_car_is(house: House, position: Point2D) -> str:
     room = house.room_at(position)
     in_room = "" if room is None else f" in {room_names(house)[room.id]}"
@@ -59,6 +70,7 @@ def where_the_car_is(house: House, position: Point2D) -> str:
 
 def first_message(house: House, target_kind: str, start: Point2D, names: PlaceNames) -> str:
     rooms = room_names(house)
+    no_furniture = "(no furniture)" if house.items else "(furniture not known)"
     lines = [f"Find: {target_kind}", "", where_the_car_is(house, start), ""]
     lines.append("Rooms and furniture, with positions in metres (x, y):")
     for room_id, room_name in rooms.items():
@@ -68,7 +80,7 @@ def first_message(house: House, target_kind: str, start: Point2D, names: PlaceNa
             f"  {names.name(item.kind, item.position)} {xy(item.position)}" for item in furniture
         )
         if not furniture:
-            lines.append("  (no furniture)")
+            lines.append(f"  {no_furniture}")
     lines.extend(["", "Doors:"])
     lines.extend(f"{rooms[opening.room_a]} - {rooms[opening.room_b]}" for opening in house.openings)
     return "\n".join(lines)

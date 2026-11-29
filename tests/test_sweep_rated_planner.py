@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 from car_agent import FLOOR, K_M, PlaceNames, ScriptedModel, ToolCall
-from car_agent.prompt import first_message
+from car_agent.prompt import first_message, room_points
 from car_core import Point2D
 from car_evals import Trial, known_part
 from car_evals.cli import main as run_the_evals
@@ -27,15 +27,18 @@ def load_the_script() -> ModuleType:
     return script
 
 
-def scripted_rated_run(out: Path) -> dict[str, Any]:
-    house = next(read_houses(SAMPLE_FILE))
+def scripted_rated_run(
+    out: Path, house_file: Path = SAMPLE_FILE, condition: str = "furniture"
+) -> dict[str, Any]:
+    house = next(read_houses(house_file))
     names = PlaceNames()
     first_message(known_part(house), "Mug", Point2D(0.0, 0.0), names)
-    ratings = {name: (3 * index) % 11 for index, name in enumerate(names.names())}
+    rated = names.names() if condition == "furniture" else tuple(room_points(house))
+    ratings = {name: (3 * index) % 11 for index, name in enumerate(rated)}
     script = [[ToolCall("give_ratings", {"ratings": ratings})]] * TASKS
-    arguments = [str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", str(TASKS)]
+    arguments = [str(house_file), "--houses", "1", "--tasks-per-house", str(TASKS)]
     run_the_evals(
-        [*arguments, "--agent", "--design", "rated", "--out", str(out)],
+        [*arguments, "--condition", condition, "--agent", "--design", "rated", "--out", str(out)],
         lambda _: ScriptedModel(script),
     )
     return json.loads(out.read_text(encoding="utf-8"))
@@ -45,12 +48,16 @@ def trail_of(trial: Trial) -> list[list[float]]:
     return [[round(point.x, 3), round(point.y, 3)] for point in trial.trail]
 
 
+@pytest.mark.parametrize(("house_number", "condition"), [(0, "furniture"), (1, "rooms")])
 def test_a_replay_with_the_k_and_floor_of_the_run_drives_the_trail_of_the_run(
-    tmp_path: Path,
+    tmp_path: Path, house_number: int, condition: str
 ) -> None:
+    house_file = tmp_path / "house.jsonl"
+    sample_lines = SAMPLE_FILE.read_text(encoding="utf-8").splitlines(keepends=True)
+    house_file.write_text(sample_lines[house_number], encoding="utf-8")
     script = load_the_script()
-    results = scripted_rated_run(tmp_path / "results.json")
-    houses = script.read_the_houses(SAMPLE_FILE, results)
+    results = scripted_rated_run(tmp_path / "results.json", house_file, condition)
+    houses = script.read_the_houses(house_file, results)
     the_run = script.Setting("the run", FLOOR, K_M)
     distance_only = script.Setting("distance only", FLOOR, K_M, use_ratings=False)
 

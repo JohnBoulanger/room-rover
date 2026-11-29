@@ -12,6 +12,7 @@ from car_agent import FLOOR, K_M, ScriptedModel, ToolCall, rated_search
 from car_core import Car, House, Point2D
 from car_evals import (
     RATED_AGENT,
+    Condition,
     Entrant,
     HomeMap,
     Report,
@@ -100,13 +101,14 @@ def read_the_houses(house_file: Path, results: Record) -> list[House]:
 
 def replays(results: Record, houses: Sequence[House], settings: Sequence[Setting]) -> list[Trial]:
     trials: list[Trial] = []
+    condition = Condition(results.get("condition", Condition.FURNITURE))
     for record in rated_records(results):
         ratings = recorded_ratings(record["model_use"]["transcript"])
         if ratings is None:
             continue
         task = task_of(record)
         entrants = [replay(setting, ratings) for setting in settings]
-        trials.extend(run_task(task, houses[task.house_index], entrants))
+        trials.extend(run_task(task, houses[task.house_index], entrants, condition=condition))
     return trials
 
 

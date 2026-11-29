@@ -3,8 +3,8 @@ from dataclasses import dataclass
 from car_core import Car, Detection, House, NavStatus, Point2D, Pose2D
 from strands import tool  # pyright: ignore[reportUnknownVariableType]
 
-from car_agent.names import PlaceNames
-from car_agent.prompt import where_the_car_is
+from car_agent.names import PlaceNames, name_key
+from car_agent.prompt import room_points, where_the_car_is
 
 NAV_TIMEOUT_S = 600.0
 ENDED = "Recorded. The search has ended."
@@ -34,6 +34,7 @@ class SearchTools:
         self._car = car
         self._house = house
         self._names = names
+        self._rooms = room_points(house)
         self._seen: set[Detection] = set()
         self.outcome: Outcome = None
 
@@ -42,25 +43,31 @@ class SearchTools:
             msg = "The search has ended."
             raise ValueError(msg)
 
+    def _place(self, place: str) -> Point2D | None:
+        thing = self._names.thing(place)
+        if thing is not None:
+            return thing.position
+        rooms = {name_key(name): point for name, point in self._rooms.items()}
+        return rooms.get(name_key(place))
+
     @tool
     def go_to(self, place: str) -> str:
         """Drive the car to a named place and stop next to it.
 
-        Use it to reach a piece of furniture before you look there. The result says if the car
-        arrived, where the car is now, and how long the drive took.
+        Use it to reach a room or a piece of furniture before you look there. The result says if
+        the car arrived, where the car is now, and how long the drive took.
 
         Args:
-            place: The name of a place, exactly as the first message or a look gave it, such as
-                Sofa_1.
+            place: The name of a room or a place, exactly as the first message or a look gave it,
+                such as Kitchen_1 or Sofa_1.
         """
         self._check_searching()
-        goal = self._names.thing(place)
+        goal = self._place(place)
         if goal is None:
-            msg = (
-                f"No place has the name {place!r}. Known places: {', '.join(self._names.names())}."
-            )
+            known = [*self._rooms, *self._names.names()]
+            msg = f"No place has the name {place!r}. Known places: {', '.join(known)}."
             raise ValueError(msg)
-        result = self._car.go_to(Pose2D(goal.position.x, goal.position.y), timeout_s=NAV_TIMEOUT_S)
+        result = self._car.go_to(Pose2D(goal.x, goal.y), timeout_s=NAV_TIMEOUT_S)
         here = Point2D(result.final_pose.x, result.final_pose.y)
         return (
             f"{_DRIVE_TEXT[result.status].format(place=place.strip())} "
@@ -71,7 +78,8 @@ class SearchTools:
     def look_around(self) -> str:
         """Turn the car one full circle and list the things that it sees.
 
-        Use it after each drive. The car sees things within about 1.5 m that no wall hides. The
+        Use it after each drive. The car sees each thing on the floor of the room that it is in,
+        such as the furniture, and the small things within about 1.5 m that no wall hides. The
         result gives the name of each thing, such as Laptop_1. Use these names with go_to and
         report_found.
         """

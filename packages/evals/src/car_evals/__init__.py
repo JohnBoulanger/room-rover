@@ -22,7 +22,6 @@ from car_evals.runner import (
     summarise,
 )
 from car_evals.tasks import (
-    FURNITURE_KINDS,
     Condition,
     SearchTask,
     TaskKind,
@@ -41,7 +40,6 @@ __all__ = [
     "BASELINES",
     "DESIGNS",
     "FOUND_TOLERANCE",
-    "FURNITURE_KINDS",
     "MODEL_AGENT",
     "PRICES",
     "RATED_AGENT",

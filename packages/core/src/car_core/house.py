@@ -2,6 +2,29 @@ from dataclasses import dataclass
 
 from car_core.geometry import Metres, Point2D, step_crosses_segment
 
+FURNITURE_KINDS = frozenset(
+    {
+        "ArmChair",
+        "Bed",
+        "Box",
+        "Chair",
+        "CoffeeTable",
+        "CounterTop",
+        "Desk",
+        "DiningTable",
+        "Dresser",
+        "Fridge",
+        "GarbageCan",
+        "Ottoman",
+        "ShelvingUnit",
+        "SideTable",
+        "Sink",
+        "Sofa",
+        "TVStand",
+        "Toilet",
+    }
+)
+
 
 @dataclass(frozen=True, slots=True)
 class Room:

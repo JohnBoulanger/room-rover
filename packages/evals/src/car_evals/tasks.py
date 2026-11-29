@@ -3,31 +3,9 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
-from car_core import House, Item, Metres, Point2D
+from car_core import FURNITURE_KINDS, House, Item, Metres, Point2D
 from car_sim import DEFAULT_SIGHT_RANGE, NavGrid, is_in_sight, items_in_the_open
 
-FURNITURE_KINDS = frozenset(
-    {
-        "ArmChair",
-        "Bed",
-        "Box",
-        "Chair",
-        "CoffeeTable",
-        "CounterTop",
-        "Desk",
-        "DiningTable",
-        "Dresser",
-        "Fridge",
-        "GarbageCan",
-        "Ottoman",
-        "ShelvingUnit",
-        "SideTable",
-        "Sink",
-        "Sofa",
-        "TVStand",
-        "Toilet",
-    }
-)
 MAX_SEED = 2**32
 
 

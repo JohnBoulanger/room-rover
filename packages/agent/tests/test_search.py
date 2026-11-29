@@ -18,7 +18,7 @@ from car_agent import (
     rated_search,
     search,
 )
-from car_core import Car, Detection, House, NavResult, NavStatus, Point2D, Pose2D
+from car_core import FURNITURE_KINDS, Car, Detection, House, NavResult, NavStatus, Point2D, Pose2D
 from car_sim import HouseWorld, read_houses
 from strands.models import BedrockModel
 from strands.types.content import Message, Messages
@@ -53,6 +53,11 @@ def known_map() -> House:
         item for item in house.items if item.holder_id is None and item.kind in MAP_KINDS
     )
     return House(house.rooms, house.openings, furniture)
+
+
+def rooms_map() -> House:
+    house = full_house()
+    return House(house.rooms, house.openings, ())
 
 
 def coffee_machine() -> Detection:
@@ -186,7 +191,7 @@ def test_the_model_gets_the_system_prompt_the_first_message_and_the_four_tools()
         "dict[str, dict[str, str]]", specs["go_to"]["inputSchema"]["json"]["properties"]
     )
     assert properties["place"]["description"].startswith(
-        "The name of a place, exactly as the first message"
+        "The name of a room or a place, exactly as the first message"
     )
 
 
@@ -299,7 +304,10 @@ def test_an_unknown_place_lists_the_known_places_and_the_car_stays() -> None:
 
     status, text = result_texts(result.transcript)[0]
     assert status == "error"
-    assert text.startswith("Error: No place has the name 'Garage'. Known places: DiningTable_1,")
+    assert text.startswith(
+        "Error: No place has the name 'Garage'. Known places: Kitchen_1, LivingRoom_1, "
+        "LivingRoom_2, Bathroom_1, Bedroom_1, Bedroom_2, Bedroom_3, DiningTable_1,"
+    )
     assert text.endswith("Bed_3, Dresser_3.")
     assert world.distance_driven == 0.0
 
@@ -320,6 +328,45 @@ def test_a_drive_that_fails_says_so_and_says_where_the_car_is(status: NavStatus,
         f"{text} The car is at (9.38, 6.62) in Bedroom_1. The drive took 600 s.",
     )
     assert look == ("success", "The car sees nothing here.")
+
+
+def test_with_rooms_only_the_first_message_says_that_the_furniture_is_not_known() -> None:
+    model = ScriptedModel(["I stop."])
+
+    search(HouseWorld(full_house(), START), rooms_map(), "CoffeeMachine", model)
+
+    text = model.requests[0].messages[0]["content"][0].get("text", "")
+    assert model.requests[0].system_prompt == SYSTEM_PROMPT
+    assert "\nKitchen_1\n  (furniture not known)\nLivingRoom_1\n  (furniture not known)\n" in text
+    assert text.count("(furniture not known)") == len(full_house().rooms)
+    assert text.endswith("\nKitchen_1 - Bedroom_1\nKitchen_1 - LivingRoom_1")
+
+
+def test_with_rooms_only_the_car_drives_into_a_room_and_then_to_furniture_that_a_look_named() -> (
+    None
+):
+    world = HouseWorld(full_house(), START)
+    script: list[Turn] = [
+        [go_to("Kitchen_1")],
+        [LOOK],
+        [go_to("CounterTop_1")],
+        [LOOK],
+        [report_found("CoffeeMachine_1")],
+    ]
+
+    result = search(world, rooms_map(), "CoffeeMachine", ScriptedModel(script))
+
+    drive, room_look, *_ = result_texts(result.transcript)
+    kitchen = full_house().rooms[0]
+    assert drive == (
+        "success",
+        "Arrived at Kitchen_1. The car is at (6.38, 7.38) in Kitchen_1. The drive took 17 s.",
+    )
+    assert world.trail[world.look_steps[0]].distance_to(kitchen.inside_point()) < 0.25
+    assert "CounterTop_1" in room_look[1]
+    assert "CoffeeMachine_1" not in room_look[1]
+    assert result.found == coffee_machine()
+    assert world.pose() == COUNTER_STOP
 
 
 def test_a_look_counts_one_thing_in_the_singular() -> None:
@@ -525,7 +572,7 @@ def test_an_unknown_name_and_a_rating_above_10_are_tool_errors_that_the_model_ca
 
     (unknown_status, unknown), too_high, recorded = result_texts(result.transcript)
     assert unknown_status == "error"
-    assert unknown.startswith("Error: No furniture has the name 'Garage'. Known furniture: ")
+    assert unknown.startswith("Error: Nothing to rate has the name 'Garage'. Names to rate: ")
     assert too_high == (
         "error",
         "Error: The rating of CounterTop_1 must be a whole number from 0 to 10, got 11.",
@@ -578,6 +625,80 @@ def test_a_rating_call_with_no_ratings_ends_the_search_before_any_drive(
     assert result.found is None
     assert world.distance_driven == 0.0
     assert world.look_steps == []
+
+
+def test_with_rooms_only_a_rated_search_rates_the_rooms_and_searches_the_best_room_first() -> None:
+    world = HouseWorld(full_house(), START)
+    model = ScriptedModel([[give_ratings({"Kitchen_1": 10})]])
+
+    result = rated_search(world, rooms_map(), "CoffeeMachine", model)
+
+    looked_from = [world.trail[step] for step in world.look_steps]
+    kitchen = full_house().rooms[0]
+    assert model.requests[0].system_prompt == RATING_PROMPT
+    assert result.found == coffee_machine()
+    assert result.stop is Stop.FOUND
+    assert result.model_calls == 1
+    assert looked_from[1].distance_to(kitchen.inside_point()) < 0.25
+    assert all(full_house().room_at(point) == kitchen for point in looked_from[1:])
+    assert world.pose() == COUNTER_STOP
+
+
+class GoalRecorder(HouseWorld):
+    def __init__(self, house: House, start: Point2D) -> None:
+        super().__init__(house, start)
+        self.goals: list[Point2D] = []
+
+    def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult:
+        self.goals.append(Point2D(goal.x, goal.y))
+        return super().go_to(goal, timeout_s=timeout_s)
+
+
+def test_with_rooms_only_a_rated_search_visits_each_room_and_only_its_furniture() -> None:
+    house = full_house()
+    world = GoalRecorder(house, START)
+
+    result = rated_search(world, rooms_map(), "Spaceship", ScriptedModel([[give_ratings({})]]))
+
+    room_points = {room.inside_point() for room in house.rooms}
+    furniture = {
+        item.position
+        for item in house.items
+        if item.holder_id is None and item.kind in FURNITURE_KINDS
+    }
+    assert result.stop is Stop.GAVE_UP
+    assert room_points <= set(world.goals)
+    assert set(world.goals) <= room_points | furniture
+    assert len(world.goals) == len(set(world.goals))
+
+
+def test_with_rooms_only_a_rated_search_visits_furniture_only_in_the_room_where_it_stands() -> None:
+    bed_2 = next(item for item in known_map().items if item.kind == "Bed" and item.position.x > 16)
+    car = CountingCar(NavStatus.ARRIVED, (Detection("Bed", bed_2.position),))
+
+    result = rated_search(car, rooms_map(), "Spaceship", ScriptedModel([[give_ratings({})]]))
+
+    bed_goal = Pose2D(bed_2.position.x, bed_2.position.y)
+    assert result.stop is Stop.GAVE_UP
+    assert car.goals.count(bed_goal) == 1
+    assert len(car.goals) == len(full_house().rooms) + 1
+
+
+def test_with_rooms_only_the_model_rates_room_names_and_a_furniture_name_is_an_error() -> None:
+    script: list[Turn] = [[give_ratings({"Bed_1": 5})], [give_ratings({" kitchen_1 ": 9})]]
+
+    result = rated_search(
+        HouseWorld(full_house(), START), rooms_map(), "CoffeeMachine", ScriptedModel(script)
+    )
+
+    assert result_texts(result.transcript)[0] == (
+        "error",
+        (
+            "Error: Nothing to rate has the name 'Bed_1'. Names to rate: Kitchen_1, "
+            "LivingRoom_1, LivingRoom_2, Bathroom_1, Bedroom_1, Bedroom_2, Bedroom_3."
+        ),
+    )
+    assert result.stop is Stop.FOUND
 
 
 class CountingCar:
