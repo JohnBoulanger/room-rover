@@ -50,6 +50,7 @@ def model_entrant(
 class Trial:
     task: SearchTask
     searcher: str
+    repeat: int
     outcome: Outcome
     shortest_path_m: Metres
     path_m: Metres
@@ -71,6 +72,7 @@ class Summary:
     searcher: str
     trials: int
     success_rate: float
+    pass_k: float
     spl: float
     false_find_rate: float
     mean_path_m: Metres
@@ -86,7 +88,9 @@ def searcher_rng(task: SearchTask) -> random.Random:
     return random.Random(f"searcher {task.seed}")
 
 
-def run_task(task: SearchTask, house: House, entrants: Iterable[Entrant]) -> tuple[Trial, ...]:
+def run_task(
+    task: SearchTask, house: House, entrants: Iterable[Entrant], trials: int = 1
+) -> tuple[Trial, ...]:
     full_map = HomeMap(house, NavGrid(house))
     known_map = HomeMap(known_part(house), NavGrid(known_part(house)))
     shortest = goal_of_valid_task(task, house, full_map.grid)
@@ -96,39 +100,54 @@ def run_task(task: SearchTask, house: House, entrants: Iterable[Entrant]) -> tup
             f"got a {task.target_kind} in house {task.house_index}."
         )
         raise ValueError(msg)
-    trials: list[Trial] = []
+    graded: list[Trial] = []
     for entrant in entrants:
-        world = HouseWorld(house, task.start)
         home = full_map if entrant.knows_every_item else known_map
-        report = entrant.search(world, home, task.target_kind, searcher_rng(task))
-        looked_from = [world.trail[step] for step in world.look_steps]
-        trials.append(
-            Trial(
-                task=task,
-                searcher=entrant.name,
-                outcome=grade(report, task.target_kind, house, looked_from),
-                shortest_path_m=shortest.path_m,
-                path_m=world.distance_driven,
-                sim_time_s=world.clock.now(),
-                looks=len(world.look_steps),
-                trail=tuple(world.trail),
-                look_steps=tuple(world.look_steps),
-                model_use=report.model_use,
+        rng = searcher_rng(task)
+        for repeat in range(trials):
+            world = HouseWorld(house, task.start)
+            report = entrant.search(world, home, task.target_kind, rng)
+            looked_from = [world.trail[step] for step in world.look_steps]
+            graded.append(
+                Trial(
+                    task=task,
+                    searcher=entrant.name,
+                    repeat=repeat,
+                    outcome=grade(report, task.target_kind, house, looked_from),
+                    shortest_path_m=shortest.path_m,
+                    path_m=world.distance_driven,
+                    sim_time_s=world.clock.now(),
+                    looks=len(world.look_steps),
+                    trail=tuple(world.trail),
+                    look_steps=tuple(world.look_steps),
+                    model_use=report.model_use,
+                )
             )
-        )
-    return tuple(trials)
+    return tuple(graded)
 
 
 def run_tasks(
-    tasks: Iterable[SearchTask], houses: Sequence[House], entrants: Sequence[Entrant]
+    tasks: Iterable[SearchTask],
+    houses: Sequence[House],
+    entrants: Sequence[Entrant],
+    trials: int = 1,
 ) -> tuple[Trial, ...]:
     return tuple(
-        trial for task in tasks for trial in run_task(task, houses[task.house_index], entrants)
+        trial
+        for task in tasks
+        for trial in run_task(task, houses[task.house_index], entrants, trials)
     )
 
 
 def _model_mean(group: Sequence[Trial], value: Callable[[ModelUse], float]) -> float:
     return fmean(0.0 if trial.model_use is None else value(trial.model_use) for trial in group)
+
+
+def _pass_k(group: Sequence[Trial]) -> float:
+    successes_by_task: dict[SearchTask, list[bool]] = {}
+    for trial in group:
+        successes_by_task.setdefault(trial.task, []).append(trial.outcome is Outcome.SUCCESS)
+    return fmean(all(successes) for successes in successes_by_task.values())
 
 
 def summarise(trials: Sequence[Trial]) -> tuple[Summary, ...]:
@@ -140,6 +159,7 @@ def summarise(trials: Sequence[Trial]) -> tuple[Summary, ...]:
             searcher=searcher,
             trials=len(group),
             success_rate=fmean(trial.outcome is Outcome.SUCCESS for trial in group),
+            pass_k=_pass_k(group),
             spl=fmean(trial.spl for trial in group),
             false_find_rate=fmean(trial.outcome is Outcome.FALSE_FIND for trial in group),
             mean_path_m=fmean(trial.path_m for trial in group),

@@ -19,11 +19,12 @@ def test_the_command_prints_one_row_for_each_baseline(
     main([str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1"])
 
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == "2 tasks in 2 houses"
+    assert lines[0] == "2 tasks in 2 houses, 1 trials for each task"
     assert lines[1].split() == [
         "searcher",
         "trials",
         "success",
+        "pass^k",
         "SPL",
         "false",
         "find",
@@ -41,7 +42,7 @@ def test_the_command_prints_one_row_for_each_baseline(
         "$",
     ]
     assert [line[:20].strip() for line in lines[2:]] == BASELINE_NAMES
-    assert lines[4].split()[2:6] == ["2", "100.0%", "1.000", "0.0%"]
+    assert lines[4].split()[2:7] == ["2", "100.0%", "100.0%", "1.000", "0.0%"]
     assert lines[4].split()[-4:] == ["0.0", "0", "0", "0.0000"]
 
 
@@ -53,10 +54,11 @@ def test_the_command_writes_each_trial_with_its_trail(
     main([str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "2", "--out", str(out)])
 
     result = json.loads(out.read_text(encoding="utf-8"))
-    assert capsys.readouterr().out.startswith("2 tasks in 1 houses\n")
+    assert capsys.readouterr().out.startswith("2 tasks in 1 houses, 1 trials for each task\n")
     assert [summary["searcher"] for summary in result["summaries"]] == BASELINE_NAMES
     assert len(result["trials"]) == 2 * len(BASELINE_NAMES)
     for trial in result["trials"]:
+        assert trial["repeat"] == 0
         assert trial["house_index"] == 0
         assert trial["kind"] == "find_one"
         assert trial["outcome"] == "success"
@@ -75,7 +77,7 @@ def test_the_package_runs_as_a_module(
 
     runpy.run_module("car_evals", run_name="__main__")
 
-    assert capsys.readouterr().out.startswith("1 tasks in 1 houses\n")
+    assert capsys.readouterr().out.startswith("1 tasks in 1 houses, 1 trials for each task\n")
 
 
 class ModelMaker:
@@ -102,8 +104,8 @@ def test_the_agent_option_adds_the_model_agent_and_writes_what_the_model_used(
     lines = capsys.readouterr().out.splitlines()
     assert make_model.asked_for == ["global.anthropic.claude-haiku-5-5"]
     assert lines[0] == (
-        "Model agent: global.anthropic.claude-haiku-5-5. Cost bound: 2 tasks x 400000 tokens "
-        "at the output price of US$0.5 for each million tokens = US$0.40."
+        "Model agent: global.anthropic.claude-haiku-5-5. Cost bound: 2 tasks x 1 trials x "
+        "400000 tokens at the output price of US$0.5 for each million tokens = US$0.40."
     )
     assert lines[-1].split()[:4] == ["model", "agent", "2", "0.0%"]
     assert lines[-1].split()[-4:-1] == ["1.0", "1000", "100"]
@@ -145,6 +147,7 @@ def test_model_errors_are_counted_after_the_table_and_written_with_each_trial(
 
 
 ONE_TASK_WITH_THE_AGENT = [str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "1", "--agent"]
+TWO_TASKS_WITH_THE_AGENT = [str(SAMPLE_FILE), "--houses", "2", "--tasks-per-house", "1", "--agent"]
 
 
 def test_the_show_option_prints_each_message_of_the_model_agent_before_the_table(
@@ -153,7 +156,7 @@ def test_the_show_option_prints_each_message_of_the_model_agent_before_the_table
     main([*ONE_TASK_WITH_THE_AGENT, "--show"], ModelMaker(tasks=1))
 
     lines = capsys.readouterr().out.splitlines()
-    table_start = lines.index("1 tasks in 1 houses")
+    table_start = lines.index("1 tasks in 1 houses, 1 trials for each task")
     shown = [line for line in lines[:table_start] if line.startswith("[")]
     assert shown[0].startswith("[user] Find: ")
     assert shown[-3:] == [
@@ -236,4 +239,67 @@ def test_a_model_with_no_known_price_is_an_error(capsys: pytest.CaptureFixture[s
 def test_max_tasks_keeps_only_the_first_tasks(capsys: pytest.CaptureFixture[str]) -> None:
     main([str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "3", "--max-tasks", "2"])
 
-    assert capsys.readouterr().out.startswith("2 tasks in 1 houses\n")
+    assert capsys.readouterr().out.startswith("2 tasks in 1 houses, 1 trials for each task\n")
+
+
+def test_the_trials_option_runs_each_task_that_many_times(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+
+    main(
+        [
+            str(SAMPLE_FILE),
+            "--houses",
+            "2",
+            "--tasks-per-house",
+            "1",
+            "--trials",
+            "2",
+            "--out",
+            str(out),
+        ]
+    )
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "2 tasks in 2 houses, 2 trials for each task"
+    assert [line[20:].split()[0] for line in lines[2:]] == ["4", "4", "4"]
+    result = json.loads(out.read_text(encoding="utf-8"))
+    repeats = [(trial["searcher"], trial["seed"], trial["repeat"]) for trial in result["trials"]]
+    assert len(set(repeats)) == len(repeats) == 2 * 2 * len(BASELINE_NAMES)
+    assert {repeat for _, _, repeat in repeats} == {0, 1}
+
+
+def test_the_trials_option_multiplies_the_cost_bound(capsys: pytest.CaptureFixture[str]) -> None:
+    make_model = ModelMaker(tasks=4)
+
+    with pytest.raises(SystemExit):
+        main([*TWO_TASKS_WITH_THE_AGENT, "--trials", "2", "--max-cost", "0.79"], make_model)
+
+    output = capsys.readouterr()
+    assert "Cost bound: 2 tasks x 2 trials x 400000 tokens" in output.out
+    assert "= US$0.80." in output.out
+    assert "the cost bound US$0.80 is above --max-cost US$0.79" in output.err
+    assert make_model.asked_for == []
+
+
+def test_the_trials_option_runs_the_model_agent_on_each_repeat(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main([*TWO_TASKS_WITH_THE_AGENT, "--trials", "2"], ModelMaker(tasks=4))
+
+    assert capsys.readouterr().out.splitlines()[-1].split()[:5] == [
+        "model",
+        "agent",
+        "4",
+        "0.0%",
+        "0.0%",
+    ]
+
+
+@pytest.mark.parametrize("trials", ["0", "-1"])
+def test_fewer_than_one_trial_is_an_error(trials: str, capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit):
+        main([str(SAMPLE_FILE), "--houses", "1", "--trials", trials])
+
+    assert "the number of trials must be 1 or more" in capsys.readouterr().err

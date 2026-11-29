@@ -451,10 +451,11 @@ def test_run_tasks_takes_the_house_of_each_task_by_its_index() -> None:
     assert all(trial.outcome is Outcome.SUCCESS for trial in trials)
 
 
-def trial(searcher: str, outcome: Outcome, path_m: float, looks: int) -> Trial:
+def trial(searcher: str, outcome: Outcome, path_m: float, looks: int, seed: int = 1) -> Trial:
     return Trial(
-        task=task(KITCHEN_CORNER, "RemoteControl"),
+        task=task(KITCHEN_CORNER, "RemoteControl", seed),
         searcher=searcher,
+        repeat=0,
         outcome=outcome,
         shortest_path_m=2.0,
         path_m=path_m,
@@ -491,3 +492,54 @@ def test_summarise_gives_the_rates_and_the_means_for_each_searcher_in_order() ->
     assert slow.mean_sim_time_s == pytest.approx(5.0 / SPEED_MPS)
     assert slow.mean_looks == pytest.approx(3.0)
     assert (fast.searcher, fast.trials, fast.spl) == ("fast", 1, pytest.approx(1.0))
+
+
+def test_pass_k_is_the_share_of_tasks_where_each_trial_of_a_searcher_succeeds() -> None:
+    task_a = [Outcome.SUCCESS, Outcome.SUCCESS, Outcome.FALSE_FIND]
+    task_b = [Outcome.SUCCESS, Outcome.SUCCESS, Outcome.SUCCESS]
+    trials = [
+        trial("a", outcome, path_m=2.0, looks=1, seed=seed)
+        for seed, outcomes in ((1, task_a), (2, task_b))
+        for outcome in outcomes
+    ]
+
+    (summary,) = summarise(trials)
+
+    assert summary.trials == 6
+    assert summary.pass_k == pytest.approx(0.5)
+    assert summary.success_rate == pytest.approx(5 / 6)
+
+
+def test_run_task_repeats_each_entrant_and_the_first_repeat_is_the_single_trial() -> None:
+    search_task = task(KITCHEN_CORNER, "RemoteControl")
+
+    single = run_task(search_task, HOUSE, BASELINES)
+    repeated = run_task(search_task, HOUSE, BASELINES, trials=3)
+
+    assert [(trial.searcher, trial.repeat) for trial in repeated] == [
+        (entrant.name, repeat) for entrant in BASELINES for repeat in range(3)
+    ]
+    assert [trial for trial in repeated if trial.repeat == 0] == list(single)
+
+
+def test_each_repeat_draws_new_numbers_from_the_random_numbers_of_the_task() -> None:
+    drawn: list[float] = []
+
+    def draw_a_number(_car: Car, _home: HomeMap, _kind: str, rng: random.Random) -> Report:
+        drawn.append(rng.random())
+        return Report(found=None)
+
+    search_task = task(KITCHEN_CORNER, "RemoteControl", seed=42)
+
+    run_task(search_task, HOUSE, (Entrant("draw", draw_a_number),), trials=3)
+
+    assert len(set(drawn)) == 3
+    assert drawn[0] == searcher_rng(search_task).random()
+
+
+def test_run_tasks_gives_the_trials_of_each_task_to_each_entrant() -> None:
+    tasks = [task(KITCHEN_CORNER, "RemoteControl", seed) for seed in (1, 2)]
+
+    trials = run_tasks(tasks, (HOUSE,), BASELINES, trials=2)
+
+    assert len(trials) == 2 * len(BASELINES) * 2

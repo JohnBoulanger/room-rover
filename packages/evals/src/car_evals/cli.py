@@ -25,14 +25,14 @@ DEFAULT_MAX_COST_USD = 10.0
 
 def table(summaries: Sequence[Summary]) -> str:
     header = (
-        f"{'searcher':<20} {'trials':>6} {'success':>8} {'SPL':>6} {'false find':>10} "
-        f"{'path m':>8} {'time s':>8} {'looks':>6} {'calls':>6} {'tokens in':>10} "
-        f"{'tokens out':>10} {'cost $':>8}"
+        f"{'searcher':<20} {'trials':>6} {'success':>8} {'pass^k':>7} {'SPL':>6} "
+        f"{'false find':>10} {'path m':>8} {'time s':>8} {'looks':>6} {'calls':>6} "
+        f"{'tokens in':>10} {'tokens out':>10} {'cost $':>8}"
     )
     rows = [
         f"{summary.searcher:<20} {summary.trials:>6} {summary.success_rate:>8.1%} "
-        f"{summary.spl:>6.3f} {summary.false_find_rate:>10.1%} {summary.mean_path_m:>8.1f} "
-        f"{summary.mean_sim_time_s:>8.1f} {summary.mean_looks:>6.1f} "
+        f"{summary.pass_k:>7.1%} {summary.spl:>6.3f} {summary.false_find_rate:>10.1%} "
+        f"{summary.mean_path_m:>8.1f} {summary.mean_sim_time_s:>8.1f} {summary.mean_looks:>6.1f} "
         f"{summary.mean_model_calls:>6.1f} {summary.mean_input_tokens:>10.0f} "
         f"{summary.mean_output_tokens:>10.0f} {summary.mean_cost_usd:>8.4f}"
         for summary in summaries
@@ -74,6 +74,7 @@ def trial_record(trial: Trial) -> dict[str, object]:
         "kind": trial.task.kind.value,
         "seed": trial.task.seed,
         "searcher": trial.searcher,
+        "repeat": trial.repeat,
         "outcome": trial.outcome.value,
         "shortest_path_m": trial.shortest_path_m,
         "path_m": trial.path_m,
@@ -99,6 +100,14 @@ def show_message(message: Message) -> None:
     sys.stdout.flush()
 
 
+def trial_count(text: str) -> int:
+    count = int(text)
+    if count < 1:
+        msg = f"the number of trials must be 1 or more, got {count}"
+        raise argparse.ArgumentTypeError(msg)
+    return count
+
+
 def main(
     arguments: Sequence[str] | None = None, make_model: Callable[[str], Model] = bedrock_model
 ) -> None:
@@ -110,6 +119,9 @@ def main(
     parser.add_argument("--tasks-per-house", type=int, default=3)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--max-tasks", type=int, help="keep only the first N tasks")
+    parser.add_argument(
+        "--trials", type=trial_count, default=1, help="run each task this many times"
+    )
     parser.add_argument(
         "--agent",
         metavar="MODEL_ID",
@@ -141,12 +153,12 @@ def main(
             price = price_of(options.agent)
         except ValueError as error:
             parser.error(str(error))
-        cost_bound = len(tasks) * MAX_TOTAL_TOKENS * price.output_usd
+        cost_bound = len(tasks) * options.trials * MAX_TOTAL_TOKENS * price.output_usd
         cost_bound /= TOKENS_PER_PRICE_UNIT
         sys.stdout.write(
             f"Model agent: {options.agent}. Cost bound: {len(tasks)} tasks x "
-            f"{MAX_TOTAL_TOKENS} tokens at the output price of US${price.output_usd} for each "
-            f"million tokens = US${cost_bound:.2f}.\n"
+            f"{options.trials} trials x {MAX_TOTAL_TOKENS} tokens at the output price of "
+            f"US${price.output_usd} for each million tokens = US${cost_bound:.2f}.\n"
         )
         if cost_bound > options.max_cost:
             parser.error(
@@ -163,9 +175,12 @@ def main(
         if region is not None:
             sys.stdout.write(f"Amazon Bedrock Region: {region}.\n")
         entrants.append(model_entrant(model, price, DEFAULT_LIMITS, on_message))
-    trials = run_tasks(tasks, houses, entrants)
+    trials = run_tasks(tasks, houses, entrants, options.trials)
     summaries = summarise(trials)
-    sys.stdout.write(f"{len(tasks)} tasks in {len(houses)} houses\n{table(summaries)}\n")
+    sys.stdout.write(
+        f"{len(tasks)} tasks in {len(houses)} houses, {options.trials} trials for each task\n"
+        f"{table(summaries)}\n"
+    )
     sys.stdout.write(error_line(trials))
     if options.out is not None:
         result = {
