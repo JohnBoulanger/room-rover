@@ -2,6 +2,20 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-28 A search with rooms only, and failures in the simulator
+
+- New: a look now returns each piece of furniture in the room of the car, at any distance. Small objects keep the 1.5 m rule. A new condition, `--condition rooms`, gives the car the rooms and the doors but no furniture. Both designs and the two simple baselines work in both conditions. With the furniture list, the baselines give the same numbers as before.
+- Review: a fresh review subagent found no false success and no endless loop. It found that the rated design forgot furniture that an earlier look had seen up close, and drove back to it. I fixed it, and a test now fails without the fix.
+- Run: both designs in both conditions on the first 20 training tasks, 3 trials each, Claude Haiku 4.5. With the furniture list: loop design 59 of 60 found, SPL 0.508, US$0.0200 for each trial; rated design 60 of 60, SPL 0.551, US$0.0034. With rooms only: loop design 58 of 60, SPL 0.491, US$0.0199; rated design 60 of 60, SPL 0.422, US$0.0021. Nearest room first got 0.297 and 0.213.
+- Result: without the furniture list, the loop design kept its SPL (−0.016, 95% interval −0.054 to +0.023), and the rated design lost it (−0.129, interval −0.219 to −0.041). The rated design rates only rooms, and in a room it visits the furniture nearest first.
+- Failure: the loop design gave up 3 times on one task, the paper towel roll in house 1. It drove to each room by name, looked from the middle, and never drove to the furniture. A look from the middle of a room sees small things only within 1.5 m. This happened once also with the furniture list, because `go_to` now accepts room names. The loop design with the furniture list fell from 0.548 to 0.508 (interval −0.094 to +0.003).
+- Failure: my budget script read the cost of the first run as "1.1944." with a period, so it stopped after one run. I fixed the pattern and ran the other three.
+- New: failures in the simulator, off by default, with `--faults`: a drive can be blocked one time or stop halfway, and a look can miss the target or report a false one. With failures off, every number on the sample file is the same. A phantom keeps 1.0 m from each real target, because the first version could put a phantom on the furniture of the real target, and the grader would call that a success.
+- Cost: US$2.73 for the four runs. Total of the new US$10: US$3.26.
+- Not done: the eval with failures on.
+
+![SPL of the two baselines and the two designs, with the furniture list and with rooms only, and the cost for each trial](images/rooms-only-eval.png)
+
 ## 2026-11-28 The model rates the furniture once, and code chooses each drive
 
 - New: a second design, the rated agent (decision 0028). One model call rates each piece of furniture from 0 to 10 for the target. Then code chooses each drive by (rating + 0.5) / (distance + 1 m) and looks after each drive, until a look returns the target. `--design rated` runs it, and `uv run poe sweep` replays the recorded ratings with other planner values, with no model.

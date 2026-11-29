@@ -74,4 +74,17 @@ A guest in a home knows only the rooms. The guest walks into a likely room, look
 
 ## What the eval shows
 
-The coordinator adds the measurement after the run.
+Both designs ran in both conditions on the first 20 training tasks, with 3 trials for each task and Claude Haiku 4.5, at commit a5ef598.
+
+| Searcher | Furniture: success | Furniture: SPL | Rooms only: success | Rooms only: SPL | Cost for each trial, furniture / rooms |
+| --- | --- | --- | --- | --- | --- |
+| Random room order | 60 of 60 | 0.363 | 60 of 60 | 0.291 | none |
+| Nearest room first | 60 of 60 | 0.297 | 60 of 60 | 0.213 | none |
+| Loop design | 59 of 60 | 0.508 | 58 of 60 | 0.491 | US$0.0200 / US$0.0199 |
+| Rated design | 60 of 60 | 0.551 | 60 of 60 | 0.422 | US$0.0034 / US$0.0021 |
+
+- Without the furniture list, the loop design kept its SPL: −0.016 task by task, with a 95% bootstrap interval of −0.054 to +0.023. The rated design lost: −0.129, with an interval of −0.219 to −0.041. It rates only rooms, and in a room it visits the furniture nearest first, with no sense of where the object is likely.
+- With rooms only, the rated design minus the loop design is −0.070 (interval −0.192 to +0.054). With the furniture list, it is +0.043 (interval −0.006 to +0.096).
+- The loop design failed on one task: find the paper towel roll in house 1. In 2 of 3 trials with rooms only and in 1 of 3 trials with the furniture list, it drove to each room by name, looked from the room point, never drove to the furniture, and gave up after 20 model calls and 86.7 m. A look from the room point sees small things only within 1.5 m. With the furniture list, this happened because `go_to` now accepts a room name.
+- The loop design with the furniture list fell from 0.548 before this change to 0.508 (−0.040, interval −0.094 to +0.003). Its looks are longer, and it can now drive to rooms. The rated design with the furniture list did not change: 0.538 before and 0.551 now (+0.013, interval −0.005 to +0.036).
+- The four runs cost US$2.73: US$1.1944, US$1.1989, US$0.1273, and US$0.2059.
