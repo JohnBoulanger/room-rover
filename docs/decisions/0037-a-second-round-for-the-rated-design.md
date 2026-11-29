@@ -33,7 +33,7 @@ The code is `Planner` and `rated_search` in `packages/agent/src/car_agent/rated.
 
 - In a search that the first round does not finish, the car drives the house a second time. On the 30 test tasks with failures on, the mean path went from 18.8 m to 25.4 m (95% interval of the change per task +3.0 to +10.8 m).
 - More looks give more chances for a phantom target (decision 0031). In 1 of the 90 test trials with failures on, house 5, the second round reported a phantom that two looks returned at the same piece of furniture. Before the change, no trial reported a false thing.
-- `packages/agent` grows from 743 to 759 lines.
+- `packages/agent` grows from 743 to 761 lines.
 
 ## What the tests show
 
