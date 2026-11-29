@@ -143,6 +143,8 @@ def main(arguments: Sequence[str] | None = None) -> None:
     results = cast("Record", json.loads(options.results.read_text(encoding="utf-8")))
     if not rated_records(results):
         parser.error(f"{options.results} has no trial of the {RATED_AGENT}")
+    if results.get("faults", False):
+        parser.error(f"{options.results} is a --faults run, and the sweep replays no failures")
     houses = read_the_houses(options.house_file, results)
     trials = replays(results, houses, SETTINGS)
     sys.stdout.write(f"{table(results, trials, SETTINGS)}\n")

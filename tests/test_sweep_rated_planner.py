@@ -100,3 +100,16 @@ def test_the_sweep_refuses_a_file_with_no_rated_trial(
         load_the_script().main([str(SAMPLE_FILE), str(out)])
 
     assert "has no trial of the rated agent" in capsys.readouterr().err
+
+
+def test_the_sweep_refuses_a_run_with_failures(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+    results = scripted_rated_run(out)
+    out.write_text(json.dumps(results | {"faults": True}), encoding="utf-8")
+
+    with pytest.raises(SystemExit):
+        load_the_script().main([str(SAMPLE_FILE), str(out)])
+
+    assert "is a --faults run" in capsys.readouterr().err

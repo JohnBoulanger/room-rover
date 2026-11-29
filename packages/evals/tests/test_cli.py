@@ -11,7 +11,8 @@ from strands.models import Model
 
 SAMPLE_FILE = Path(__file__).parents[2] / "sim" / "tests" / "data" / "procthor_sample.jsonl"
 FURNITURE_LINE = (
-    "Condition: furniture. In it, the known map has the rooms, the doors, and the furniture."
+    "Condition: furniture. In it, the known map has the rooms, the doors, and the furniture. "
+    "Failures: off."
 )
 BASELINE_NAMES = ["random room order", "nearest room first", "perfect searcher"]
 
@@ -72,6 +73,8 @@ def test_the_command_writes_each_trial_with_its_trail(
         assert trial["trail"][0] == trial["start"]
         assert trial["look_steps"][-1] == len(trial["trail"]) - 1
         assert 0.0 < trial["spl"] <= 1.0
+        assert trial["faults_met"] == {"blocked": 0, "timed_out": 0, "missed": 0, "phantom": 0}
+    assert result["faults"] is False
 
 
 def test_the_condition_option_rooms_names_the_condition_first_and_writes_it(
@@ -85,7 +88,8 @@ def test_the_condition_option_rooms_names_the_condition_first_and_writes_it(
     furniture_lines = capsys.readouterr().out.splitlines()
 
     assert rooms_lines[0] == (
-        "Condition: rooms. In it, the known map has the rooms and the doors, and no furniture."
+        "Condition: rooms. In it, the known map has the rooms and the doors, and no furniture. "
+        "Failures: off."
     )
     assert furniture_lines[0] == FURNITURE_LINE
     assert rooms_lines[5] == furniture_lines[5]
@@ -410,3 +414,44 @@ def test_fewer_than_one_trial_is_an_error(trials: str, capsys: pytest.CaptureFix
         main([str(SAMPLE_FILE), "--houses", "1", "--trials", trials])
 
     assert "the number of trials must be 1 or more" in capsys.readouterr().err
+
+
+def test_the_faults_option_names_the_failures_first_and_counts_them_after_the_table(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "results.json"
+
+    main([str(SAMPLE_FILE), "--houses", "3", "--trials", "3", "--faults", "--out", str(out)])
+
+    lines = capsys.readouterr().out.splitlines()
+    result = json.loads(out.read_text(encoding="utf-8"))
+    met = {
+        searcher: [
+            sum(
+                trial["faults_met"][kind]
+                for trial in result["trials"]
+                if trial["searcher"] == searcher
+            )
+            for kind in ("blocked", "timed_out", "missed", "phantom")
+        ]
+        for searcher in BASELINE_NAMES
+    }
+    assert lines[0] == (
+        "Condition: furniture. In it, the known map has the rooms, the doors, and the furniture. "
+        "Failures: on (blocked drive 0.1, timeout 0.1, miss 0.2, phantom 0.05)."
+    )
+    assert lines[-1] == (
+        "Failures met (blocked drives, timeouts, misses, phantoms): "
+        + "; ".join(f"{name} {', '.join(map(str, met[name]))}" for name in BASELINE_NAMES)
+        + "."
+    )
+    assert sum(met["random room order"]) > 0
+    assert result["faults"] is True
+
+
+def test_with_no_faults_option_no_failure_line_is_printed(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main([str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "1"])
+
+    assert not [line for line in capsys.readouterr().out.splitlines() if "Failures met" in line]

@@ -8,7 +8,7 @@ from itertools import islice
 from pathlib import Path
 
 from car_agent import DEFAULT_LIMITS, MAX_TOTAL_TOKENS, bedrock_model
-from car_sim import read_houses
+from car_sim import P_BLOCK, P_MISS, P_PHANTOM, P_TIMEOUT, Fault, read_houses
 from strands.models import BedrockModel, Model
 from strands.types.content import Message
 
@@ -33,6 +33,12 @@ DEFAULT_MAX_COST_USD = 10.0
 CONDITION_TEXT = {
     Condition.FURNITURE: "the known map has the rooms, the doors, and the furniture",
     Condition.ROOMS: "the known map has the rooms and the doors, and no furniture",
+}
+FAULTS_TEXT = {
+    False: "off",
+    True: (
+        f"on (blocked drive {P_BLOCK}, timeout {P_TIMEOUT}, miss {P_MISS}, phantom {P_PHANTOM})"
+    ),
 }
 
 
@@ -62,6 +68,19 @@ def error_line(trials: Sequence[Trial]) -> str:
     if not errors:
         return ""
     return f"Model trials that stopped with an error: {len(errors)}. First error: {errors[0]}\n"
+
+
+def faults_line(trials: Sequence[Trial]) -> str:
+    met: dict[str, dict[Fault, int]] = {}
+    for trial in trials:
+        counts = met.setdefault(trial.searcher, dict.fromkeys(Fault, 0))
+        for fault, count in trial.faults_met.items():
+            counts[fault] += count
+    each_searcher = "; ".join(
+        f"{searcher} {', '.join(str(count) for count in counts.values())}"
+        for searcher, counts in met.items()
+    )
+    return f"Failures met (blocked drives, timeouts, misses, phantoms): {each_searcher}.\n"
 
 
 def model_cost(trials: Iterable[Trial]) -> float:
@@ -103,6 +122,7 @@ def trial_record(trial: Trial) -> dict[str, object]:
         ],
         "look_steps": list(trial.look_steps),
         "model_use": None if trial.model_use is None else model_use_record(trial.model_use),
+        "faults_met": {fault.value: trial.faults_met.get(fault, 0) for fault in Fault},
     }
 
 
@@ -179,6 +199,15 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--faults",
+        action="store_true",
+        help=(
+            f"add failures to the simulator: a drive is blocked one time with the probability "
+            f"{P_BLOCK} or stops halfway with {P_TIMEOUT}, a look misses each target with "
+            f"{P_MISS} and adds a target that is not there with {P_PHANTOM} (default: off)"
+        ),
+    )
+    parser.add_argument(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
@@ -207,7 +236,8 @@ def main(
         islice(make_tasks(houses, options.tasks_per_house, options.seed), options.max_tasks)
     )
     sys.stdout.write(
-        f"Condition: {options.condition}. In it, {CONDITION_TEXT[options.condition]}.\n"
+        f"Condition: {options.condition}. In it, {CONDITION_TEXT[options.condition]}. "
+        f"Failures: {FAULTS_TEXT[options.faults]}.\n"
     )
     entrants = list(BASELINES)
     task_bound: float | None = None
@@ -255,7 +285,13 @@ def main(
 
         stop_before = above_the_cap
     trials = run_tasks(
-        tasks, houses, entrants, options.trials, stop_before, condition=options.condition
+        tasks,
+        houses,
+        entrants,
+        options.trials,
+        stop_before,
+        condition=options.condition,
+        faults=options.faults,
     )
     tasks_ran = len(trials) // (len(entrants) * options.trials)
     summaries = summarise(trials)
@@ -263,12 +299,14 @@ def main(
         f"{tasks_ran} tasks in {len(houses)} houses, {options.trials} trials for each task\n"
         f"{table(summaries)}\n"
     )
+    sys.stdout.write(faults_line(trials) if options.faults else "")
     if task_bound is not None:
         sys.stdout.write(cost_lines(trials, len(tasks), tasks_ran, task_bound, options.max_cost))
     sys.stdout.write(error_line(trials))
     if options.out is not None:
         result = {
             "condition": options.condition.value,
+            "faults": options.faults,
             "summaries": [asdict(summary) for summary in summaries],
             "trials": [trial_record(trial) for trial in trials],
         }

@@ -1,12 +1,12 @@
 import random
-from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import dataclass, field
 from statistics import fmean
 from typing import Protocol
 
 from car_agent import SearchResult, rated_search, search
 from car_core import Car, House, Metres, Point2D
-from car_sim import HouseWorld, NavGrid
+from car_sim import Fault, Faults, HouseWorld, NavGrid
 from strands.models import Model
 from strands.types import Limits
 from strands.types.content import Message
@@ -85,6 +85,7 @@ class Trial:
     trail: tuple[Point2D, ...]
     look_steps: tuple[int, ...]
     model_use: ModelUse | None = None
+    faults_met: Mapping[Fault, int] = field(default_factory=dict[Fault, int])
 
     @property
     def spl(self) -> float:
@@ -114,13 +115,18 @@ def searcher_rng(task: SearchTask) -> random.Random:
     return random.Random(f"searcher {task.seed}")
 
 
-def run_task(
+def trial_faults(task: SearchTask, repeat: int) -> Faults:
+    return Faults(task.target_kind, seed=f"faults {task.seed} {repeat}")
+
+
+def run_task(  # noqa: PLR0913
     task: SearchTask,
     house: House,
     entrants: Iterable[Entrant],
     trials: int = 1,
     *,
     condition: Condition = Condition.FURNITURE,
+    faults: bool = False,
 ) -> tuple[Trial, ...]:
     full_map = HomeMap(house, NavGrid(house))
     known_map = HomeMap(known_part(house, condition), full_map.grid)
@@ -136,7 +142,9 @@ def run_task(
         home = full_map if entrant.knows_every_item else known_map
         rng = searcher_rng(task)
         for repeat in range(trials):
-            world = HouseWorld(house, task.start)
+            world = HouseWorld(
+                house, task.start, faults=trial_faults(task, repeat) if faults else None
+            )
             report = entrant.search(world, home, task.target_kind, rng)
             looked_from = [world.trail[step] for step in world.look_steps]
             graded.append(
@@ -152,6 +160,7 @@ def run_task(
                     trail=tuple(world.trail),
                     look_steps=tuple(world.look_steps),
                     model_use=report.model_use,
+                    faults_met=dict(world.faults_met),
                 )
             )
     return tuple(graded)
@@ -169,10 +178,12 @@ def run_tasks(  # noqa: PLR0913
     stop_before: Callable[[Sequence[Trial]], bool] = never_stop,
     *,
     condition: Condition = Condition.FURNITURE,
+    faults: bool = False,
 ) -> tuple[Trial, ...]:
     ran: list[Trial] = []
     for task in tasks:
-        ran.extend(run_task(task, houses[task.house_index], entrants, trials, condition=condition))
+        house = houses[task.house_index]
+        ran.extend(run_task(task, house, entrants, trials, condition=condition, faults=faults))
         if stop_before(ran):
             break
     return tuple(ran)
