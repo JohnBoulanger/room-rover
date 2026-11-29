@@ -1,4 +1,5 @@
 import html
+import importlib.util
 import re
 import socket
 import subprocess
@@ -123,6 +124,7 @@ DEVLOG_PICTURE_MESSAGE = (
 BROKEN_PICTURE_MESSAGE = "A picture link points to a file that does not exist."
 
 LEARN_FOLDER = DOCS_FOLDER / "learn"
+FILL_SCRIPT = REPO_ROOT / "scripts" / "fill_search_agent_page.py"
 LECTURE_PART = re.compile(r'data-lecture="(?P<part>[a-z-]+)"')
 LECTURE_PARTS = (
     "purpose",
@@ -528,3 +530,16 @@ def test_a_code_block_on_a_learning_page_is_the_code_in_the_repository() -> None
         if html.unescape(block["code"]) != (REPO_ROOT / block["path"]).read_text("utf-8").rstrip()
     ]
     assert stale == [], f"{SOURCE_BLOCK_MESSAGE} Stale: {stale}"
+
+
+def test_the_search_agent_lesson_shows_the_tool_description_and_the_search_of_the_code() -> None:
+    spec = importlib.util.spec_from_file_location("fill_search_agent_page", FILL_SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    page = (LEARN_FOLDER / "search-agent.html").read_text(encoding="utf-8")
+    assert script.filled_page(page) == page, (
+        "The search agent lesson must show the go_to description and the example search that the "
+        "code gives now. Run 'uv run poe learn', then read the page and correct its sentences."
+    )

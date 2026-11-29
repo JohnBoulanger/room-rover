@@ -45,7 +45,7 @@ def label_and_text(block: ContentBlock, *, is_first: bool) -> tuple[str, str]:
     return ("the first message" if is_first else "text from the harness"), block.get("text", "")
 
 
-def main() -> None:
+def filled_page(page: str) -> str:
     house = list(read_houses(HOUSE_FILE))[HOUSE_INDEX]
     task = make_task(house, HOUSE_INDEX, TASK_SEED)
     if task is None:
@@ -90,21 +90,23 @@ def main() -> None:
     }
     go_to_spec = next(spec for spec in model.requests[0].tool_specs if spec["name"] == "go_to")
 
-    page = PAGE.read_text(encoding="utf-8")
     page = fill(
         page,
         "<!--fill:tool-spec-->",
         "<!--/fill:tool-spec-->",
         html.escape(json.dumps(go_to_spec, indent=2), quote=False),
     )
-    page = fill(
+    return fill(
         page,
         "/*fill:trace*/",
         "/*/fill:trace*/",
         json.dumps(trace, ensure_ascii=False).replace("</", "<\\/"),
     )
-    PAGE.write_text(page, encoding="utf-8", newline="\n")
-    sys.stdout.write(f"Filled {PAGE.relative_to(REPO_ROOT).as_posix()}: {verdict.value}.\n")
+
+
+def main() -> None:
+    PAGE.write_text(filled_page(PAGE.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
+    sys.stdout.write(f"Filled {PAGE.relative_to(REPO_ROOT).as_posix()}.\n")
 
 
 if __name__ == "__main__":
