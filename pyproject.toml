@@ -180,6 +180,10 @@ cmd = "python scripts/fill_search_agent_page.py"
 help = "Replay the ratings of a --design rated run with other K and FLOOR values. Give the house file and the --out file."
 cmd = "python scripts/sweep_rated_planner.py"
 
+[tool.poe.tasks.replay]
+help = "Write a replay file for viewer/replay.html. Give the house file, the --out file, and the replay file."
+cmd = "python scripts/export_replay.py"
+
 [tool.poe.tasks.check-python]
 help = "Run all Python checks. Stop at the first failure."
 sequence = [
