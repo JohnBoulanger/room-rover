@@ -1,0 +1,33 @@
+[project]
+name = "ai-car-perception"
+version = "0.0.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ai2thor==5.0.0",
+    "car-core",
+    "car-sim",
+    "clip",
+    "matplotlib>=3.10",
+    "numpy>=2.0",
+    "pillow>=11.0",
+    "python-xlib>=0.33",
+    "torch>=2.9",
+    "torchvision>=0.24",
+    "transformers>=4.57",
+    "ultralytics>=8.3",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+car-core = { path = "../packages/core", editable = true }
+car-sim = { path = "../packages/sim", editable = true }
+clip = { git = "https://github.com/ultralytics/CLIP.git" }
+torch = { index = "pytorch-cu128" }
+torchvision = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

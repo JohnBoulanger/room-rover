@@ -15,6 +15,7 @@ from pytest_socket import SocketConnectBlockedError
 REPO_ROOT = Path(__file__).resolve().parent.parent
 STACK_FILE = REPO_ROOT / "docs" / "stack.toml"
 PACKAGE_FILES = sorted((REPO_ROOT / "packages").glob("*/pyproject.toml"))
+PERCEPTION_FILE = REPO_ROOT / "perception" / "pyproject.toml"
 MIN_WHY_LENGTH = 20
 
 COMMENT_FREE_FOLDERS = ("packages", "tests")
@@ -429,11 +430,24 @@ def test_every_python_dependency_has_a_reason() -> None:
     assert used == documented, difference_message(used, documented)
 
 
+def test_every_perception_dependency_has_a_reason() -> None:
+    requirements = load_toml(PERCEPTION_FILE)["project"]["dependencies"]
+    used = {requirement_name(requirement) for requirement in requirements}
+    used -= workspace_package_names()
+    documented = set(stack_section("perception"))
+    assert used == documented, difference_message(used, documented)
+
+
 def test_every_reason_is_a_real_sentence() -> None:
-    for name, entry in stack_section("python").items():
+    entries = [
+        (f"{section}.{name}", entry)
+        for section in ("python", "perception")
+        for name, entry in stack_section(section).items()
+    ]
+    for name, entry in entries:
         why = entry.get("why")
-        assert isinstance(why, str), f"[python.{name}] needs a 'why' string."
-        assert len(why.strip()) >= MIN_WHY_LENGTH, f"[python.{name}] 'why' is too short."
+        assert isinstance(why, str), f"[{name}] needs a 'why' string."
+        assert len(why.strip()) >= MIN_WHY_LENGTH, f"[{name}] 'why' is too short."
 
 
 def test_core_has_no_runtime_dependencies() -> None:

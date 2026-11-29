@@ -73,6 +73,14 @@ ignore = [
     # The typed records use the key names of the ProcTHOR house files, such as roomType.
     "N815",
 ]
+"perception/*.py" = [
+    # The perception scripts run in WSL from their own project, not as modules of a package.
+    "INP001",
+    # They time the detector on the GPU and wait for the X display in real time, not in the time of the car.
+    "TID251",
+    # The positions and headings of the views come from a seed so that a run repeats. They are not secrets.
+    "S311",
+]
 "scripts/*.py" = [
     # Hook scripts are standalone scripts that Claude Code starts, not modules of a package.
     "INP001",
@@ -192,7 +200,7 @@ sequence = [
 
 [tool.poe.tasks.check-shell]
 help = "Lint the shell scripts."
-cmd = "shellcheck scripts/*.sh .githooks/pre-commit"
+cmd = "shellcheck scripts/*.sh perception/*.sh .githooks/pre-commit"
 
 [tool.poe.tasks.check]
 help = "Run all checks for Python and the shell scripts."
