@@ -2,6 +2,21 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-28 An agent change that made the path longer
+
+- The idea: in the first eval, 13 of 90 model trials went back into a room that they had left, and these trials hold 75% of the extra path of the model agent. The model has the coordinates of the furniture, but it did not compute distances. So after each look, the tool result listed the 8 nearest pieces of furniture that no look had returned yet, with straight-line distances, and the prompt pointed at the list (commit 32cef5e).
+- Tuning set: decision 0017 says that I tune on the training houses. I downloaded `train.jsonl.gz` and `test.jsonl.gz` from the ProcTHOR-10K repository, and their SHA-256 hashes match the repository. Both runs used the same 20 training tasks: `--houses 200 --tasks-per-house 3 --seed 1 --max-tasks 20 --trials 3`, with Claude Haiku 4.5.
+- Before the change: 60 of 60 successes, an SPL of 0.548, a mean path of 13.6 m, 6.07 model calls, and US$0.0141 for each trial. The run cost US$0.85.
+- With the list: 60 of 60 successes, an SPL of 0.498, a mean path of 16.3 m, 7.20 model calls, and US$0.0187 for each trial. The run cost US$1.12.
+- Task by task, the SPL with the list was lower on 11 tasks, higher on 3, and the same on 6. The mean change was −0.049, with a 95% bootstrap interval of −0.079 to −0.022.
+- Why: the model followed the list. 65 of its 156 drives went to the first place on the list. In one trial it drove to 10 places for a statue, 51.9 m, where the same trial took 16.7 m before the change. The list pulled the model toward "nearest first" and away from the likely places.
+- Result: I reverted the change. Decision 0027 records the try and the numbers. The next try must combine the likelihood and the distance in code, as decision 0016 plans.
+- Cost of this session: US$0.0152 for a test search, US$1.5363 for the first eval, and US$0.8478 and US$1.1231 for these two runs. That is US$3.52 in total, from the token counts and the list price.
+- New check: the search agent lesson shows the description of `go_to` and an example search that a script makes from the code. No test compared them since the lesson became shorter. A new test fails when the page differs from what the script makes.
+- Not done: Claude Haiku 5.5. AWS closed the quota request at 00:48 UTC on 29 November 2026, the quota is still 0, and a test call returned "anthropic.claude-haiku-5-5 is not available for this account".
+
+![Left: one task with the 16.7 m path before the change and the 51.9 m path with the list. Right: the SPL of each of the 20 training tasks before and with the list](images/nearest-furniture-list-eval.png)
+
 ## 2026-11-28 The first eval with a real model
 
 - Run: `uv run python -m car_evals val.jsonl.gz --houses 200 --tasks-per-house 3 --seed 1 --max-tasks 30 --trials 3 --agent global.anthropic.claude-haiku-4-5-20251001-v1:0 --max-cost 9.50`. It ran 30 tasks in 10 houses of the ProcTHOR-10K validation file, 3 trials for each task, on Amazon Bedrock in `us-west-2`. It took 11 min 50 s.

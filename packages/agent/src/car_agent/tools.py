@@ -7,7 +7,6 @@ from car_agent.names import PlaceNames
 from car_agent.prompt import where_the_car_is
 
 NAV_TIMEOUT_S = 600.0
-NEAREST_LISTED = 8
 ENDED = "Recorded. The search has ended."
 
 _DRIVE_TEXT = {
@@ -74,36 +73,16 @@ class SearchTools:
 
         Use it after each drive. The car sees things within about 1.5 m that no wall hides. The
         result gives the name of each thing, such as Laptop_1. Use these names with go_to and
-        report_found. Then it lists the nearest furniture that no look has returned yet, with the
-        straight-line distance from the car.
+        report_found.
         """
         self._check_searching()
         detections = self._car.look_around()
         self._seen.update(detections)
         seen = [self._names.name(detection.kind, detection.position) for detection in detections]
-        if seen:
-            things = "thing" if len(seen) == 1 else "things"
-            sees = f"The car sees {len(seen)} {things}: {', '.join(seen)}."
-        else:
-            sees = "The car sees nothing here."
-        return f"{sees} {self._nearest_unreturned_furniture()}"
-
-    def _nearest_unreturned_furniture(self) -> str:
-        pose = self._car.pose()
-        here = Point2D(pose.x, pose.y)
-        left = [
-            item
-            for item in self._house.items
-            if Detection(item.kind, item.position) not in self._seen
-        ]
-        if not left:
-            return "Each piece of furniture has been returned by a look."
-        nearest = sorted(left, key=lambda item: here.distance_to(item.position))[:NEAREST_LISTED]
-        listed = ", ".join(
-            f"{self._names.name(item.kind, item.position)} {here.distance_to(item.position):.1f} m"
-            for item in nearest
-        )
-        return f"Nearest furniture that no look has returned yet: {listed}."
+        if not seen:
+            return "The car sees nothing here."
+        things = "thing" if len(seen) == 1 else "things"
+        return f"The car sees {len(seen)} {things}: {', '.join(seen)}."
 
     @tool
     def report_found(self, name: str) -> str:
