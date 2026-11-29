@@ -530,7 +530,7 @@ for message in result.transcript:
 
   <section class="section" data-lecture="limits" aria-labelledby="limits-title">
     <h2 id="limits-title">Limits, and how the agent gets better</h2>
-    <p>Only one search with a real model has run. No eval numbers with a model exist yet, so this page says nothing about how well a model searches. The agent has no memory between searches, and it plans from the conversation only.</p>
+    <p>The first eval with a real model ran on 28 November 2026. Claude Haiku 4.5 found the target in 90 of 90 trials, with an SPL of 0.505, and nearest room first got 0.312. One trial drove 329.6 m, because the model searched by kind of furniture across the whole house, not room by room. The agent has no memory between searches, and it plans from the conversation only.</p>
     <p>The agent does not learn from its grades. You improve it: run the evals, read the transcripts of the failed searches, change one part (the prompt, a tool description, a tool, a limit, or the model), and run the same tasks again. Keep the change only if the numbers get better.</p>
   </section>
 
