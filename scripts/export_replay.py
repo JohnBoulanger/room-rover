@@ -9,17 +9,18 @@ from itertools import islice
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from car_agent import PlaceNames
+from car_agent import ROOM_KINDS, PlaceNames
 from car_agent.prompt import first_message, room_names
 from car_core import House, Point2D
-from car_evals import MODEL_AGENT, known_part
+from car_evals import MODEL_AGENT, NO_NOTES, known_part
 from car_evals.show import message_lines
-from car_sim import DEFAULT_SIGHT_RANGE, read_houses
+from car_sim import DEFAULT_SIGHT_RANGE, SCAN_RANGE_M, NavGrid, SeenMap, read_houses
 
 if TYPE_CHECKING:
     from strands.types.content import Message
 
 REPLAY_FORMAT = 1
+ROW_REPLAY_FORMAT = 2
 DECIMALS = 3
 CAR_AT = re.compile(r"The car is at \((?P<x>-?[0-9]+\.[0-9]+), (?P<y>-?[0-9]+\.[0-9]+)\)")
 TEXT_TOLERANCE_M = 0.0051
@@ -203,6 +204,133 @@ def replay_trial(record: Record, house: House) -> Record:
     return trial
 
 
+def find_parts(record: Record) -> list[Record]:
+    finds: list[Record] = record["finds"]
+    last = len(record["trail"]) - 1
+    parts: list[Record] = []
+    looked = 0
+    for number, find in enumerate(finds):
+        start = find["first_step"]
+        end = finds[number + 1]["first_step"] if number + 1 < len(finds) else last
+        looks = record["look_steps"][looked : looked + find["looks"]]
+        looked += find["looks"]
+        parts.append(
+            {
+                "trail": record["trail"][start : end + 1],
+                "look_steps": [step - start for step in looks],
+                "model_use": find["model_use"],
+            }
+        )
+    return parts
+
+
+def area_labels(transcript: Sequence[Record]) -> list[tuple[int, str, str]]:
+    results = tool_results(transcript)
+    kinds = {kind.casefold(): kind for kind in ROOM_KINDS}
+    labels: list[tuple[int, str, str]] = []
+    for number, message in enumerate(transcript):
+        for block in message["content"]:
+            use = block.get("toolUse")
+            if use is None or use["name"] != "name_area":
+                continue
+            result = results.get(use["toolUseId"])
+            if result is not None and result["status"] == "success":
+                area = str(use["input"]["area"]).strip().casefold()
+                kind = kinds[str(use["input"]["room_kind"]).strip().casefold()]
+                labels.append((number, area, kind))
+    return labels
+
+
+def row_steps(record: Record, house: House) -> list[Record]:
+    grid = NavGrid(house)
+    seen = SeenMap(house, grid)
+    scans = [(int(step), [(cell[0], cell[1]) for cell in cells]) for step, cells in record["scans"]]
+    labels: dict[str, str] = {}
+    steps: list[Record] = []
+    for number, (find, part) in enumerate(zip(record["finds"], find_parts(record), strict=True)):
+        if record["searcher"] == NO_NOTES:
+            labels = {}
+        start = find["first_step"]
+        use = part["model_use"]
+        transcript: list[Record] = [] if use is None else use["transcript"]
+        named = area_labels(transcript)
+        part_steps = model_steps(part) if use is not None else look_steps(part)
+        if use is not None and part_steps[0].messages == []:
+            part_steps[0].messages = [0]
+        upto = -1
+        for step in part_steps:
+            index = step.trail_index + start
+            while scans and scans[0][0] <= index:
+                seen.add(scans.pop(0)[1])
+            upto = max([upto, *step.messages])
+            labels.update({area: kind for at, area, kind in named if at <= upto})
+            known = seen.known_map()
+            steps.append(
+                {
+                    "action": step.action.value,
+                    "trail_index": index,
+                    "place": step.place,
+                    "find": number,
+                    "messages": step.messages,
+                    "frontiers": [
+                        [*xy(frontier.position), round(frontier.width_m, DECIMALS)]
+                        for frontier in known.frontiers
+                    ],
+                    "areas": [
+                        {"id": area.id, "point": xy(area.point), "kind": labels.get(area.id)}
+                        for area in known.areas
+                    ],
+                }
+            )
+    return steps
+
+
+def row_trial(record: Record, house: House) -> Record:
+    trial = {key: value for key, value in record.items() if key != "finds"}
+    finds: list[Record] = []
+    for find in record["finds"]:
+        shown = {key: value for key, value in find.items() if key != "model_use"}
+        use = find["model_use"]
+        shown["model_use"] = (
+            None
+            if use is None
+            else {key: value for key, value in use.items() if key != "transcript"}
+        )
+        shown["messages"] = [] if use is None else shown_messages(use["transcript"])
+        shown["targets"] = [
+            xy(item.position) for item in house.items if item.kind == find["target_kind"]
+        ]
+        finds.append(shown)
+    trial["finds"] = finds
+    trial["steps"] = row_steps(record, house)
+    return trial
+
+
+def row_house_geometry(index: int, house: House) -> Record:
+    geometry = house_geometry(index, house)
+    for piece in geometry["furniture"]:
+        piece["name"] = piece["kind"]
+    return geometry
+
+
+def replay_rows(results: Record, houses: Sequence[House]) -> Record:
+    used = sorted({int(record["house_index"]) for record in results["rows"]})
+    return {
+        "replay_format": ROW_REPLAY_FORMAT,
+        "mode": "unknown_home",
+        "sight_range_m": DEFAULT_SIGHT_RANGE,
+        "scan_range_m": SCAN_RANGE_M,
+        "cell_size_m": NavGrid(houses[used[0]]).cell_size,
+        "row": results["row"],
+        "no_notes": results["no_notes"],
+        "summaries": results["summaries"],
+        "houses": [row_house_geometry(index, houses[index]) for index in used],
+        "trials": [
+            row_trial(record, houses[int(record["house_index"])]) for record in results["rows"]
+        ],
+    }
+
+
 def replay(results: Record, houses: Sequence[House]) -> Record:
     used = sorted({int(record["house_index"]) for record in results["trials"]})
     return {
@@ -232,16 +360,17 @@ def main(arguments: Sequence[str] | None = None) -> None:
     parser.add_argument("replay", type=Path, help="the replay file to write")
     options = parser.parse_args(arguments)
     results = cast("Record", json.loads(options.results.read_text(encoding="utf-8")))
-    if not results["trials"]:
+    records = results["rows"] if "rows" in results else results["trials"]
+    if not records:
         parser.error(f"{options.results} has no trial")
-    last = max(record["house_index"] for record in results["trials"])
+    last = max(record["house_index"] for record in records)
     houses = list(islice(read_houses(options.house_file), last + 1))
     if len(houses) <= last:
         parser.error(
             f"{options.house_file} has {len(houses)} houses, and a trial uses house {last}"
         )
     try:
-        written = replay(results, houses)
+        written = replay_rows(results, houses) if "rows" in results else replay(results, houses)
     except ReplayError as error:
         parser.error(f"{options.results}: {error}")
     options.replay.write_text(json.dumps(written), encoding="utf-8")

@@ -6,7 +6,7 @@ from types import ModuleType
 from typing import Any
 
 import pytest
-from car_agent import ScriptedModel, ToolCall
+from car_agent import ScriptedModel, ToolCall, Turn
 from car_evals.cli import main as run_the_evals
 from car_sim import read_houses
 
@@ -215,3 +215,131 @@ def test_an_out_file_from_before_the_failures_and_the_memory_gets_empty_fields(
     assert not replay["memory"]
     assert all(trial["faults_met"] == {} for trial in replay["trials"])
     assert all(trial["sightings"] == [] for trial in replay["trials"])
+
+
+ROW_SCRIPT: list[Turn] = [
+    ["A desk lamp stands on a desk. First I look.", LOOK],
+    [
+        ToolCall("name_area", {"area": "Area_1", "room_kind": "kitchen"}),
+        ToolCall("go_to", {"place": "Frontier_2"}),
+    ],
+    [LOOK],
+    [ToolCall("go_to", {"place": "Frontier_5"})],
+    [LOOK, LOOK],
+    [ToolCall("report_found", {"name": "DeskLamp_1"})],
+    [ToolCall("go_to", {"place": "CounterTop_1"})],
+    [LOOK, LOOK],
+    [ToolCall("report_found", {"name": "Toaster_1"})],
+    [LOOK, LOOK],
+    [ToolCall("report_found", {"name": "CreditCard_1"})],
+]
+
+
+def row_run(out: Path) -> Record:
+    run_the_evals(
+        [
+            str(SAMPLE_FILE),
+            "--houses",
+            str(HOUSES),
+            "--tasks-per-house",
+            "1",
+            "--row",
+            "3",
+            "--agent",
+            "--out",
+            str(out),
+        ],
+        lambda _: ScriptedModel([[ToolCall("give_up", {"reason": "No."})]] * 6 + ROW_SCRIPT),
+    )
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def test_a_row_replay_has_format_2_and_one_trial_for_each_row(tmp_path: Path) -> None:
+    out = tmp_path / "rows.json"
+    results = row_run(out)
+
+    replay = export(tmp_path, out)
+
+    assert replay["replay_format"] == 2
+    assert replay["mode"] == "unknown_home"
+    assert replay["cell_size_m"] == 0.25
+    assert [trial["searcher"] for trial in replay["trials"]] == [
+        record["searcher"] for record in results["rows"]
+    ]
+    assert all(piece["name"] == piece["kind"] for piece in replay["houses"][0]["furniture"])
+
+
+def test_the_steps_of_a_row_follow_the_trail_and_the_looks_find_by_find(tmp_path: Path) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    for trial in export(tmp_path, out)["trials"]:
+        steps = trial["steps"]
+        indices = [step["trail_index"] for step in steps]
+        assert indices == sorted(indices)
+        assert [step["find"] for step in steps] == sorted(step["find"] for step in steps)
+        looks = [step["trail_index"] for step in steps if step["action"] == "look"]
+        assert looks == trial["look_steps"]
+        assert all(step["areas"] for step in steps)
+
+
+def test_a_model_row_names_an_area_from_the_step_of_its_call_and_keeps_the_map_growing(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    replay = export(tmp_path, out)
+
+    trial = next(
+        trial
+        for trial in replay["trials"]
+        if trial["searcher"] == "model agent" and trial["house_index"] == 2
+    )
+    kinds = [{area["id"]: area["kind"] for area in step["areas"]} for step in trial["steps"]]
+    assert kinds[0]["area_1"] is None
+    assert kinds[2]["area_1"] == "Kitchen"
+    assert kinds[-1]["area_1"] == "Kitchen"
+    areas = [len(step["areas"]) for step in trial["steps"]]
+    assert areas == sorted(areas)
+    assert areas[-1] > areas[0]
+    assert [find["outcome"] for find in trial["finds"]] == ["success"] * 3
+    first = trial["finds"][0]
+    assert first["messages"][1]["lines"][0] == {
+        "label": "model",
+        "text": "A desk lamp stands on a desk. First I look.",
+    }
+    assert all(
+        index < len(trial["finds"][step["find"]]["messages"])
+        for step in trial["steps"]
+        for index in step["messages"]
+    )
+    assert first["targets"]
+
+
+def test_the_agent_with_no_notes_shows_no_room_names_from_an_earlier_find(tmp_path: Path) -> None:
+    out = tmp_path / "rows.json"
+    give_up = [ToolCall("give_up", {"reason": "No."})]
+    one_row = [
+        [LOOK, ToolCall("name_area", {"area": "Area_1", "room_kind": "Bathroom"})],
+        give_up,
+        give_up,
+        give_up,
+    ]
+    arguments = [str(SAMPLE_FILE), "--houses", "1", "--tasks-per-house", "1", "--row", "3"]
+    run_the_evals(
+        [*arguments, "--agent", "--no-notes", "--out", str(out)],
+        lambda _: ScriptedModel(one_row * 2),
+    )
+
+    replay = export(tmp_path, out)
+
+    for trial in replay["trials"][1:]:
+        named = [
+            {area["id"]: area["kind"] for area in step["areas"]}.get("area_1")
+            for step in trial["steps"]
+            if step["find"] == 1
+        ]
+        expected = None if trial["searcher"] == "model agent, no notes" else "Bathroom"
+        assert named
+        assert all(kind == expected for kind in named)

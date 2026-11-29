@@ -14,7 +14,7 @@ from strands.types.event_loop import StopReason, Usage
 
 from car_agent.names import PlaceNames
 from car_agent.prompt import SYSTEM_PROMPT, first_message
-from car_agent.tools import Found, GaveUp, SearchTools
+from car_agent.tools import Found, GaveUp, Outcome, SearchTools
 
 MAX_TURNS = 60
 MAX_TOTAL_TOKENS = 400_000
@@ -133,7 +133,11 @@ def search(  # noqa: PLR0913
         limits=limits,
         on_message=on_message,
     )
-    match tools.outcome:
+    return with_outcome(result, tools.outcome)
+
+
+def with_outcome(result: SearchResult, outcome: Outcome) -> SearchResult:
+    match outcome:
         case Found(thing):
             return replace(result, found=thing, stop=Stop.FOUND)
         case GaveUp():

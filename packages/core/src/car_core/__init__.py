@@ -1,10 +1,15 @@
 from car_core.geometry import Metres, Point2D, Pose2D, step_crosses_segment
 from car_core.house import FURNITURE_KINDS, House, Item, Opening, Room
 from car_core.ports import (
+    Area,
     Car,
     Clock,
     Detection,
+    ExplorerCar,
+    Frontier,
+    KnownMap,
     Localizer,
+    Mapper,
     Navigator,
     NavResult,
     NavStatus,
@@ -15,12 +20,17 @@ from car_core.ports import (
 
 __all__ = [
     "FURNITURE_KINDS",
+    "Area",
     "Car",
     "Clock",
     "Detection",
+    "ExplorerCar",
+    "Frontier",
     "House",
     "Item",
+    "KnownMap",
     "Localizer",
+    "Mapper",
     "Metres",
     "NavResult",
     "NavStatus",

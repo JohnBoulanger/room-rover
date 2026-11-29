@@ -2,6 +2,23 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-29 A search in an unknown home, with a map that stays
+
+- Why: with the map given at the start, code does most of the work, and the model adds 0.07 SPL over nearest room first on the test tasks. In an unknown home, the model must read the rooms and choose where to explore. Decision 0038 has the design.
+- New in `packages/sim`: `MappingWorld`. A simulated lidar casts 360 rays up to 6 m while the car drives. The seen cells make areas, one for each room, and frontiers, the edges of the map. A drive plans only over seen cells. A look also shows the floor things of other rooms through a door. The car knows its exact position, so this is a map with known positions, not SLAM.
+- New in `packages/agent`: `explore`, with the tools `go_to`, `look_around`, `name_area`, `report_found`, and `give_up`. The notes (the names of the areas and each thing that a look returned) start the next find. `packages/agent` grows from 761 to 1,009 lines.
+- New in `packages/evals`: `--row N`, a row of N targets in one unknown home, and "nearest place first", a program with no model that keeps a plain list of what it saw. `--no-notes` adds the model agent that forgets its notes between finds.
+- Run: `uv run python -m car_evals train.jsonl.gz --houses 100 --tasks-per-house 1 --row 4 --seed 1`. It made 99 rows (one house had too few kinds of targets) and took 110 s.
+- Result, nearest place first: found 100%, 100%, 99.0%, and 100% for the finds 1 to 4. SPL 0.303, 0.657, 0.725, and 0.708. Mean path 24.0, 10.1, 8.1, and 10.4 m, against a shortest path of 5.2, 5.0, 4.7, and 4.1 m. The plain list makes the later finds more than twice as good: this is the bar for the model agent.
+- Failure: 1 of the 396 finds missed. A bottle lies 1.55 m from the centre of a long counter top, and a look at the centre sees only 1.5 m. The old baselines met the same case on 22 November.
+- Failure first: the program counted a piece of furniture as checked when a look came within 1.5 m of it. On the first 20 rows it found 90%, 75%, 75%, and 80%. With a drive to each piece it found 90% for each find. In 2 of the 20 houses, the first scan saw the whole house, so the program had no frontier and no list, and it gave up with no look. A look at the start of each find made it 100%.
+- Review: a fresh review subagent found two bugs, and both are fixed with a test. A look showed a floor thing through a door up to 6 m away, but the grader accepted only 1.5 m: a report of a floor television 5.2 m away through a door was a false find. The grader and the shortest path now use the sight rule of the look. A lidar ray that passed a door corner on a diagonal did not mark the corner cell, so part of the map was cut off from the car: in the sample houses, 3 of 796 tested starts had seen cells that the car could not reach on seen cells, and in training house 37 a loop to the nearest frontier saw only 186 of 2,570 cells. Now the ray marks the corner. A drive also prefers the seen cells in the room of the goal: before, 2 drives to a thing seen through a door stopped behind a wall. After the fixes, a loop to the nearest frontier saw each reachable cell in 60 of 60 training houses, and 126 of 126 drives to a thing seen in another room arrived. The table above is from after the fixes. Before them, it was 0.303, 0.656, 0.723, and 0.721.
+- Limit: the reviewer ran 192 rows and found 4 more misses of the same kind as the bottle: the program does not drive to a piece of furniture again in a later find.
+- Replay: `scripts/export_replay.py` writes format 2 for a row run, and `viewer/replay.html` draws the map as it grows, the frontiers, the names of the areas, and the words of the model in a bubble next to the car. The picture is from a scripted search, not from a model.
+- The model agent is tested only with a scripted model. Cost: US$0.
+
+![The replay viewer in an unknown home: the map under a fog, three named rooms, three open frontiers, and the reason of a scripted model in a bubble](images/unknown-home-replay.png)
+
 ## 2026-11-29 A second round for the rated design
 
 - Cause: in the test-house run, the rated design gave up in 25 of 90 trials with failures on, and 24 of them met a missed look. It never drives to a place again, so one missed look ends the search there. In the other failure, a look saw a dresser 1.30 m away and marked it as checked, but the pen on it was 1.63 m away and out of sight.

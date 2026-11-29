@@ -1,6 +1,6 @@
 import heapq
 import math
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 
 from car_core import House, Metres, Point2D
 
@@ -30,6 +30,33 @@ class NavGrid:
                     cell = (column, row)
                     if cell not in self._room_of and room.contains(self.centre(cell)):
                         self._room_of[cell] = room.id
+
+    @property
+    def cell_size(self) -> Metres:
+        return self._cell_size
+
+    def cell_of(self, point: Point2D) -> Cell:
+        return (math.floor(point.x / self._cell_size), math.floor(point.y / self._cell_size))
+
+    def room_of(self, cell: Cell) -> str | None:
+        return self._room_of.get(cell)
+
+    def can_pass(self, cell: Cell, neighbour: Cell) -> bool:
+        return self.passage(cell, neighbour) is not None
+
+    def passage(self, cell: Cell, neighbour: Cell) -> tuple[Cell, ...] | None:
+        if neighbour[0] == cell[0] or neighbour[1] == cell[1]:
+            can_step = cell in self._room_of and self._can_step_straight(cell, neighbour)
+            return (neighbour,) if can_step else None
+        corners = ((neighbour[0], cell[1]), (cell[0], neighbour[1]))
+        return next(
+            (
+                (corner, neighbour)
+                for corner in corners
+                if self.can_pass(cell, corner) and self.can_pass(corner, neighbour)
+            ),
+            None,
+        )
 
     def centre(self, cell: Cell) -> Point2D:
         return Point2D((cell[0] + 0.5) * self._cell_size, (cell[1] + 0.5) * self._cell_size)
@@ -75,10 +102,23 @@ class NavGrid:
             return frozenset()
         return frozenset(self._room_of[cell] for cell in self._distances_from(first))
 
+    def distances_within(
+        self, start: Cell, allowed: Collection[Cell]
+    ) -> tuple[dict[Cell, Metres], dict[Cell, Cell]]:
+        return self._search(start, allowed)
+
     def _distances_from(self, start: Cell) -> dict[Cell, Metres]:
         known = self._distances.get(start)
         if known is not None:
             return known
+        best, previous = self._search(start, None)
+        self._distances[start] = best
+        self._previous[start] = previous
+        return best
+
+    def _search(
+        self, start: Cell, allowed: Collection[Cell] | None
+    ) -> tuple[dict[Cell, Metres], dict[Cell, Cell]]:
         best: dict[Cell, Metres] = {start: 0.0}
         previous: dict[Cell, Cell] = {}
         queue: list[tuple[Metres, Cell]] = [(0.0, start)]
@@ -87,14 +127,14 @@ class NavGrid:
             if distance > best[cell]:
                 continue
             for neighbour, step_length in self._steps_from(cell):
+                if allowed is not None and neighbour not in allowed:
+                    continue
                 candidate = distance + step_length
                 if candidate < best.get(neighbour, math.inf):
                     best[neighbour] = candidate
                     previous[neighbour] = cell
                     heapq.heappush(queue, (candidate, neighbour))
-        self._distances[start] = best
-        self._previous[start] = previous
-        return best
+        return best, previous
 
     def _steps_from(self, cell: Cell) -> Iterator[tuple[Cell, Metres]]:
         column, row = cell

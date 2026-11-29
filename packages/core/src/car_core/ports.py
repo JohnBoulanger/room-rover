@@ -50,5 +50,34 @@ class Speaker(Protocol):
     def say(self, text: str) -> None: ...
 
 
+@dataclass(frozen=True, slots=True)
+class Area:
+    id: str
+    point: Point2D
+
+
+@dataclass(frozen=True, slots=True)
+class Frontier:
+    position: Point2D
+    width_m: float
+    area_id: str
+
+
+@dataclass(frozen=True, slots=True)
+class KnownMap:
+    areas: tuple[Area, ...]
+    frontiers: tuple[Frontier, ...]
+
+
+class Mapper(Protocol):
+    def known_map(self) -> KnownMap: ...
+
+    def area_at(self, point: Point2D) -> str | None: ...
+
+
 class Car(Navigator, Localizer, Observer, Protocol):
+    pass
+
+
+class ExplorerCar(Car, Mapper, Protocol):
     pass

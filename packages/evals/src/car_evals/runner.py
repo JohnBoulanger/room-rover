@@ -186,7 +186,7 @@ def run_task(  # noqa: PLR0913
     return tuple(graded)
 
 
-def never_stop(_trials: Sequence[Trial]) -> bool:
+def never_stop(_trials: Sequence[object]) -> bool:
     return False
 
 

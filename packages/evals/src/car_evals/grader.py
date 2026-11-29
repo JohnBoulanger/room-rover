@@ -6,7 +6,7 @@ from car_agent import SearchResult
 from car_core import Detection, House, Metres, Point2D
 from car_sim import items_in_the_open
 
-from car_evals.tasks import is_in_view
+from car_evals.tasks import InView, is_in_view
 
 FOUND_TOLERANCE: Metres = 0.5
 
@@ -30,7 +30,11 @@ class Report:
 
 
 def grade(
-    report: Report, target_kind: str, house: House, looked_from: Sequence[Point2D]
+    report: Report,
+    target_kind: str,
+    house: House,
+    looked_from: Sequence[Point2D],
+    in_view: InView = is_in_view,
 ) -> Outcome:
     if report.found is None:
         return Outcome.NOT_FOUND
@@ -39,7 +43,7 @@ def grade(
     car_saw_a_target_there = any(
         item.kind == target_kind
         and item.position.distance_to(report.found.position) <= FOUND_TOLERANCE
-        and any(is_in_view(house, eye, item) for eye in looked_from)
+        and any(in_view(house, eye, item) for eye in looked_from)
         for item in items_in_the_open(house)
     )
     return Outcome.SUCCESS if car_saw_a_target_there else Outcome.FALSE_FIND

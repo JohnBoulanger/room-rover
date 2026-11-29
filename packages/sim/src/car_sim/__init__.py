@@ -8,12 +8,14 @@ from car_sim.faults import (
     Faults,
 )
 from car_sim.house_world import DEFAULT_SIGHT_RANGE, HouseWorld
-from car_sim.nav_grid import NavGrid
+from car_sim.mapping_world import SCAN_RANGE_M, MappingWorld, SeenMap, frontier_groups, scan
+from car_sim.nav_grid import Cell, NavGrid
 from car_sim.procthor import load_house, read_houses
 from car_sim.sight import (
     CLOSED_HOLDER_KINDS,
     has_clear_line,
     is_in_sight,
+    is_in_sight_through_a_door,
     items_in_the_open,
     visible_items,
 )
@@ -27,19 +29,26 @@ __all__ = [
     "P_MISS",
     "P_PHANTOM",
     "P_TIMEOUT",
+    "SCAN_RANGE_M",
+    "Cell",
     "FakeWorld",
     "Fault",
     "Faults",
     "HouseWorld",
+    "MappingWorld",
     "NavGrid",
+    "SeenMap",
     "SimClock",
     "SimLocalizer",
     "SimNavigator",
     "SimSpeaker",
+    "frontier_groups",
     "has_clear_line",
     "is_in_sight",
+    "is_in_sight_through_a_door",
     "items_in_the_open",
     "load_house",
     "read_houses",
+    "scan",
     "visible_items",
 ]

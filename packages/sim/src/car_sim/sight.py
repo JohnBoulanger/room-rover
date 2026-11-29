@@ -53,6 +53,14 @@ def is_in_sight(house: House, eye: Point2D, item: Item, sight_range: Metres) -> 
     )
 
 
+def is_in_sight_through_a_door(house: House, eye: Point2D, item: Item, door_range: Metres) -> bool:
+    return (
+        item.holder_id is None
+        and eye.distance_to(item.position) <= door_range
+        and has_clear_line(house, eye, item.position)
+    )
+
+
 def visible_items(house: House, eye: Point2D, sight_range: Metres) -> tuple[Item, ...]:
     return tuple(
         item for item in items_in_the_open(house) if is_in_sight(house, eye, item, sight_range)

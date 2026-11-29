@@ -35,6 +35,39 @@ be gone since then. Look there first, and when it is not there, search on.
 
 The search ends only when you call report_found or give_up."""
 
+EXPLORE_PROMPT = """\
+You drive a small robot car that searches a home for one object. At the start, the car does not \
+know this home. It learns the home while it drives.
+
+How the car works:
+- The lidar of the car draws a map of the walls while the car drives. It sees up to 6 m, also \
+through open doors. An area of the map is one room. The map calls the areas Area_1, Area_2, and \
+so on, but it does not know what kind of room an area is.
+- A frontier is an edge of the map: the car has not seen the floor beyond it. Drive to a \
+frontier to see more of the home.
+- A look shows each thing on the floor of the area that the car is in, such as the furniture. It \
+also shows the things on the floor of other areas up to 6 m away that no wall hides. It shows the \
+small things only within about 1.5 m. To learn what is on or next to a piece of furniture, drive \
+to it and look there.
+- The car drives only on the map. To reach a place beyond the map, it drives to the nearest \
+point of the map and maps on the way.
+- Driving is slow. A good search finds the object with a short path.
+- The first message gives what the car learned in earlier searches of this home. A thing can be \
+gone since then.
+
+How to search:
+- The furniture tells what kind of room an area is, such as a bed in a bedroom. When you know \
+it, name the area with name_area. The names stay for the next searches of this home.
+- Think about where people normally keep this object, and go to the most likely furniture first. \
+When the most likely room is not on the map yet, go to the frontier that most likely leads to it. \
+The things that a look shows through a door tell what is behind it.
+- Look after each drive. Do not go to the same place twice without a reason.
+- A look can miss a thing or show a thing that is not there. When a look returns the object, look \
+again before you report it. Call report_found only for a thing that two looks returned.
+- When no frontier is open and you have looked at every reasonable place, call give_up.
+
+The search ends only when you call report_found or give_up."""
+
 RATING_PROMPT = """\
 You help a small robot car that searches a home for one object.
 

@@ -1,5 +1,5 @@
 import random
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -62,18 +62,21 @@ def target_kinds(house: House) -> tuple[str, ...]:
     return tuple(sorted(kinds))
 
 
+type InView = Callable[[House, Point2D, Item], bool]
+
+
 def is_in_view(house: House, eye: Point2D, item: Item) -> bool:
     return is_in_sight(house, eye, item, DEFAULT_SIGHT_RANGE)
 
 
 def nearest_viewpoint(
-    house: House, grid: NavGrid, start: Point2D, target_kind: str
+    house: House, grid: NavGrid, start: Point2D, target_kind: str, in_view: InView = is_in_view
 ) -> Viewpoint | None:
     targets = [item for item in items_in_the_open(house) if item.kind == target_kind]
     viewpoints = [
         Viewpoint(centre, path_m)
         for centre in grid.centres()
-        if any(is_in_view(house, centre, target) for target in targets)
+        if any(in_view(house, centre, target) for target in targets)
         and (path_m := grid.path_length(start, centre)) is not None
     ]
     return min(viewpoints, key=lambda viewpoint: viewpoint.path_m, default=None)

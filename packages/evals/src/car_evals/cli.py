@@ -3,7 +3,7 @@ import io
 import json
 import sys
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from itertools import islice
 from pathlib import Path
 
@@ -13,9 +13,21 @@ from car_sim import P_BLOCK, P_MISS, P_PHANTOM, P_TIMEOUT, Fault, read_houses
 from strands.models import BedrockModel, Model
 from strands.types.content import Message
 
-from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
+from car_evals.cost import TOKENS_PER_PRICE_UNIT, Price, price_of
 from car_evals.find_again import MOVE_PROBABILITY, find_again_task
 from car_evals.grader import ModelUse
+from car_evals.rows import (
+    PLAIN_LIST,
+    PLAIN_LIST_ENTRANT,
+    FindSummary,
+    FindTrial,
+    RowTrial,
+    make_row_tasks,
+    model_row_entrants,
+    rooms_named_right,
+    run_rows,
+    summarise_rows,
+)
 from car_evals.runner import (
     BASELINES,
     DESIGNS,
@@ -62,12 +74,8 @@ def table(summaries: Sequence[Summary]) -> str:
     return "\n".join([header, *rows])
 
 
-def error_line(trials: Sequence[Trial]) -> str:
-    errors = [
-        trial.model_use.search.error
-        for trial in trials
-        if trial.model_use is not None and trial.model_use.search.error is not None
-    ]
+def error_line(uses: Iterable[ModelUse | None]) -> str:
+    errors = [use.search.error for use in uses if use is not None and use.search.error is not None]
     if not errors:
         return ""
     return f"Model trials that stopped with an error: {len(errors)}. First error: {errors[0]}\n"
@@ -164,6 +172,148 @@ def trial_record(trial: Trial) -> dict[str, object]:
     }
 
 
+def row_table(summaries: Sequence[FindSummary]) -> str:
+    header = (
+        f"{'searcher':<22} {'find':>4} {'trials':>6} {'success':>8} {'SPL':>6} {'path m':>8} "
+        f"{'best m':>7} {'looks':>6} {'calls':>6} {'cost $':>8}"
+    )
+    rows = [
+        f"{summary.searcher:<22} {summary.number + 1:>4} {summary.trials:>6} "
+        f"{summary.success_rate:>8.1%} {summary.spl:>6.3f} {summary.mean_path_m:>8.1f} "
+        f"{summary.mean_shortest_path_m:>7.1f} {summary.mean_looks:>6.1f} "
+        f"{summary.mean_model_calls:>6.1f} {summary.mean_cost_usd:>8.4f}"
+        for summary in summaries
+    ]
+    return "\n".join([header, *rows])
+
+
+def rooms_line(trials: Sequence[RowTrial]) -> str:
+    named = "; ".join(
+        f"{searcher} named {count.named} of {count.areas} areas, {count.right} of them right"
+        for searcher, count in rooms_named_right(trials).items()
+        if searcher != PLAIN_LIST
+    )
+    return f"Room kinds: {named}.\n" if named else ""
+
+
+def row_cost(trials: Iterable[RowTrial]) -> float:
+    return sum(
+        find.model_use.cost_usd
+        for trial in trials
+        for find in trial.finds
+        if find.model_use is not None
+    )
+
+
+def find_record(find: FindTrial) -> dict[str, object]:
+    return {
+        "number": find.number,
+        "target_kind": find.target_kind,
+        "outcome": find.outcome.value,
+        "shortest_path_m": find.shortest_path_m,
+        "path_m": find.path_m,
+        "sim_time_s": find.sim_time_s,
+        "looks": find.looks,
+        "spl": find.spl,
+        "first_step": find.first_step,
+        "model_use": None if find.model_use is None else model_use_record(find.model_use),
+    }
+
+
+def row_record(trial: RowTrial) -> dict[str, object]:
+    return {
+        "house_index": trial.task.house_index,
+        "start": [trial.task.start.x, trial.task.start.y],
+        "targets": list(trial.task.targets),
+        "seed": trial.task.seed,
+        "searcher": trial.searcher,
+        "repeat": trial.repeat,
+        "trail": [
+            [round(point.x, TRAIL_DECIMALS), round(point.y, TRAIL_DECIMALS)]
+            for point in trial.trail
+        ],
+        "look_steps": list(trial.look_steps),
+        "scans": [[step, [list(cell) for cell in cells]] for step, cells in trial.scans],
+        "areas": [
+            {"area_id": area.area_id, "room_kind": area.room_kind, "given_kind": area.given_kind}
+            for area in trial.areas
+        ],
+        "finds": [find_record(find) for find in trial.finds],
+    }
+
+
+def run_row_mode(
+    options: argparse.Namespace,
+    parser: argparse.ArgumentParser,
+    houses: Sequence[House],
+    make_model: Callable[[str], Model],
+) -> None:
+    tasks = list(
+        islice(
+            make_row_tasks(houses, options.tasks_per_house, options.seed, options.row),
+            options.max_tasks,
+        )
+    )
+    sys.stdout.write(
+        f"Unknown home: each task is a row of {options.row} targets, one after the other, in a "
+        "home that the searchers do not know at the start. The car keeps its map between the "
+        f"finds of a row. The model agent with no notes: {ON_OFF[options.no_notes]}.\n"
+    )
+    entrants = [PLAIN_LIST_ENTRANT]
+    row_bound: float | None = None
+    stop_before: Callable[[Sequence[RowTrial]], bool] = never_stop
+    if options.agent is not None:
+        agents = 2 if options.no_notes else 1
+        setup = set_up_model(
+            options,
+            parser,
+            make_model,
+            searches=agents * options.trials * options.row,
+            searches_text=f"{agents} model agents x {options.trials} trials x {options.row} finds",
+            unit="row",
+        )
+        row_bound = setup.bound
+        entrants.extend(
+            model_row_entrants(
+                setup.model,
+                setup.price,
+                DEFAULT_LIMITS,
+                setup.on_message,
+                no_notes=options.no_notes,
+            )
+        )
+        trials_per_row = len(entrants) * options.trials
+        stop_before = stop_above_the_cap(
+            row_cost,
+            lambda so_far: f"row {len(so_far) // trials_per_row} of {len(tasks)}",
+            setup.bound,
+            options.max_cost,
+        )
+    trials = run_rows(tasks, houses, entrants, options.trials, stop_before)
+    rows_ran = len(trials) // (len(entrants) * options.trials)
+    summaries = summarise_rows(trials)
+    sys.stdout.write(
+        f"{rows_ran} rows in {len(houses)} houses, {options.trials} trials for each row\n"
+        f"{row_table(summaries)}\n"
+    )
+    sys.stdout.write(rooms_line(trials))
+    if row_bound is not None:
+        sys.stdout.write(
+            cost_lines(
+                row_cost(trials), len(tasks), rows_ran, row_bound, options.max_cost, unit="row"
+            )
+        )
+    sys.stdout.write(error_line(find.model_use for trial in trials for find in trial.finds))
+    if options.out is not None:
+        result = {
+            "row": options.row,
+            "no_notes": options.no_notes,
+            "summaries": [asdict(summary) for summary in summaries],
+            "rows": [row_record(trial) for trial in trials],
+        }
+        options.out.write_text(json.dumps(result), encoding="utf-8")
+
+
 def region_of(model: Model) -> str | None:
     if isinstance(model, BedrockModel):
         return str(model.client.meta.region_name)  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
@@ -183,18 +333,93 @@ def trial_count(text: str) -> int:
     return count
 
 
-def cost_lines(
-    trials: Sequence[Trial], total_tasks: int, tasks_ran: int, task_bound: float, max_cost: float
+def row_length(text: str) -> int:
+    length = int(text)
+    if length < 1:
+        msg = f"a row must have 1 target or more, got {length}"
+        raise argparse.ArgumentTypeError(msg)
+    return length
+
+
+def cost_lines(  # noqa: PLR0913
+    cost: float,
+    total_tasks: int,
+    tasks_ran: int,
+    task_bound: float,
+    max_cost: float,
+    *,
+    unit: str = "task",
 ) -> str:
-    cost = model_cost(trials)
     text = f"Measured model cost: US${cost:.4f}.\n"
     if tasks_ran < total_tasks:
         text += (
-            f"Stopped before task {tasks_ran + 1} of {total_tasks}: the measured cost "
-            f"US${cost:.4f} plus the bound of one task US${task_bound:.2f} is above "
+            f"Stopped before {unit} {tasks_ran + 1} of {total_tasks}: the measured cost "
+            f"US${cost:.4f} plus the bound of one {unit} US${task_bound:.2f} is above "
             f"--max-cost US${max_cost:.2f}.\n"
         )
     return text
+
+
+@dataclass(frozen=True, slots=True)
+class ModelSetup:
+    model: Model
+    price: Price
+    bound: float
+    on_message: Callable[[Message], None] | None
+
+
+def set_up_model(  # noqa: PLR0913
+    options: argparse.Namespace,
+    parser: argparse.ArgumentParser,
+    make_model: Callable[[str], Model],
+    *,
+    searches: int,
+    searches_text: str,
+    unit: str,
+) -> ModelSetup:
+    try:
+        price = price_of(options.agent)
+    except ValueError as error:
+        parser.error(str(error))
+    bound = searches * MAX_TOTAL_TOKENS * price.output_usd / TOKENS_PER_PRICE_UNIT
+    sys.stdout.write(
+        f"Model agent: {options.agent}. Cost bound of one {unit}: {searches_text} x "
+        f"{MAX_TOTAL_TOKENS} tokens at the output price of US${price.output_usd} for each "
+        f"million tokens = US${bound:.2f}. The run stops before a {unit} when the measured "
+        f"cost plus this bound is above --max-cost US${options.max_cost:.2f}.\n"
+    )
+    if bound > options.max_cost:
+        parser.error(
+            f"the cost bound of one {unit} US${bound:.2f} is above "
+            f"--max-cost US${options.max_cost:.2f}"
+        )
+    on_message = None
+    if options.show:
+        stdout = sys.stdout
+        if isinstance(stdout, io.TextIOWrapper):
+            stdout.reconfigure(errors="replace")
+        on_message = show_message
+    model = make_model(options.agent)
+    region = region_of(model)
+    if region is not None:
+        sys.stdout.write(f"Amazon Bedrock Region: {region}.\n")
+    return ModelSetup(model, price, bound, on_message)
+
+
+def stop_above_the_cap[T](
+    cost_of: Callable[[Sequence[T]], float],
+    progress: Callable[[Sequence[T]], str],
+    bound: float,
+    max_cost: float,
+) -> Callable[[Sequence[T]], bool]:
+    def above_the_cap(so_far: Sequence[T]) -> bool:
+        cost = cost_of(so_far)
+        sys.stdout.flush()
+        sys.stderr.write(f"{progress(so_far)} done, measured model cost so far US${cost:.4f}\n")
+        sys.stderr.flush()
+        return cost + bound > max_cost
+
+    return above_the_cap
 
 
 def make_parser() -> argparse.ArgumentParser:
@@ -272,6 +497,25 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--row",
+        type=row_length,
+        metavar="LENGTH",
+        help=(
+            "make each task a row of LENGTH targets in a home that the searchers do not know at "
+            "the start: the car maps the home while it drives and keeps the map for the next "
+            "target of the row (default: off)"
+        ),
+    )
+    parser.add_argument(
+        "--no-notes",
+        action="store_true",
+        help=(
+            "also run the model agent with no notes: in each find after the first, it knows the "
+            "map of the car but not the names of the areas or the things that it saw; it needs "
+            "--row and --agent (default: off)"
+        ),
+    )
+    parser.add_argument(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
@@ -297,6 +541,21 @@ def parse_options(
         parser.error("--memory needs --find-again: only a find-again task has an earlier search")
     if options.moved and not options.find_again:
         parser.error("--moved needs --find-again: only a find-again task has an earlier search")
+    if options.no_notes and (options.row is None or options.agent is None):
+        parser.error("--no-notes needs --row and --agent: only the model agent keeps notes")
+    if options.row is not None:
+        others = {
+            "--condition rooms": options.condition is Condition.ROOMS,
+            "--faults": options.faults,
+            "--find-again": options.find_again,
+            "--design rated": options.design == "rated",
+        }
+        taken = [name for name, used in others.items() if used]
+        if taken:
+            parser.error(
+                f"--row does not work with {', '.join(taken)}: an unknown home has no map at the "
+                "start, and its failures and rated agent are not built yet"
+            )
     return options
 
 
@@ -326,52 +585,35 @@ def main(
     parser = make_parser()
     options = parse_options(parser, arguments)
     houses = list(islice(read_houses(options.house_file), options.houses))
+    if options.row is not None:
+        run_row_mode(options, parser, houses, make_model)
+        return
     tasks = search_tasks(options, houses)
     entrants = list(BASELINES)
     task_bound: float | None = None
     stop_before: Callable[[Sequence[Trial]], bool] = never_stop
     if options.agent is not None:
-        try:
-            price = price_of(options.agent)
-        except ValueError as error:
-            parser.error(str(error))
-        bound = options.trials * MAX_TOTAL_TOKENS * price.output_usd / TOKENS_PER_PRICE_UNIT
-        task_bound = bound
-        sys.stdout.write(
-            f"Model agent: {options.agent}. Cost bound of one task: {options.trials} trials x "
-            f"{MAX_TOTAL_TOKENS} tokens at the output price of US${price.output_usd} for each "
-            f"million tokens = US${bound:.2f}. The run stops before a task when the measured "
-            f"cost plus this bound is above --max-cost US${options.max_cost:.2f}.\n"
+        setup = set_up_model(
+            options,
+            parser,
+            make_model,
+            searches=options.trials,
+            searches_text=f"{options.trials} trials",
+            unit="task",
         )
-        if bound > options.max_cost:
-            parser.error(
-                f"the cost bound of one task US${bound:.2f} is above "
-                f"--max-cost US${options.max_cost:.2f}"
+        task_bound = setup.bound
+        entrants.append(
+            model_entrant(
+                setup.model, setup.price, DEFAULT_LIMITS, setup.on_message, options.design
             )
-        on_message = None
-        if options.show:
-            stdout = sys.stdout
-            if isinstance(stdout, io.TextIOWrapper):
-                stdout.reconfigure(errors="replace")
-            on_message = show_message
-        model = make_model(options.agent)
-        region = region_of(model)
-        if region is not None:
-            sys.stdout.write(f"Amazon Bedrock Region: {region}.\n")
-        entrants.append(model_entrant(model, price, DEFAULT_LIMITS, on_message, options.design))
+        )
         trials_per_task = len(entrants) * options.trials
-
-        def above_the_cap(so_far: Sequence[Trial]) -> bool:
-            cost = model_cost(so_far)
-            sys.stdout.flush()
-            sys.stderr.write(
-                f"task {len(so_far) // trials_per_task} of {len(tasks)} done, "
-                f"measured model cost so far US${cost:.4f}\n"
-            )
-            sys.stderr.flush()
-            return cost + bound > options.max_cost
-
-        stop_before = above_the_cap
+        stop_before = stop_above_the_cap(
+            model_cost,
+            lambda so_far: f"task {len(so_far) // trials_per_task} of {len(tasks)}",
+            setup.bound,
+            options.max_cost,
+        )
     trials = run_tasks(
         tasks,
         houses,
@@ -391,8 +633,10 @@ def main(
     sys.stdout.write(faults_line(trials) if options.faults else "")
     sys.stdout.write(moved_line(trials) if options.moved else "")
     if task_bound is not None:
-        sys.stdout.write(cost_lines(trials, len(tasks), tasks_ran, task_bound, options.max_cost))
-    sys.stdout.write(error_line(trials))
+        sys.stdout.write(
+            cost_lines(model_cost(trials), len(tasks), tasks_ran, task_bound, options.max_cost)
+        )
+    sys.stdout.write(error_line(trial.model_use for trial in trials))
     if options.out is not None:
         result = {
             "condition": options.condition.value,

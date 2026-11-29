@@ -34,12 +34,9 @@ class GaveUp:
 type Outcome = Found | GaveUp | None
 
 
-class SearchTools:
-    def __init__(self, car: Car, house: House, names: PlaceNames) -> None:
-        self._car = car
-        self._house = house
+class EndTools:
+    def __init__(self, names: PlaceNames) -> None:
         self._names = names
-        self._rooms = room_points(house)
         self._looks: Counter[Detection] = Counter()
         self.outcome: Outcome = None
 
@@ -47,6 +44,55 @@ class SearchTools:
         if self.outcome is not None:
             msg = "The search has ended."
             raise ValueError(msg)
+
+    def _count_look(self, detections: tuple[Detection, ...]) -> None:
+        self._looks.update(set(detections))
+
+    @tool
+    def report_found(self, name: str) -> str:
+        """Report that the car found the object, and end the search.
+
+        A look can miss a thing or show a thing that is not there. So call it only when two looks
+        returned the object.
+
+        Args:
+            name: The name of the thing as the look gave it, such as Laptop_1.
+        """
+        self._check_searching()
+        thing = self._names.thing(name)
+        if thing is None or thing not in self._looks:
+            msg = f"No look returned {name!r}. Report only a thing that a look returned."
+            raise ValueError(msg)
+        if self._looks[thing] < LOOKS_TO_REPORT:
+            msg = (
+                f"Only one look returned {self._names.name(thing.kind, thing.position)}. A look "
+                "can show a thing that is not there. Look again, and report it only when a second "
+                "look also returns it."
+            )
+            raise ValueError(msg)
+        self.outcome = Found(thing)
+        return ENDED
+
+    @tool
+    def give_up(self, reason: str) -> str:
+        """End the search without the object.
+
+        Call it only when you have looked at every reasonable place and the object is not there.
+
+        Args:
+            reason: One sentence that says why the search stops.
+        """
+        self._check_searching()
+        self.outcome = GaveUp(reason)
+        return ENDED
+
+
+class SearchTools(EndTools):
+    def __init__(self, car: Car, house: House, names: PlaceNames) -> None:
+        super().__init__(names)
+        self._car = car
+        self._house = house
+        self._rooms = room_points(house)
 
     def _place(self, place: str) -> Point2D | None:
         thing = self._names.thing(place)
@@ -90,47 +136,9 @@ class SearchTools:
         """
         self._check_searching()
         detections = self._car.look_around()
-        self._looks.update(set(detections))
+        self._count_look(detections)
         seen = [self._names.name(detection.kind, detection.position) for detection in detections]
         if not seen:
             return "The car sees nothing here."
         things = "thing" if len(seen) == 1 else "things"
         return f"The car sees {len(seen)} {things}: {', '.join(seen)}."
-
-    @tool
-    def report_found(self, name: str) -> str:
-        """Report that the car found the object, and end the search.
-
-        A look can miss a thing or show a thing that is not there. So call it only when two looks
-        returned the object.
-
-        Args:
-            name: The name of the thing as the look gave it, such as Laptop_1.
-        """
-        self._check_searching()
-        thing = self._names.thing(name)
-        if thing is None or thing not in self._looks:
-            msg = f"No look returned {name!r}. Report only a thing that a look returned."
-            raise ValueError(msg)
-        if self._looks[thing] < LOOKS_TO_REPORT:
-            msg = (
-                f"Only one look returned {self._names.name(thing.kind, thing.position)}. A look "
-                "can show a thing that is not there. Look again, and report it only when a second "
-                "look also returns it."
-            )
-            raise ValueError(msg)
-        self.outcome = Found(thing)
-        return ENDED
-
-    @tool
-    def give_up(self, reason: str) -> str:
-        """End the search without the object.
-
-        Call it only when you have looked at every reasonable place and the object is not there.
-
-        Args:
-            reason: One sentence that says why the search stops.
-        """
-        self._check_searching()
-        self.outcome = GaveUp(reason)
-        return ENDED

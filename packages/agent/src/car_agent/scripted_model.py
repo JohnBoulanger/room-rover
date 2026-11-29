@@ -19,7 +19,7 @@ class ToolCall:
     input: dict[str, Any]
 
 
-type Turn = str | Sequence[ToolCall]
+type Turn = str | Sequence[ToolCall | str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,16 +29,22 @@ class ModelRequest:
     system_prompt: str | None
 
 
+def _text_events(text: str) -> list[StreamEvent]:
+    return [
+        {"contentBlockStart": {"start": {}}},
+        {"contentBlockDelta": {"delta": {"text": text}}},
+        {"contentBlockStop": {}},
+    ]
+
+
 def _turn_events(turn: Turn, call_number: int) -> list[StreamEvent]:
     if isinstance(turn, str):
-        return [
-            {"contentBlockStart": {"start": {}}},
-            {"contentBlockDelta": {"delta": {"text": turn}}},
-            {"contentBlockStop": {}},
-            {"messageStop": {"stopReason": "end_turn"}},
-        ]
+        return [*_text_events(turn), {"messageStop": {"stopReason": "end_turn"}}]
     events: list[StreamEvent] = []
     for index, call in enumerate(turn):
+        if isinstance(call, str):
+            events.extend(_text_events(call))
+            continue
         tool_use_id = f"call{call_number}_tool{index}"
         events.append(
             {
@@ -51,7 +57,8 @@ def _turn_events(turn: Turn, call_number: int) -> list[StreamEvent]:
             {"contentBlockDelta": {"delta": {"toolUse": {"input": json.dumps(call.input)}}}}
         )
         events.append({"contentBlockStop": {}})
-    events.append({"messageStop": {"stopReason": "tool_use"}})
+    uses_a_tool = any(isinstance(call, ToolCall) for call in turn)
+    events.append({"messageStop": {"stopReason": "tool_use" if uses_a_tool else "end_turn"}})
     return events
 
 

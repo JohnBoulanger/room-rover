@@ -18,6 +18,8 @@
     --bad: #9a3324;
     --opening: #b85c00;
     --floor: #f2f0ea;
+    --fog: #fbfaf7;
+    --frontier: #7b3f9e;
     --sans: "IBM Plex Sans", system-ui, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, monospace;
     color-scheme: light;
@@ -35,6 +37,8 @@
       --bad: #e7a092;
       --opening: #f0a04b;
       --floor: #1f1e1b;
+      --fog: #0c0b0a;
+      --frontier: #cda5ea;
       color-scheme: dark;
     }
   }
@@ -50,6 +54,8 @@
     --bad: #e7a092;
     --opening: #f0a04b;
     --floor: #1f1e1b;
+    --fog: #0c0b0a;
+    --frontier: #cda5ea;
     color-scheme: dark;
   }
   *, *::before, *::after { box-sizing: border-box; }
@@ -72,7 +78,7 @@
     flex-direction: column;
     gap: 1.6rem;
   }
-  h1, h2, h3, p, figure { margin: 0; }
+  h1, h2, h3, h4, p, figure { margin: 0; }
   h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; }
   h2 { font-size: 1.2rem; line-height: 1.3; font-weight: 600; }
   h3 { font-size: 1rem; line-height: 1.3; font-weight: 600; }
@@ -107,16 +113,17 @@
   th, td { text-align: left; vertical-align: top; padding: 0.35rem 0.9rem 0.35rem 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
   thead th { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); position: sticky; top: 0; background: var(--paper); }
   td.num { font: 500 0.88rem/1.6 var(--mono); font-variant-numeric: tabular-nums; }
-  .trials { max-height: 22rem; overflow-y: auto; border: 1px solid var(--rule); border-radius: 6px; padding-left: 0.6rem; }
+  .trials { max-height: 22rem; overflow: auto; border: 1px solid var(--rule); border-radius: 6px; padding-left: 0.6rem; }
   .trials button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
   .trials tr[aria-current="true"] td { background: var(--tint); }
+  .finds-cell { font: 500 0.85rem/1.6 var(--mono); font-variant-numeric: tabular-nums; }
   .filters { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; color: var(--muted); }
   .filters select { border: 1px solid var(--muted); border-radius: 6px; padding: 0.25rem 0.4rem; background: var(--paper); }
   .success { color: var(--good); font-weight: 600; }
   .false_find, .not_found { color: var(--bad); font-weight: 600; }
   .stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; align-items: start; }
   .plan-box { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
-  .plan { border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); overflow: hidden; }
+  .plan { position: relative; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); overflow: hidden; }
   .plan svg { display: block; width: 100%; height: auto; max-height: 72vh; }
   .floor { fill: var(--floor); }
   .wall { fill: none; stroke: var(--ink); stroke-width: calc(var(--k) * 2.4px); stroke-linejoin: round; }
@@ -137,6 +144,42 @@
   .look { fill: var(--accent); stroke: var(--paper); stroke-width: calc(var(--k) * 1.2px); }
   .start { fill: var(--paper); stroke: var(--ink); stroke-width: calc(var(--k) * 2px); }
   .car { fill: var(--accent); stroke: var(--paper); stroke-width: calc(var(--k) * 2px); }
+  .fog { fill: var(--fog); opacity: 0.86; }
+  .frontier { fill: var(--frontier); fill-opacity: 0.18; stroke: var(--frontier); stroke-width: calc(var(--k) * 1.8px); }
+  .frontier-dot { fill: var(--frontier); }
+  .area-name { font: 600 calc(var(--k) * 12px) var(--sans); fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: var(--paper); stroke-width: calc(var(--k) * 4px); stroke-linejoin: round; }
+  .area-name .kind { fill: var(--accent); }
+  .find-mark rect { fill: var(--ink); stroke: var(--paper); stroke-width: calc(var(--k) * 1.5px); }
+  .find-mark text { font: 600 calc(var(--k) * 9px) var(--mono); fill: var(--paper); text-anchor: middle; dominant-baseline: central; }
+  .bubble {
+    position: absolute;
+    max-width: min(18rem, calc(100% - 16px));
+    background: var(--paper);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.14);
+    pointer-events: none;
+  }
+  .bubble-body { overflow: hidden; padding: 0.45rem 0.65rem; display: flex; flex-direction: column; gap: 0.2rem; }
+  .bubble .say { font: 400 0.82rem/1.38 var(--sans); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+  .bubble .call { font: 400 0.7rem/1.35 var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bubble::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--tail-x, 50%) - 6px);
+    width: 11px;
+    height: 11px;
+    background: var(--paper);
+    border: 0 solid var(--rule);
+    transform: rotate(45deg);
+  }
+  .bubble[data-side="above"]::after { bottom: -6px; border-width: 0 1px 1px 0; }
+  .bubble[data-side="below"]::after { top: -6px; border-width: 1px 0 0 1px; }
+  /* On a narrow map the bubble would cover most of it, so it sits under the map with a fixed height. */
+  .bubble.docked { position: static; max-width: none; height: 5.75rem; overflow: hidden; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+  .bubble.docked::after { display: none; }
+  .bubble.docked .say { -webkit-line-clamp: 3; }
+  .bubble.docked .call ~ .call { display: none; }
   .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
   .controls input[type="range"] { flex: 1 1 12rem; min-width: 8rem; accent-color: var(--accent); }
   .controls button:disabled { opacity: 0.45; cursor: default; }
@@ -156,6 +199,11 @@
   .legend .k-asked { border-radius: 0; border: 2px solid var(--accent); background: var(--tint); }
   .legend .k-opening { border-radius: 0; height: 0; width: 1.1rem; border-top: 3px dashed var(--opening); }
   .legend .k-sighting { border-radius: 0; transform: rotate(45deg) scale(0.8); border: 2px solid var(--opening); }
+  .legend .k-seen { border-radius: 0; background: var(--floor); border: 2px solid var(--ink); }
+  .legend .k-fog { border-radius: 0; background: var(--rule); border: 2px solid var(--rule); opacity: 0.6; }
+  .legend .k-frontier { background: color-mix(in srgb, var(--frontier) 20%, transparent); border: 2px solid var(--frontier); }
+  .legend .k-find { background: var(--ink); }
+  body.rows .only-1, body:not(.rows) .only-2 { display: none !important; }
   .side { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
   .messages { display: flex; flex-direction: column; gap: 0.5rem; overflow-y: auto; max-height: 28rem; padding-right: 0.3rem; }
   .msg { border-left: 3px solid var(--rule); background: var(--sunken); border-radius: 0 6px 6px 0; padding: 0.45rem 0.7rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
@@ -164,6 +212,9 @@
   .msg .who.error { color: var(--bad); }
   .msg .text { font: 400 0.84rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .msg details summary { cursor: pointer; color: var(--muted); font: 400 0.84rem/1.5 var(--mono); }
+  .find-head { font: 600 0.9rem/1.4 var(--sans); color: var(--muted); padding-top: 0.5rem; }
+  .find-head:first-child { padding-top: 0; }
+  .find-head.now { color: var(--ink); }
   .steps { display: flex; flex-direction: column; gap: 0.3rem; overflow-y: auto; max-height: 28rem; margin: 0; padding: 0; list-style: none; }
   .steps button { width: 100%; text-align: left; border-color: var(--rule); background: var(--sunken); }
   .steps button.now { border-color: var(--accent); background: var(--tint); font-weight: 600; }
@@ -179,7 +230,7 @@
   <header class="intro">
     <p class="label">ai-car · eval replay</p>
     <h1>Replay viewer</h1>
-    <p class="lede">Watch one search of an eval: the floor plan, the path of the car, each look, and each message of the model next to the step that it caused.</p>
+    <p class="lede">Watch one search of an eval: the floor plan, the path of the car, each look, and each message of the model next to the step that it caused. In an unknown home, watch the map of the car grow step by step.</p>
     <div class="open">
       <label class="button primary">Open a replay file<input type="file" id="file" accept=".json,application/json"></label>
       <span class="note">Or drop the file on this page.</span>
@@ -191,9 +242,9 @@
   <section class="section" id="run" hidden aria-labelledby="run-title">
     <h2 id="run-title">The run</h2>
     <p id="run-line" class="note"></p>
-    <div class="scroll">
+    <div class="scroll" id="run-table">
       <table>
-        <thead><tr><th>Searcher</th><th>Trials</th><th>Success</th><th>pass^k</th><th>SPL</th><th>Mean path</th><th>Mean looks</th><th>Cost for each trial</th></tr></thead>
+        <thead><tr id="run-head"></tr></thead>
         <tbody id="summaries"></tbody>
       </table>
     </div>
@@ -208,7 +259,7 @@
     </div>
     <div class="trials">
       <table>
-        <thead><tr><th>Trial</th><th>Searcher</th><th>House</th><th>Target</th><th>Outcome</th><th>SPL</th><th>Path</th><th>Looks</th></tr></thead>
+        <thead><tr id="trials-head"></tr></thead>
         <tbody id="trials"></tbody>
       </table>
     </div>
@@ -219,7 +270,10 @@
     <p id="trial-line" class="note"></p>
     <div class="stage">
       <figure class="plan-box">
-        <div class="plan"><svg id="plan" role="img" aria-label="Floor plan of the house with the path of the car"></svg></div>
+        <div class="plan" id="plan-frame">
+          <svg id="plan" role="img" aria-label="Floor plan of the house with the path of the car"></svg>
+          <div class="bubble" id="bubble" hidden></div>
+        </div>
         <div class="controls">
           <button type="button" id="back">Back</button>
           <button type="button" id="play" class="primary">Play</button>
@@ -232,15 +286,20 @@
           <span>Step <b id="out-step"></b></span>
           <span>Path <b id="out-path"></b></span>
           <span>Looks <b id="out-looks"></b></span>
+          <span class="only-2">Map <b id="out-map"></b></span>
         </div>
         <div class="legend">
-          <span><i class="k-start"></i>start</span>
+          <span class="only-1"><i class="k-start"></i>start</span>
+          <span class="only-2"><i class="k-find"></i>start of each find</span>
           <span><i class="k-car"></i>car</span>
           <span><i class="k-path"></i>path so far</span>
           <span><i class="k-look"></i>look and its sight range</span>
+          <span class="only-2"><i class="k-seen"></i>map that the car has built</span>
+          <span class="only-2"><i class="k-fog"></i>not seen yet</span>
+          <span class="only-2"><i class="k-frontier"></i>frontier, sized by its width</span>
           <span><i class="k-target"></i>target</span>
           <span><i class="k-furniture"></i>furniture</span>
-          <span><i class="k-asked"></i>place of the last drive</span>
+          <span class="only-1"><i class="k-asked"></i>place of the last drive</span>
           <span><i class="k-opening"></i>opening</span>
           <span id="legend-sighting" hidden><i class="k-sighting"></i>sighting of an earlier search</span>
         </div>
@@ -261,15 +320,28 @@
   const UNITS = 100;
   const PAD_M = 0.4;
   const LABEL_ROOM_M = 1.1;
+  // The hole in the fog reaches this far past the seen cells, so the walls next to them show clearly.
+  const MAP_EDGE_M = 0.14;
+  const BUBBLE_GAP_PX = 16;
+  const BUBBLE_CALLS = 3;
+  const DOCK_BELOW_PX = 520;
   const OUTCOME_TEXT = { success: "found", false_find: "false find", not_found: "not found" };
   const END_TEXT = {
     success: "The search ended. The searcher found the target.",
     false_find: "The search ended. The searcher reported a thing that is not the target.",
     not_found: "The search ended without the target.",
   };
+  // The layers of the floor plan, from the bottom up. In format 2 the fog covers the true house,
+  // and the map, the path, and the car lie on top of the fog.
+  const LAYERS = {
+    1: ["l-floor", "l-sight", "l-walls", "l-names", "l-trail-all", "l-trail", "l-furniture", "l-marks", "l-looks", "l-car"],
+    2: ["l-floor", "l-sight", "l-walls", "l-names", "l-furniture", "l-marks", "l-fog", "l-frontiers", "l-trail-all", "l-trail",
+      "l-looks", "l-finds", "l-areas", "l-car"],
+  };
   const byId = (id) => document.getElementById(id);
-  const state = { data: null, houses: new Map(), index: -1, step: 0, playing: false, timer: 0, run: 0, k: 1 };
-  const view = { trial: null, house: null, X: null, Y: null, along: [], width: 1, height: 1 };
+  // rows is true for format 2: each trial is a row of finds in a home that the car does not know at the start.
+  const state = { data: null, rows: false, houses: new Map(), index: -1, step: 0, playing: false, timer: 0, run: 0, k: 1 };
+  const view = { trial: null, house: null, X: null, Y: null, along: [], width: 1, height: 1, scans: -1, mapArea: 0 };
 
   function el(tag, text, className) {
     const node = document.createElement(tag);
@@ -288,6 +360,76 @@
   const percent = (value) => (value * 100).toFixed(1) + "%";
   const onOff = (value) => (value ? "on" : "off");
   const at = (point) => "(" + point[0].toFixed(3) + ", " + point[1].toFixed(3) + ")";
+  const sum = (values) => values.reduce((total, value) => total + value, 0);
+  const areaName = (id) => id.replace("area_", "Area ");
+  const kindWords = (kind) => kind.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/ [A-Z]/g, (letter) => letter.toLowerCase());
+
+  // A format-1 trial is one find, so it is its own list of finds.
+  function findsOf(trial) { return state.rows ? trial.finds : [trial]; }
+
+  function outcome(find) { return el("span", OUTCOME_TEXT[find.outcome] || find.outcome, find.outcome); }
+  function findResults(trial) {
+    const cell = el("span", undefined, "finds-cell");
+    trial.finds.forEach((find, number) => {
+      if (number > 0) cell.append(" · ");
+      cell.append(outcome(find), " " + find.spl.toFixed(2));
+    });
+    return cell;
+  }
+
+  // The columns of the run table and of the trial list, for each replay format.
+  const RUN_COLUMNS = {
+    1: [
+      { head: "Searcher", cell: (s) => s.searcher },
+      { head: "Trials", cell: (s) => String(s.trials), num: true },
+      { head: "Success", cell: (s) => percent(s.success_rate), num: true },
+      { head: "pass^k", cell: (s) => percent(s.pass_k), num: true },
+      { head: "SPL", cell: (s) => s.spl.toFixed(3), num: true },
+      { head: "Mean path", cell: (s) => one(s.mean_path_m) + " m", num: true },
+      { head: "Mean looks", cell: (s) => one(s.mean_looks), num: true },
+      { head: "Cost for each trial", cell: (s) => "US$" + s.mean_cost_usd.toFixed(4), num: true },
+    ],
+    2: [
+      { head: "Searcher", cell: (s) => s.searcher },
+      { head: "Find", cell: (s) => String(s.number + 1), num: true },
+      { head: "Trials", cell: (s) => String(s.trials), num: true },
+      { head: "Success", cell: (s) => percent(s.success_rate), num: true },
+      { head: "SPL", cell: (s) => s.spl.toFixed(3), num: true },
+      { head: "Mean path", cell: (s) => one(s.mean_path_m) + " m", num: true },
+      { head: "Mean shortest", cell: (s) => one(s.mean_shortest_path_m) + " m", num: true },
+      { head: "Mean looks", cell: (s) => one(s.mean_looks), num: true },
+      { head: "Model calls", cell: (s) => one(s.mean_model_calls), num: true },
+      { head: "Cost for each find", cell: (s) => "US$" + s.mean_cost_usd.toFixed(4), num: true },
+    ],
+  };
+  const repeatText = (trial) => (trial.repeat ? " · repeat " + (trial.repeat + 1) : "");
+  const TRIAL_COLUMNS = {
+    1: [
+      { head: "Searcher", cell: (t) => t.searcher },
+      { head: "House", cell: (t) => String(t.house_index), num: true },
+      { head: "Target", cell: (t) => t.target_kind + repeatText(t) },
+      { head: "Outcome", cell: (t) => outcome(t) },
+      { head: "SPL", cell: (t) => t.spl.toFixed(3), num: true },
+      { head: "Path", cell: (t) => one(t.path_m) + " m", num: true },
+      { head: "Looks", cell: (t) => String(t.look_steps.length), num: true },
+    ],
+    2: [
+      { head: "Searcher", cell: (t) => t.searcher },
+      { head: "House", cell: (t) => String(t.house_index), num: true },
+      { head: "Targets", cell: (t) => t.finds.map((find) => find.target_kind).join(", ") + repeatText(t) },
+      { head: "Each find: outcome, SPL", cell: findResults },
+      { head: "Path", cell: (t) => one(sum(t.finds.map((find) => find.path_m))) + " m", num: true },
+      { head: "Looks", cell: (t) => String(t.look_steps.length), num: true },
+    ],
+  };
+  function fillHead(row, heads) { row.replaceChildren(...heads.map((head) => el("th", head))); }
+  function cells(row, columns, item) {
+    for (const column of columns) {
+      const cell = el("td", undefined, column.num ? "num" : undefined);
+      cell.append(column.cell(item));
+      row.append(cell);
+    }
+  }
 
   function say(text) { byId("status").textContent = text; }
 
@@ -300,39 +442,53 @@
         : "This file is not a replay file.");
       return;
     }
-    if (data.replay_format !== 1) { say("This replay file has format " + data.replay_format + ". This page reads format 1."); return; }
+    if (data.replay_format !== 1 && data.replay_format !== 2) {
+      say("This replay file has format " + data.replay_format + ". This page reads formats 1 and 2.");
+      return;
+    }
     if (!data.trials.length) { say("This replay file has no trial."); return; }
     say("");
     state.data = data;
+    state.rows = data.replay_format === 2;
+    // Give each step of a format-1 trial find 0, so that the code below reads the two formats the same way.
+    if (!state.rows) for (const trial of data.trials) for (const step of trial.steps) step.find = 0;
+    document.body.classList.toggle("rows", state.rows);
     state.houses = new Map(data.houses.map((house) => [house.house_index, house]));
     renderRun();
     renderFilters();
     renderList();
     const params = new URLSearchParams(location.search);
     const asked = Number(params.get("trial")) - 1;
-    const firstModel = data.trials.findIndex((trial) => trial.messages.length > 0);
+    const firstModel = data.trials.findIndex((trial) => findsOf(trial).some((find) => find.messages.length > 0));
     choose(asked >= 0 && asked < data.trials.length ? asked : Math.max(0, firstModel));
     const step = Number(params.get("step")) - 1;
     if (step > 0) goTo(Math.min(step, view.trial.steps.length - 1), false);
     if (asked >= 0) byId("trial").scrollIntoView();
   }
 
+  function runLine(data) {
+    const count = data.trials.length + " trials in " + data.houses.length + (data.houses.length === 1 ? " house." : " houses.");
+    if (state.rows) {
+      return "Unknown home: each trial is a row of " + data.row + " finds, one after the other, in a home that the car " +
+        "does not know at the start. Each lidar scan adds what it sees up to " + data.scan_range_m + " m to the map, " +
+        "and the car keeps its map between the finds. The model agent with no notes: " + onOff(data.no_notes) + ". " + count;
+    }
+    return "Condition: " + data.condition + ". Failures: " + onOff(data.faults) + ". Find again: " + onOff(data.find_again) +
+      ". Memory: " + onOff(data.memory) + ". " + count;
+  }
+
   function renderRun() {
     const data = state.data;
+    const columns = RUN_COLUMNS[data.replay_format];
     byId("run").hidden = false;
-    byId("run-line").textContent =
-      "Condition: " + data.condition + ". Failures: " + onOff(data.faults) + ". Find again: " + onOff(data.find_again) +
-      ". Memory: " + onOff(data.memory) + ". " + data.trials.length + " trials in " + data.houses.length +
-      (data.houses.length === 1 ? " house." : " houses.");
+    byId("run-line").textContent = runLine(data);
+    byId("run-table").hidden = data.summaries.length === 0;
+    fillHead(byId("run-head"), columns.map((column) => column.head));
     const body = byId("summaries");
     body.replaceChildren();
     for (const summary of data.summaries) {
       const row = el("tr");
-      row.append(el("td", summary.searcher));
-      for (const text of [String(summary.trials), percent(summary.success_rate), percent(summary.pass_k), summary.spl.toFixed(3),
-        one(summary.mean_path_m) + " m", one(summary.mean_looks), "US$" + summary.mean_cost_usd.toFixed(4)]) {
-        row.append(el("td", text, "num"));
-      }
+      cells(row, columns, summary);
       body.append(row);
     }
   }
@@ -349,17 +505,20 @@
   function renderFilters() {
     const trials = state.data.trials;
     fillSelect(byId("f-searcher"), [...new Set(trials.map((trial) => trial.searcher))]);
-    fillSelect(byId("f-outcome"), [...new Set(trials.map((trial) => trial.outcome))], OUTCOME_TEXT);
+    fillSelect(byId("f-outcome"), [...new Set(trials.flatMap((trial) => findsOf(trial).map((find) => find.outcome)))], OUTCOME_TEXT);
+    fillHead(byId("trials-head"), ["Trial", ...TRIAL_COLUMNS[state.data.replay_format].map((column) => column.head)]);
     byId("list").hidden = false;
   }
   function renderList() {
     const searcher = byId("f-searcher").value;
-    const outcome = byId("f-outcome").value;
+    const wanted = byId("f-outcome").value;
+    const columns = TRIAL_COLUMNS[state.data.replay_format];
     const body = byId("trials");
     body.replaceChildren();
     let shown = 0;
     state.data.trials.forEach((trial, index) => {
-      if ((searcher && trial.searcher !== searcher) || (outcome && trial.outcome !== outcome)) return;
+      if (searcher && trial.searcher !== searcher) return;
+      if (wanted && !findsOf(trial).some((find) => find.outcome === wanted)) return;
       shown += 1;
       const row = el("tr");
       row.dataset.index = String(index);
@@ -370,10 +529,8 @@
       pick.addEventListener("click", () => choose(index));
       const first = el("td");
       first.append(pick);
-      row.append(first, el("td", trial.searcher), el("td", String(trial.house_index), "num"),
-        el("td", trial.target_kind + (trial.repeat ? " · repeat " + (trial.repeat + 1) : "")),
-        el("td", OUTCOME_TEXT[trial.outcome] || trial.outcome, trial.outcome), el("td", trial.spl.toFixed(3), "num"),
-        el("td", one(trial.path_m) + " m", "num"), el("td", String(trial.look_steps.length), "num"));
+      row.append(first);
+      cells(row, columns, trial);
       body.append(row);
     });
     byId("count").textContent = shown + " of " + state.data.trials.length + " trials";
@@ -398,10 +555,13 @@
       if (Number(row.dataset.index) === index) row.setAttribute("aria-current", "true");
       else row.removeAttribute("aria-current");
     }
+    const kinds = findsOf(trial).map((find) => find.target_kind).join(", then ");
     byId("trial").hidden = false;
-    byId("trial-title").textContent = "Trial " + (index + 1) + ": the " + trial.searcher + " searches for " + trial.target_kind;
-    byId("trial-line").textContent = trialLine(trial);
-    byId("legend-sighting").hidden = trial.sightings.length === 0;
+    byId("bubble").hidden = true;
+    byId("trial-title").textContent = "Trial " + (index + 1) + ": the " + trial.searcher + " searches " +
+      (state.rows ? "an unknown home " : "") + "for " + kinds;
+    byId("trial-line").textContent = state.rows ? rowLine(trial) : trialLine(trial);
+    byId("legend-sighting").hidden = state.rows || trial.sightings.length === 0;
     byId("slider").max = String(trial.steps.length - 1);
     drawPlan();
     renderSide();
@@ -430,6 +590,26 @@
     return parts.join(" ");
   }
 
+  function rowLine(trial) {
+    const finds = trial.finds;
+    const parts = [
+      "House " + trial.house_index + ".",
+      "Start " + at(trial.start) + ".",
+      "Found " + finds.filter((find) => find.outcome === "success").length + " of " + finds.length + ".",
+      "Path " + one(sum(finds.map((find) => find.path_m))) + " m, shortest " + one(sum(finds.map((find) => find.shortest_path_m))) + " m.",
+      "Simulated time " + one(sum(finds.map((find) => find.sim_time_s))) + " s.",
+    ];
+    const uses = finds.map((find) => find.model_use).filter((use) => use !== null);
+    if (uses.length) {
+      parts.push("Model calls: " + sum(uses.map((use) => use.model_calls)) + ".", "Cost: US$" + sum(uses.map((use) => use.cost_usd)).toFixed(4) + ".");
+      const named = trial.areas.filter((area) => area.given_kind !== null);
+      const right = named.filter((area) => area.given_kind === area.room_kind).length;
+      parts.push("The model named " + named.length + " of " + trial.areas.length + " areas, " + right + " of them right.");
+      for (const use of uses) if (use.error) parts.push("Error: " + use.error);
+    }
+    return parts.join(" ");
+  }
+
   function drawPlan() {
     const plan = byId("plan");
     const { trial, house } = view;
@@ -449,8 +629,7 @@
     plan.setAttribute("aria-label", "Floor plan of house " + trial.house_index + " with " + house.rooms.length +
       " rooms, the path of the " + trial.searcher + ", and " + trial.look_steps.length + " looks.");
     plan.replaceChildren();
-    const layer = (id) => plan.appendChild(svg("g", { id }));
-    for (const id of ["l-floor", "l-sight", "l-walls", "l-names", "l-trail-all", "l-trail", "l-furniture", "l-marks", "l-looks", "l-car"]) layer(id);
+    for (const id of LAYERS[state.data.replay_format]) plan.append(svg("g", { id }));
     const points = (list) => list.map(([x, y]) => view.X(x) + "," + view.Y(y)).join(" ");
     for (const room of house.rooms) {
       byId("l-floor").append(svg("polygon", { points: points(room.outline) }, "floor"));
@@ -460,7 +639,20 @@
       const line = { x1: view.X(opening.start[0]), y1: view.Y(opening.start[1]), x2: view.X(opening.end[0]), y2: view.Y(opening.end[1]) };
       byId("l-walls").append(svg("line", line, "gap"), svg("line", line, "opening"));
     }
-    byId("l-trail-all").append(svg("polyline", { points: points(trial.trail) }, "trail-all"));
+    if (state.rows) {
+      // The fog covers the whole plan. Its mask is white where the fog shows and black where the car has seen.
+      const whole = { x: 0, y: 0, width, height };
+      const mask = svg("mask", { id: "seen-mask", maskUnits: "userSpaceOnUse", ...whole });
+      mask.append(svg("rect", { ...whole, fill: "white" }),
+        svg("path", { id: "seen", d: "", fill: "black", stroke: "black", "stroke-width": 2 * MAP_EDGE_M * UNITS }));
+      const defs = svg("defs", {});
+      defs.append(mask);
+      plan.prepend(defs);
+      byId("l-fog").append(svg("rect", { ...whole, mask: "url(#seen-mask)" }, "fog"));
+      view.scans = -1;
+    } else {
+      byId("l-trail-all").append(svg("polyline", { points: points(trial.trail) }, "trail-all"));
+    }
     byId("l-trail").append(svg("polyline", { points: "", id: "trail" }, "trail"));
     scale();
   }
@@ -480,10 +672,13 @@
     const { trial, house, X, Y } = view;
     const k = state.k;
     for (const id of ["l-names", "l-furniture", "l-marks", "l-car"]) byId(id).replaceChildren();
-    for (const room of house.rooms) {
-      const name = svg("text", { x: X(room.label_at[0]), y: Y(room.label_at[1]), "data-name": room.name }, "room-name");
-      name.textContent = room.name;
-      byId("l-names").append(name);
+    // In an unknown home the true room names stay hidden: the areas of the map take their place.
+    if (!state.rows) {
+      for (const room of house.rooms) {
+        const name = svg("text", { x: X(room.label_at[0]), y: Y(room.label_at[1]), "data-name": room.name }, "room-name");
+        name.textContent = room.name;
+        byId("l-names").append(name);
+      }
     }
     const side = 7 * k;
     for (const item of house.furniture) {
@@ -497,27 +692,60 @@
       label.textContent = item.name;
       byId("l-furniture").append(box, label);
     }
-    for (const [x, y] of trial.targets) {
-      const mark = svg("circle", { cx: X(x), cy: Y(y), r: 5 * k }, "target");
-      const title = svg("title", {});
-      title.textContent = "target: " + trial.target_kind;
-      mark.append(title);
-      byId("l-marks").append(mark);
-    }
-    for (const sighting of trial.sightings) {
-      const [x, y] = sighting.position;
-      const size = 6 * k;
-      const mark = svg("rect", { x: X(x) - size / 2, y: Y(y) - size / 2, width: size, height: size,
-        transform: "rotate(45 " + X(x) + " " + Y(y) + ")" }, "sighting");
-      const title = svg("title", {});
-      title.textContent = "earlier sighting: " + sighting.kind;
-      mark.append(title);
-      byId("l-marks").append(mark);
+    // Each target belongs to one find. renderStep shows the targets of the current find only.
+    findsOf(trial).forEach((find, number) => {
+      for (const [x, y] of find.targets) {
+        const mark = svg("circle", { cx: X(x), cy: Y(y), r: 5 * k, "data-find": number }, "target");
+        const title = svg("title", {});
+        title.textContent = "target: " + find.target_kind;
+        mark.append(title);
+        byId("l-marks").append(mark);
+      }
+    });
+    if (state.rows) {
+      drawFindMarks();
+    } else {
+      for (const sighting of trial.sightings) {
+        const [x, y] = sighting.position;
+        const size = 6 * k;
+        const mark = svg("rect", { x: X(x) - size / 2, y: Y(y) - size / 2, width: size, height: size,
+          transform: "rotate(45 " + X(x) + " " + Y(y) + ")" }, "sighting");
+        const title = svg("title", {});
+        title.textContent = "earlier sighting: " + sighting.kind;
+        mark.append(title);
+        byId("l-marks").append(mark);
+      }
+      const [sx, sy] = trial.trail[0];
+      byId("l-marks").append(svg("circle", { cx: X(sx), cy: Y(sy), r: 6 * k }, "start"));
     }
     const [sx, sy] = trial.trail[0];
-    byId("l-marks").append(svg("circle", { cx: X(sx), cy: Y(sy), r: 6 * k }, "start"));
     byId("l-car").append(svg("circle", { cx: X(sx), cy: Y(sy), r: 6.5 * k, id: "car" }, "car"));
     byId("plan").classList.toggle("no-names", !byId("names").checked);
+  }
+
+  // A numbered mark where each find starts. Finds that start at the same point share one mark, such as "2,3".
+  function drawFindMarks() {
+    const { trial, X, Y } = view;
+    const k = state.k;
+    byId("l-finds").replaceChildren();
+    const groups = new Map();
+    trial.finds.forEach((find, number) => {
+      if (!groups.has(find.first_step)) groups.set(find.first_step, []);
+      groups.get(find.first_step).push(number);
+    });
+    for (const [first, numbers] of groups) {
+      const x = X(trial.trail[first][0]);
+      const y = Y(trial.trail[first][1]);
+      const text = numbers.map((number) => number + 1).join(",");
+      const width = Math.max(14, 6 * text.length + 8) * k;
+      const mark = svg("g", { "data-find": numbers[0] }, "find-mark");
+      const title = svg("title", {});
+      title.textContent = "Start of find " + text;
+      const label = svg("text", { x, y });
+      label.textContent = text;
+      mark.append(title, svg("rect", { x: x - width / 2, y: y - 7 * k, width, height: 14 * k, rx: 7 * k }), label);
+      byId("l-finds").append(mark);
+    }
   }
 
   function position(step, progress) {
@@ -525,7 +753,7 @@
     const end = steps[step].trail_index;
     const from = step > 0 ? steps[step - 1].trail_index : 0;
     const trail = view.trial.trail;
-    if (progress >= 1 || end <= from) return { cells: trail.slice(0, end + 1), here: trail[end], metres: view.along[end] };
+    if (progress >= 1 || end <= from) return { cells: trail.slice(0, end + 1), here: trail[end], metres: view.along[end], reached: end };
     const metres = view.along[from] + (view.along[end] - view.along[from]) * progress;
     let index = from;
     while (index < end && view.along[index + 1] <= metres) index += 1;
@@ -539,7 +767,7 @@
       here = [x1 + (x2 - x1) * part, y1 + (y2 - y1) * part];
       cells.push(here);
     }
-    return { cells, here, metres };
+    return { cells, here, metres, reached: index };
   }
 
   function lastPlace(step) {
@@ -550,12 +778,22 @@
     return null;
   }
 
+  function findLabel(number) {
+    const finds = view.trial.finds;
+    return "Find " + (number + 1) + " of " + finds.length + ": " + finds[number].target_kind;
+  }
+
   function caption(step) {
     const trial = view.trial;
     const current = trial.steps[step];
     const from = step > 0 ? trial.steps[step - 1].trail_index : 0;
     const metres = view.along[current.trail_index] - view.along[from];
     if (current.action === "start") {
+      if (state.rows) {
+        return current.find === 0
+          ? "Start at " + at(trial.trail[0]) + ". The car has no map of this home yet."
+          : "Start from the place where the last find ended. The map stays.";
+      }
       const seen = trial.sightings.length ? " The searcher knows " + trial.sightings.length + " sightings of an earlier search." : "";
       return "Start at " + at(trial.trail[0]) + "." + seen;
     }
@@ -564,10 +802,116 @@
       return metres > 0 ? "Drive" + to + ": " + two(metres) + " m." : "Drive" + to + ": the car did not move.";
     }
     if (current.action === "look") {
-      const number = trial.steps.slice(0, step + 1).filter((item) => item.action === "look").length;
-      return "Look " + number + " of " + trial.look_steps.length + " at " + at(trial.trail[current.trail_index]) + ".";
+      const looks = trial.steps.filter((item) => item.action === "look" && item.find === current.find);
+      return "Look " + (looks.indexOf(current) + 1) + " of " + looks.length + " at " + at(trial.trail[current.trail_index]) + ".";
     }
-    return END_TEXT[trial.outcome] || "The search ended.";
+    return END_TEXT[findsOf(trial)[current.find].outcome] || "The search ended.";
+  }
+
+  // The seen cells as one SVG path. The cells of a row that touch become one rectangle, so the path stays short.
+  function seenPath(scans) {
+    const size = state.data.cell_size_m;
+    const rows = new Map();
+    for (const [, scanned] of scans) {
+      for (const [column, row] of scanned) {
+        if (!rows.has(row)) rows.set(row, new Set());
+        rows.get(row).add(column);
+      }
+    }
+    let d = "";
+    let count = 0;
+    for (const [row, set] of rows) {
+      const columns = [...set].sort((a, b) => a - b);
+      count += columns.length;
+      const top = view.Y((row + 1) * size).toFixed(1);
+      const bottom = view.Y(row * size).toFixed(1);
+      let first = 0;
+      for (let i = 1; i <= columns.length; i += 1) {
+        if (i < columns.length && columns[i] === columns[i - 1] + 1) continue;
+        const left = view.X(columns[first] * size).toFixed(1);
+        const right = view.X((columns[i - 1] + 1) * size).toFixed(1);
+        d += "M" + left + " " + top + "H" + right + "V" + bottom + "H" + left + "Z";
+        first = i;
+      }
+    }
+    return { d, area: count * size * size };
+  }
+
+  // The map of format 2: the seen cells up to the trail point that the car has reached, and the frontiers and
+  // the areas of mapStep.
+  function drawMap(reached, mapStep) {
+    const { trial, X, Y } = view;
+    const k = state.k;
+    let scans = 0;
+    while (scans < trial.scans.length && trial.scans[scans][0] <= reached) scans += 1;
+    if (scans !== view.scans) {
+      const seen = seenPath(trial.scans.slice(0, scans));
+      byId("seen").setAttribute("d", seen.d);
+      view.scans = scans;
+      view.mapArea = seen.area;
+    }
+    const frontiers = byId("l-frontiers");
+    frontiers.replaceChildren();
+    for (const [x, y, width] of mapStep.frontiers) {
+      const radius = Math.min(0.9, Math.max(0.2, width / 3)) * UNITS;
+      const ring = svg("circle", { cx: X(x), cy: Y(y), r: radius }, "frontier");
+      const title = svg("title", {});
+      title.textContent = "frontier, " + two(width) + " m wide";
+      ring.append(title);
+      frontiers.append(ring, svg("circle", { cx: X(x), cy: Y(y), r: 2.5 * k }, "frontier-dot"));
+    }
+    const areas = byId("l-areas");
+    areas.replaceChildren();
+    for (const area of mapStep.areas) {
+      const label = svg("text", { x: X(area.point[0]), y: Y(area.point[1]) }, "area-name");
+      label.append(areaName(area.id));
+      if (area.kind) {
+        const kind = svg("tspan", {}, "kind");
+        kind.textContent = " · " + kindWords(area.kind);
+        label.append(kind);
+      }
+      areas.append(label);
+    }
+  }
+
+  // The words of the model at this step, in a bubble above or below the car. The bubble never covers the car,
+  // because the gap between them is larger than the car. On a narrow map the bubble sits under the map, and it
+  // keeps its place for each step of a model trial, so the page does not jump while it plays.
+  function drawBubble(current, here) {
+    const bubble = byId("bubble");
+    const finds = view.trial.finds;
+    const lines = current.messages.map((number) => finds[current.find].messages[number])
+      .filter((message) => message.role === "assistant").flatMap((message) => message.lines);
+    const said = lines.filter((line) => line.label === "model").map((line) => line.text);
+    const calls = lines.filter((line) => line.label === "model calls").map((line) => line.text);
+    const frame = byId("plan-frame").getBoundingClientRect();
+    const docked = frame.width < DOCK_BELOW_PX;
+    bubble.classList.toggle("docked", docked);
+    bubble.hidden = docked ? !finds.some((find) => find.messages.length > 0) : said.length === 0;
+    bubble.style.visibility = said.length === 0 ? "hidden" : "";
+    const body = el("div", undefined, "bubble-body");
+    bubble.replaceChildren(body);
+    if (bubble.hidden || said.length === 0) return;
+    body.append(el("p", said.join(" "), "say"), ...calls.slice(0, BUBBLE_CALLS).map((call) => el("p", call, "call")));
+    if (calls.length > BUBBLE_CALLS) body.append(el("p", "and " + (calls.length - BUBBLE_CALLS) + " more calls", "call"));
+    if (docked) return;
+    const matrix = byId("plan").getScreenCTM();
+    const x = matrix.a * view.X(here[0]) + matrix.e - frame.left;
+    const y = matrix.d * view.Y(here[1]) + matrix.f - frame.top;
+    const roomAbove = y - BUBBLE_GAP_PX - 6;
+    const roomBelow = frame.height - y - BUBBLE_GAP_PX - 6;
+    const height = bubble.offsetHeight;
+    const above = height <= roomAbove || (height > roomBelow && roomAbove > roomBelow);
+    // If the bubble does not fit, drop the tool calls first, and then lines of the words.
+    const room = above ? roomAbove : roomBelow;
+    while (bubble.offsetHeight > room && body.childElementCount > 1) body.lastChild.remove();
+    for (let count = 3; bubble.offsetHeight > room && count > 0; count -= 1) body.firstChild.style.setProperty("-webkit-line-clamp", String(count));
+    const width = bubble.offsetWidth;
+    const left = Math.min(Math.max(8, x - width / 2), frame.width - width - 8);
+    bubble.dataset.side = above ? "above" : "below";
+    bubble.style.left = left + "px";
+    bubble.style.top = (above ? y - BUBBLE_GAP_PX - bubble.offsetHeight : y + BUBBLE_GAP_PX) + "px";
+    bubble.style.setProperty("--tail-x", Math.min(Math.max(14, x - left), width - 14) + "px");
   }
 
   function renderStep(progress) {
@@ -575,7 +919,7 @@
     if (!trial || !view.X) return;
     const step = state.step;
     const current = trial.steps[step];
-    const { cells, here, metres } = position(step, progress);
+    const { cells, here, metres, reached } = position(step, progress);
     const { X, Y } = view;
     const k = state.k;
     byId("trail").setAttribute("points", cells.map(([x, y]) => X(x) + "," + Y(y)).join(" "));
@@ -601,7 +945,17 @@
     for (const node of byId("plan").querySelectorAll("[data-name]")) {
       node.classList.toggle("asked", place !== null && node.dataset.name === place);
     }
-    byId("caption").textContent = caption(step);
+    for (const node of byId("l-marks").querySelectorAll("[data-find]")) {
+      node.style.display = Number(node.dataset.find) === current.find ? "" : "none";
+    }
+    if (state.rows) {
+      for (const node of byId("l-finds").children) node.style.display = Number(node.dataset.find) <= current.find ? "" : "none";
+      // While the car drives, the frontiers and the areas stay as they were before the drive.
+      drawMap(reached, progress < 1 && step > 0 ? trial.steps[step - 1] : current);
+      drawBubble(current, here);
+      byId("out-map").textContent = one(view.mapArea) + " m²";
+    }
+    byId("caption").textContent = (state.rows ? findLabel(current.find) + " · " : "") + caption(step);
     byId("out-step").textContent = (step + 1) + " of " + trial.steps.length;
     byId("out-path").textContent = two(metres) + " of " + two(view.along[view.along.length - 1]) + " m";
     byId("out-looks").textContent = count + " of " + trial.look_steps.length;
@@ -611,13 +965,21 @@
     markSide(current);
   }
 
+  function findHead(tag, number) {
+    const find = view.trial.finds[number];
+    const head = el(tag, findLabel(number) + ", " + (OUTCOME_TEXT[find.outcome] || find.outcome) + ", SPL " + find.spl.toFixed(2), "find-head");
+    head.dataset.find = String(number);
+    return head;
+  }
+
   function renderSide() {
     const trial = view.trial;
+    const finds = findsOf(trial);
     const messages = byId("messages");
     const steps = byId("steps");
     messages.replaceChildren();
     steps.replaceChildren();
-    const hasMessages = trial.messages.length > 0;
+    const hasMessages = finds.some((find) => find.messages.length > 0);
     messages.hidden = !hasMessages;
     steps.hidden = hasMessages;
     byId("side-title").textContent = hasMessages ? "Messages of the model" : "Steps";
@@ -626,8 +988,10 @@
       : "This searcher is a program with no model. Select a step to go to it.";
     if (!hasMessages) {
       trial.steps.forEach((item, index) => {
+        if (state.rows && (index === 0 || trial.steps[index - 1].find !== item.find)) steps.append(findHead("li", item.find));
         const button = el("button", (index + 1) + ". " + caption(index));
         button.type = "button";
+        button.dataset.step = String(index);
         button.addEventListener("click", () => goTo(index, false));
         const row = el("li");
         row.append(button);
@@ -637,42 +1001,51 @@
     }
     const firstStep = new Map();
     trial.steps.forEach((item, index) => {
-      for (const number of item.messages) if (!firstStep.has(number)) firstStep.set(number, index);
-    });
-    trial.messages.forEach((message, number) => {
-      const box = el("div", undefined, "msg");
-      box.dataset.number = String(number);
-      box.tabIndex = 0;
-      for (const line of message.lines) {
-        box.append(el("span", line.label, "who" + (line.label.includes("error") ? " error" : "")));
-        const lines = line.text.split("\n");
-        if (lines.length > 8) {
-          const details = el("details");
-          details.append(el("summary", lines[0] + " (" + lines.length + " lines)"), el("div", line.text, "text"));
-          box.append(details);
-        } else {
-          box.append(el("div", line.text, "text"));
-        }
+      for (const number of item.messages) {
+        const key = item.find + ":" + number;
+        if (!firstStep.has(key)) firstStep.set(key, index);
       }
-      const go = () => { if (firstStep.has(number)) goTo(firstStep.get(number), false); };
-      box.addEventListener("click", (event) => { if (!event.target.closest("summary")) go(); });
-      box.addEventListener("keydown", (event) => { if (event.key === "Enter") go(); });
-      messages.append(box);
+    });
+    finds.forEach((find, findNumber) => {
+      if (state.rows) messages.append(findHead("h4", findNumber));
+      find.messages.forEach((message, number) => {
+        const box = el("div", undefined, "msg");
+        box.dataset.find = String(findNumber);
+        box.dataset.number = String(number);
+        box.tabIndex = 0;
+        for (const line of message.lines) {
+          box.append(el("span", line.label, "who" + (line.label.includes("error") ? " error" : "")));
+          const lines = line.text.split("\n");
+          if (lines.length > 8) {
+            const details = el("details");
+            details.append(el("summary", lines[0] + " (" + lines.length + " lines)"), el("div", line.text, "text"));
+            box.append(details);
+          } else {
+            box.append(el("div", line.text, "text"));
+          }
+        }
+        const key = findNumber + ":" + number;
+        const go = () => { if (firstStep.has(key)) goTo(firstStep.get(key), false); };
+        box.addEventListener("click", (event) => { if (!event.target.closest("summary")) go(); });
+        box.addEventListener("keydown", (event) => { if (event.key === "Enter") go(); });
+        messages.append(box);
+      });
     });
   }
 
   function markSide(current) {
-    const messages = byId("messages");
     let first = null;
-    for (const box of messages.children) {
-      const now = current.messages.includes(Number(box.dataset.number));
+    for (const box of byId("messages").querySelectorAll(".msg")) {
+      const now = Number(box.dataset.find) === current.find && current.messages.includes(Number(box.dataset.number));
       box.classList.toggle("now", now);
       if (now && !first) first = box;
     }
-    [...byId("steps").querySelectorAll("button")].forEach((button, index) => {
-      button.classList.toggle("now", index === state.step);
-      if (index === state.step) first = button.parentElement;
-    });
+    for (const head of document.querySelectorAll(".find-head")) head.classList.toggle("now", Number(head.dataset.find) === current.find);
+    for (const button of byId("steps").querySelectorAll("button")) {
+      const now = Number(button.dataset.step) === state.step;
+      button.classList.toggle("now", now);
+      if (now) first = button.parentElement;
+    }
     if (!first) return;
     const panel = first.closest(".messages, .steps");
     const top = first.offsetTop - panel.offsetTop;
