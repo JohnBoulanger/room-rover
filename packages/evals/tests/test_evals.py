@@ -1,5 +1,6 @@
 import math
 import random
+from collections.abc import Sequence
 
 import pytest
 from car_core import Car, Detection, House, Item, Opening, Point2D, Room
@@ -543,3 +544,17 @@ def test_run_tasks_gives_the_trials_of_each_task_to_each_entrant() -> None:
     trials = run_tasks(tasks, (HOUSE,), BASELINES, trials=2)
 
     assert len(trials) == 2 * len(BASELINES) * 2
+
+
+def test_run_tasks_stops_before_the_next_task_when_stop_before_says_so() -> None:
+    tasks = [task(KITCHEN_CORNER, "RemoteControl", seed) for seed in (1, 2, 3)]
+    seen: list[int] = []
+
+    def after_two_tasks(so_far: Sequence[Trial]) -> bool:
+        seen.append(len(so_far))
+        return len(so_far) >= 2 * len(BASELINES)
+
+    trials = run_tasks(tasks, (HOUSE,), BASELINES, stop_before=after_two_tasks)
+
+    assert [trial.task.seed for trial in trials] == [1] * len(BASELINES) + [2] * len(BASELINES)
+    assert seen == [len(BASELINES), 2 * len(BASELINES)]

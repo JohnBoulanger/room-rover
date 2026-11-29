@@ -126,17 +126,23 @@ def run_task(
     return tuple(graded)
 
 
+def never_stop(_trials: Sequence[Trial]) -> bool:
+    return False
+
+
 def run_tasks(
     tasks: Iterable[SearchTask],
     houses: Sequence[House],
     entrants: Sequence[Entrant],
     trials: int = 1,
+    stop_before: Callable[[Sequence[Trial]], bool] = never_stop,
 ) -> tuple[Trial, ...]:
-    return tuple(
-        trial
-        for task in tasks
-        for trial in run_task(task, houses[task.house_index], entrants, trials)
-    )
+    ran: list[Trial] = []
+    for task in tasks:
+        ran.extend(run_task(task, houses[task.house_index], entrants, trials))
+        if stop_before(ran):
+            break
+    return tuple(ran)
 
 
 def _model_mean(group: Sequence[Trial], value: Callable[[ModelUse], float]) -> float:
