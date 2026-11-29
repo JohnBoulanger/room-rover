@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Car Replay Viewer</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  :root {
+    --paper: #fbfaf7;
+    --sunken: #f2f0ea;
+    --ink: #1c1b19;
+    --muted: #57544e;
+    --rule: #d8d4cb;
+    --accent: #1d5c86;
+    --tint: #e1ecf4;
+    --good: #2c6a3b;
+    --bad: #9a3324;
+    --opening: #b85c00;
+    --floor: #f2f0ea;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #161513;
+      --sunken: #1f1e1b;
+      --ink: #e8e5de;
+      --muted: #a9a59c;
+      --rule: #3a3834;
+      --accent: #8cbfe6;
+      --tint: #1c2b37;
+      --good: #8fc79a;
+      --bad: #e7a092;
+      --opening: #f0a04b;
+      --floor: #1f1e1b;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #161513;
+    --sunken: #1f1e1b;
+    --ink: #e8e5de;
+    --muted: #a9a59c;
+    --rule: #3a3834;
+    --accent: #8cbfe6;
+    --tint: #1c2b37;
+    --good: #8fc79a;
+    --bad: #e7a092;
+    --opening: #f0a04b;
+    --floor: #1f1e1b;
+    color-scheme: dark;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 84rem;
+    margin-inline: auto;
+    padding-block: 1.5rem 3rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+  }
+  h1, h2, h3, p, figure { margin: 0; }
+  h1 { font-size: 1.75rem; line-height: 1.2; font-weight: 600; }
+  h2 { font-size: 1.2rem; line-height: 1.3; font-weight: 600; }
+  h3 { font-size: 1rem; line-height: 1.3; font-weight: 600; }
+  button, select, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  code { font: 500 0.85em/1.5 var(--mono); overflow-wrap: anywhere; }
+  .label {
+    font: 500 0.7rem/1.4 var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .intro { display: flex; flex-direction: column; gap: 0.6rem; }
+  .lede { font-size: 1.05rem; color: var(--muted); max-width: 46rem; }
+  .note { color: var(--muted); max-width: 46rem; }
+  .status { min-height: 1.5rem; color: var(--bad); }
+  .open { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+  .button, .controls button, .steps button {
+    border: 1px solid var(--muted);
+    background: var(--paper);
+    border-radius: 6px;
+    padding: 0.4rem 0.8rem;
+    cursor: pointer;
+  }
+  .button.primary, .controls button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+  .button input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .button:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+  body.dragging .wrap { outline: 2px dashed var(--accent); outline-offset: -8px; }
+  .section { display: flex; flex-direction: column; gap: 0.8rem; border-top: 1px solid var(--rule); padding-top: 1.2rem; min-width: 0; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 0.35rem 0.9rem 0.35rem 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  thead th { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); position: sticky; top: 0; background: var(--paper); }
+  td.num { font: 500 0.88rem/1.6 var(--mono); font-variant-numeric: tabular-nums; }
+  .trials { max-height: 22rem; overflow-y: auto; border: 1px solid var(--rule); border-radius: 6px; padding-left: 0.6rem; }
+  .trials button { border: 0; background: none; padding: 0; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .trials tr[aria-current="true"] td { background: var(--tint); }
+  .filters { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; color: var(--muted); }
+  .filters select { border: 1px solid var(--muted); border-radius: 6px; padding: 0.25rem 0.4rem; background: var(--paper); }
+  .success { color: var(--good); font-weight: 600; }
+  .false_find, .not_found { color: var(--bad); font-weight: 600; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.2rem; align-items: start; }
+  .plan-box { display: flex; flex-direction: column; gap: 0.7rem; min-width: 0; }
+  .plan { border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); overflow: hidden; }
+  .plan svg { display: block; width: 100%; height: auto; max-height: 72vh; }
+  .floor { fill: var(--floor); }
+  .wall { fill: none; stroke: var(--ink); stroke-width: calc(var(--k) * 2.4px); stroke-linejoin: round; }
+  .gap { stroke: var(--floor); stroke-width: calc(var(--k) * 4px); }
+  .opening { stroke: var(--opening); stroke-width: calc(var(--k) * 2px); stroke-dasharray: calc(var(--k) * 5px) calc(var(--k) * 3px); }
+  .room-name { font: 500 calc(var(--k) * 12px) var(--mono); fill: var(--muted); text-anchor: middle; letter-spacing: 0.04em; }
+  .room-name.asked { fill: var(--accent); font-weight: 600; }
+  .furniture { fill: var(--paper); stroke: var(--muted); stroke-width: calc(var(--k) * 1.2px); }
+  .furniture.asked { stroke: var(--accent); stroke-width: calc(var(--k) * 2.4px); fill: var(--tint); }
+  .fname { font: 400 calc(var(--k) * 10px) var(--mono); fill: var(--muted); paint-order: stroke; stroke: var(--floor); stroke-width: calc(var(--k) * 3px); stroke-linejoin: round; }
+  .fname.asked { fill: var(--accent); font-weight: 500; }
+  .plan svg.no-names .fname:not(.asked) { display: none; }
+  .target { fill: var(--opening); stroke: var(--ink); stroke-width: calc(var(--k) * 1.4px); }
+  .sighting { fill: none; stroke: var(--opening); stroke-width: calc(var(--k) * 1.6px); }
+  .trail-all { fill: none; stroke: var(--muted); stroke-width: calc(var(--k) * 1.4px); stroke-dasharray: calc(var(--k) * 3px) calc(var(--k) * 3px); opacity: 0.6; stroke-linejoin: round; }
+  .trail { fill: none; stroke: var(--ink); stroke-width: calc(var(--k) * 2.6px); stroke-linejoin: round; stroke-linecap: round; opacity: 0.8; }
+  .sight { fill: var(--tint); stroke: var(--accent); stroke-width: calc(var(--k) * 1.4px); stroke-dasharray: calc(var(--k) * 4px) calc(var(--k) * 3px); opacity: 0.85; }
+  .look { fill: var(--accent); stroke: var(--paper); stroke-width: calc(var(--k) * 1.2px); }
+  .start { fill: var(--paper); stroke: var(--ink); stroke-width: calc(var(--k) * 2px); }
+  .car { fill: var(--accent); stroke: var(--paper); stroke-width: calc(var(--k) * 2px); }
+  .controls { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+  .controls input[type="range"] { flex: 1 1 12rem; min-width: 8rem; accent-color: var(--accent); }
+  .controls button:disabled { opacity: 0.45; cursor: default; }
+  .controls label { display: inline-flex; gap: 0.35rem; align-items: center; color: var(--muted); }
+  .caption { font-weight: 600; min-height: 1.5rem; }
+  .readout { display: flex; flex-wrap: wrap; gap: 0.4rem 1.6rem; color: var(--muted); font-size: 0.92rem; }
+  .readout b { font: 500 1rem/1.4 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1.1rem; font-size: 0.85rem; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+  .legend i { display: inline-block; width: 0.75rem; height: 0.75rem; border-radius: 50%; }
+  .legend .k-start { border: 2px solid var(--ink); background: var(--paper); }
+  .legend .k-car { background: var(--accent); }
+  .legend .k-path { border-radius: 0; height: 0; width: 1.1rem; border-top: 3px solid var(--ink); }
+  .legend .k-look { background: var(--tint); border: 2px dashed var(--accent); }
+  .legend .k-target { background: var(--opening); border: 2px solid var(--ink); }
+  .legend .k-furniture { border-radius: 0; border: 2px solid var(--muted); }
+  .legend .k-asked { border-radius: 0; border: 2px solid var(--accent); background: var(--tint); }
+  .legend .k-opening { border-radius: 0; height: 0; width: 1.1rem; border-top: 3px dashed var(--opening); }
+  .legend .k-sighting { border-radius: 0; transform: rotate(45deg) scale(0.8); border: 2px solid var(--opening); }
+  .side { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+  .messages { display: flex; flex-direction: column; gap: 0.5rem; overflow-y: auto; max-height: 28rem; padding-right: 0.3rem; }
+  .msg { border-left: 3px solid var(--rule); background: var(--sunken); border-radius: 0 6px 6px 0; padding: 0.45rem 0.7rem; cursor: pointer; display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+  .msg.now { border-left-color: var(--accent); background: var(--tint); }
+  .msg .who { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+  .msg .who.error { color: var(--bad); }
+  .msg .text { font: 400 0.84rem/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg details summary { cursor: pointer; color: var(--muted); font: 400 0.84rem/1.5 var(--mono); }
+  .steps { display: flex; flex-direction: column; gap: 0.3rem; overflow-y: auto; max-height: 28rem; margin: 0; padding: 0; list-style: none; }
+  .steps button { width: 100%; text-align: left; border-color: var(--rule); background: var(--sunken); }
+  .steps button.now { border-color: var(--accent); background: var(--tint); font-weight: 600; }
+  @media (min-width: 60rem) {
+    .stage { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+    .side { position: sticky; top: 1rem; }
+    .messages, .steps { max-height: calc(100vh - 9rem); }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="intro">
+    <p class="label">ai-car · eval replay</p>
+    <h1>Replay viewer</h1>
+    <p class="lede">Watch one search of an eval: the floor plan, the path of the car, each look, and each message of the model next to the step that it caused.</p>
+    <div class="open">
+      <label class="button primary">Open a replay file<input type="file" id="file" accept=".json,application/json"></label>
+      <span class="note">Or drop the file on this page.</span>
+    </div>
+    <p class="note">Make a replay file from the <code>--out</code> file of an eval run: <code>uv run poe replay &lt;house file&gt; &lt;out file&gt; &lt;replay file&gt;</code>. The page reads the file in this browser and sends it nowhere.</p>
+    <p class="status" id="status" role="status"></p>
+  </header>
+
+  <section class="section" id="run" hidden aria-labelledby="run-title">
+    <h2 id="run-title">The run</h2>
+    <p id="run-line" class="note"></p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Searcher</th><th>Trials</th><th>Success</th><th>pass^k</th><th>SPL</th><th>Mean path</th><th>Mean looks</th><th>Cost for each trial</th></tr></thead>
+        <tbody id="summaries"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="list" hidden aria-labelledby="list-title">
+    <h2 id="list-title">Trials</h2>
+    <div class="filters">
+      <label>Searcher <select id="f-searcher"></select></label>
+      <label>Outcome <select id="f-outcome"></select></label>
+      <span id="count"></span>
+    </div>
+    <div class="trials">
+      <table>
+        <thead><tr><th>Trial</th><th>Searcher</th><th>House</th><th>Target</th><th>Outcome</th><th>SPL</th><th>Path</th><th>Looks</th></tr></thead>
+        <tbody id="trials"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section" id="trial" hidden aria-labelledby="trial-title">
+    <h2 id="trial-title"></h2>
+    <p id="trial-line" class="note"></p>
+    <div class="stage">
+      <figure class="plan-box">
+        <div class="plan"><svg id="plan" role="img" aria-label="Floor plan of the house with the path of the car"></svg></div>
+        <div class="controls">
+          <button type="button" id="back">Back</button>
+          <button type="button" id="play" class="primary">Play</button>
+          <button type="button" id="next">Next</button>
+          <input type="range" id="slider" min="0" max="0" value="0" aria-label="Step of the search">
+          <label><input type="checkbox" id="names" checked> Names</label>
+        </div>
+        <p class="caption" id="caption" aria-live="polite"></p>
+        <div class="readout">
+          <span>Step <b id="out-step"></b></span>
+          <span>Path <b id="out-path"></b></span>
+          <span>Looks <b id="out-looks"></b></span>
+        </div>
+        <div class="legend">
+          <span><i class="k-start"></i>start</span>
+          <span><i class="k-car"></i>car</span>
+          <span><i class="k-path"></i>path so far</span>
+          <span><i class="k-look"></i>look and its sight range</span>
+          <span><i class="k-target"></i>target</span>
+          <span><i class="k-furniture"></i>furniture</span>
+          <span><i class="k-asked"></i>place of the last drive</span>
+          <span><i class="k-opening"></i>opening</span>
+          <span id="legend-sighting" hidden><i class="k-sighting"></i>sighting of an earlier search</span>
+        </div>
+      </figure>
+      <aside class="side" aria-labelledby="side-title">
+        <h3 id="side-title">Messages</h3>
+        <p id="side-note" class="note"></p>
+        <div id="messages" class="messages"></div>
+        <ol id="steps" class="steps"></ol>
+      </aside>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  const UNITS = 100;
+  const PAD_M = 0.4;
+  const LABEL_ROOM_M = 1.1;
+  const OUTCOME_TEXT = { success: "found", false_find: "false find", not_found: "not found" };
+  const END_TEXT = {
+    success: "The search ended. The searcher found the target.",
+    false_find: "The search ended. The searcher reported a thing that is not the target.",
+    not_found: "The search ended without the target.",
+  };
+  const byId = (id) => document.getElementById(id);
+  const state = { data: null, houses: new Map(), index: -1, step: 0, playing: false, timer: 0, run: 0, k: 1 };
+  const view = { trial: null, house: null, X: null, Y: null, along: [], width: 1, height: 1 };
+
+  function el(tag, text, className) {
+    const node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function svg(tag, attributes, className) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    if (className) node.setAttribute("class", className);
+    return node;
+  }
+  const two = (value) => value.toFixed(2);
+  const one = (value) => value.toFixed(1);
+  const percent = (value) => (value * 100).toFixed(1) + "%";
+  const onOff = (value) => (value ? "on" : "off");
+  const at = (point) => "(" + point[0].toFixed(3) + ", " + point[1].toFixed(3) + ")";
+
+  function say(text) { byId("status").textContent = text; }
+
+  function load(text) {
+    let data;
+    try { data = JSON.parse(text); } catch { say("This file is not JSON. Open a replay file."); return; }
+    if (!data || typeof data !== "object" || !("replay_format" in data)) {
+      say(Array.isArray(data && data.trials)
+        ? "This is an --out file of the eval. Make a replay file from it with: uv run poe replay <house file> <out file> <replay file>."
+        : "This file is not a replay file.");
+      return;
+    }
+    if (data.replay_format !== 1) { say("This replay file has format " + data.replay_format + ". This page reads format 1."); return; }
+    if (!data.trials.length) { say("This replay file has no trial."); return; }
+    say("");
+    state.data = data;
+    state.houses = new Map(data.houses.map((house) => [house.house_index, house]));
+    renderRun();
+    renderFilters();
+    renderList();
+    const params = new URLSearchParams(location.search);
+    const asked = Number(params.get("trial")) - 1;
+    const firstModel = data.trials.findIndex((trial) => trial.messages.length > 0);
+    choose(asked >= 0 && asked < data.trials.length ? asked : Math.max(0, firstModel));
+    const step = Number(params.get("step")) - 1;
+    if (step > 0) goTo(Math.min(step, view.trial.steps.length - 1), false);
+    if (asked >= 0) byId("trial").scrollIntoView();
+  }
+
+  function renderRun() {
+    const data = state.data;
+    byId("run").hidden = false;
+    byId("run-line").textContent =
+      "Condition: " + data.condition + ". Failures: " + onOff(data.faults) + ". Find again: " + onOff(data.find_again) +
+      ". Memory: " + onOff(data.memory) + ". " + data.trials.length + " trials in " + data.houses.length +
+      (data.houses.length === 1 ? " house." : " houses.");
+    const body = byId("summaries");
+    body.replaceChildren();
+    for (const summary of data.summaries) {
+      const row = el("tr");
+      row.append(el("td", summary.searcher));
+      for (const text of [String(summary.trials), percent(summary.success_rate), percent(summary.pass_k), summary.spl.toFixed(3),
+        one(summary.mean_path_m) + " m", one(summary.mean_looks), "US$" + summary.mean_cost_usd.toFixed(4)]) {
+        row.append(el("td", text, "num"));
+      }
+      body.append(row);
+    }
+  }
+
+  function fillSelect(select, values, words) {
+    select.replaceChildren(el("option", "all"));
+    select.firstChild.value = "";
+    for (const value of values) {
+      const option = el("option", words ? words[value] || value : value);
+      option.value = value;
+      select.append(option);
+    }
+  }
+  function renderFilters() {
+    const trials = state.data.trials;
+    fillSelect(byId("f-searcher"), [...new Set(trials.map((trial) => trial.searcher))]);
+    fillSelect(byId("f-outcome"), [...new Set(trials.map((trial) => trial.outcome))], OUTCOME_TEXT);
+    byId("list").hidden = false;
+  }
+  function renderList() {
+    const searcher = byId("f-searcher").value;
+    const outcome = byId("f-outcome").value;
+    const body = byId("trials");
+    body.replaceChildren();
+    let shown = 0;
+    state.data.trials.forEach((trial, index) => {
+      if ((searcher && trial.searcher !== searcher) || (outcome && trial.outcome !== outcome)) return;
+      shown += 1;
+      const row = el("tr");
+      row.dataset.index = String(index);
+      if (index === state.index) row.setAttribute("aria-current", "true");
+      const pick = el("button", String(index + 1));
+      pick.type = "button";
+      pick.setAttribute("aria-label", "Show trial " + (index + 1));
+      pick.addEventListener("click", () => choose(index));
+      const first = el("td");
+      first.append(pick);
+      row.append(first, el("td", trial.searcher), el("td", String(trial.house_index), "num"),
+        el("td", trial.target_kind + (trial.repeat ? " · repeat " + (trial.repeat + 1) : "")),
+        el("td", OUTCOME_TEXT[trial.outcome] || trial.outcome, trial.outcome), el("td", trial.spl.toFixed(3), "num"),
+        el("td", one(trial.path_m) + " m", "num"), el("td", String(trial.look_steps.length), "num"));
+      body.append(row);
+    });
+    byId("count").textContent = shown + " of " + state.data.trials.length + " trials";
+  }
+
+  function choose(index) {
+    stop();
+    const trial = state.data.trials[index];
+    const house = state.houses.get(trial.house_index);
+    if (!house) { say("The replay file has no geometry for house " + trial.house_index + "."); return; }
+    state.index = index;
+    state.step = 0;
+    view.trial = trial;
+    view.house = house;
+    view.along = [0];
+    for (let i = 1; i < trial.trail.length; i += 1) {
+      const [x1, y1] = trial.trail[i - 1];
+      const [x2, y2] = trial.trail[i];
+      view.along.push(view.along[i - 1] + Math.hypot(x2 - x1, y2 - y1));
+    }
+    for (const row of byId("trials").children) {
+      if (Number(row.dataset.index) === index) row.setAttribute("aria-current", "true");
+      else row.removeAttribute("aria-current");
+    }
+    byId("trial").hidden = false;
+    byId("trial-title").textContent = "Trial " + (index + 1) + ": the " + trial.searcher + " searches for " + trial.target_kind;
+    byId("trial-line").textContent = trialLine(trial);
+    byId("legend-sighting").hidden = trial.sightings.length === 0;
+    byId("slider").max = String(trial.steps.length - 1);
+    drawPlan();
+    renderSide();
+    renderStep(1);
+  }
+
+  function trialLine(trial) {
+    const parts = [
+      "House " + trial.house_index + ".",
+      "Start " + at(trial.start) + ".",
+      "Outcome: " + (OUTCOME_TEXT[trial.outcome] || trial.outcome) + ".",
+      "SPL " + trial.spl.toFixed(3) + ".",
+      "Path " + one(trial.path_m) + " m, shortest " + one(trial.shortest_path_m) + " m.",
+      "Simulated time " + one(trial.sim_time_s) + " s.",
+    ];
+    const use = trial.model_use;
+    if (use) {
+      parts.push("Model stop: " + use.stop.replace("_", " ") + ".", "Model calls: " + use.model_calls + ".", "Cost: US$" + use.cost_usd.toFixed(4) + ".");
+      if (use.error) parts.push("Error: " + use.error);
+    }
+    if (state.data.faults) {
+      const met = Object.entries(trial.faults_met).filter(([, count]) => count > 0);
+      parts.push("Failures met: " + (met.length ? met.map(([fault, count]) => fault.replace("_", " ") + " " + count).join(", ") : "none") + ".");
+    }
+    if (trial.sightings.length) parts.push("Sightings of an earlier search: " + trial.sightings.length + ".");
+    return parts.join(" ");
+  }
+
+  function drawPlan() {
+    const plan = byId("plan");
+    const { trial, house } = view;
+    const xs = [];
+    const ys = [];
+    for (const room of house.rooms) for (const [x, y] of room.outline) { xs.push(x); ys.push(y); }
+    for (const [x, y] of trial.trail) { xs.push(x); ys.push(y); }
+    const minX = Math.min(...xs) - PAD_M;
+    const maxY = Math.max(...ys) + PAD_M;
+    const width = (Math.max(...xs) + PAD_M + LABEL_ROOM_M - minX) * UNITS;
+    const height = (maxY - (Math.min(...ys) - PAD_M)) * UNITS;
+    view.X = (x) => (x - minX) * UNITS;
+    view.Y = (y) => (maxY - y) * UNITS;
+    view.width = width;
+    view.height = height;
+    plan.setAttribute("viewBox", "0 0 " + width + " " + height);
+    plan.setAttribute("aria-label", "Floor plan of house " + trial.house_index + " with " + house.rooms.length +
+      " rooms, the path of the " + trial.searcher + ", and " + trial.look_steps.length + " looks.");
+    plan.replaceChildren();
+    const layer = (id) => plan.appendChild(svg("g", { id }));
+    for (const id of ["l-floor", "l-sight", "l-walls", "l-names", "l-trail-all", "l-trail", "l-furniture", "l-marks", "l-looks", "l-car"]) layer(id);
+    const points = (list) => list.map(([x, y]) => view.X(x) + "," + view.Y(y)).join(" ");
+    for (const room of house.rooms) {
+      byId("l-floor").append(svg("polygon", { points: points(room.outline) }, "floor"));
+      byId("l-walls").append(svg("polygon", { points: points(room.outline) }, "wall"));
+    }
+    for (const opening of house.openings) {
+      const line = { x1: view.X(opening.start[0]), y1: view.Y(opening.start[1]), x2: view.X(opening.end[0]), y2: view.Y(opening.end[1]) };
+      byId("l-walls").append(svg("line", line, "gap"), svg("line", line, "opening"));
+    }
+    byId("l-trail-all").append(svg("polyline", { points: points(trial.trail) }, "trail-all"));
+    byId("l-trail").append(svg("polyline", { points: "", id: "trail" }, "trail"));
+    scale();
+  }
+
+  function scale() {
+    const plan = byId("plan");
+    if (!view.trial) return;
+    const box = plan.getBoundingClientRect();
+    const pixelsPerUnit = box.width > 0 ? Math.min(box.width / view.width, box.height / view.height) : 0;
+    state.k = pixelsPerUnit > 0 ? Math.max(1 / pixelsPerUnit, 0.5) : view.width / 600;
+    plan.style.setProperty("--k", String(state.k));
+    drawMarks();
+    renderStep(1);
+  }
+
+  function drawMarks() {
+    const { trial, house, X, Y } = view;
+    const k = state.k;
+    for (const id of ["l-names", "l-furniture", "l-marks", "l-car"]) byId(id).replaceChildren();
+    for (const room of house.rooms) {
+      const name = svg("text", { x: X(room.label_at[0]), y: Y(room.label_at[1]), "data-name": room.name }, "room-name");
+      name.textContent = room.name;
+      byId("l-names").append(name);
+    }
+    const side = 7 * k;
+    for (const item of house.furniture) {
+      const x = X(item.position[0]);
+      const y = Y(item.position[1]);
+      const box = svg("rect", { x: x - side / 2, y: y - side / 2, width: side, height: side, "data-name": item.name }, "furniture");
+      const title = svg("title", {});
+      title.textContent = item.name;
+      box.append(title);
+      const label = svg("text", { x: x + side * 0.8, y: y + 3.5 * k, "data-name": item.name }, "fname");
+      label.textContent = item.name;
+      byId("l-furniture").append(box, label);
+    }
+    for (const [x, y] of trial.targets) {
+      const mark = svg("circle", { cx: X(x), cy: Y(y), r: 5 * k }, "target");
+      const title = svg("title", {});
+      title.textContent = "target: " + trial.target_kind;
+      mark.append(title);
+      byId("l-marks").append(mark);
+    }
+    for (const sighting of trial.sightings) {
+      const [x, y] = sighting.position;
+      const size = 6 * k;
+      const mark = svg("rect", { x: X(x) - size / 2, y: Y(y) - size / 2, width: size, height: size,
+        transform: "rotate(45 " + X(x) + " " + Y(y) + ")" }, "sighting");
+      const title = svg("title", {});
+      title.textContent = "earlier sighting: " + sighting.kind;
+      mark.append(title);
+      byId("l-marks").append(mark);
+    }
+    const [sx, sy] = trial.trail[0];
+    byId("l-marks").append(svg("circle", { cx: X(sx), cy: Y(sy), r: 6 * k }, "start"));
+    byId("l-car").append(svg("circle", { cx: X(sx), cy: Y(sy), r: 6.5 * k, id: "car" }, "car"));
+    byId("plan").classList.toggle("no-names", !byId("names").checked);
+  }
+
+  function position(step, progress) {
+    const steps = view.trial.steps;
+    const end = steps[step].trail_index;
+    const from = step > 0 ? steps[step - 1].trail_index : 0;
+    const trail = view.trial.trail;
+    if (progress >= 1 || end <= from) return { cells: trail.slice(0, end + 1), here: trail[end], metres: view.along[end] };
+    const metres = view.along[from] + (view.along[end] - view.along[from]) * progress;
+    let index = from;
+    while (index < end && view.along[index + 1] <= metres) index += 1;
+    const cells = trail.slice(0, index + 1);
+    let here = trail[index];
+    if (index < end) {
+      const span = view.along[index + 1] - view.along[index];
+      const part = span > 0 ? (metres - view.along[index]) / span : 0;
+      const [x1, y1] = trail[index];
+      const [x2, y2] = trail[index + 1];
+      here = [x1 + (x2 - x1) * part, y1 + (y2 - y1) * part];
+      cells.push(here);
+    }
+    return { cells, here, metres };
+  }
+
+  function lastPlace(step) {
+    const steps = view.trial.steps;
+    for (let i = step; i >= 0; i -= 1) {
+      if (steps[i].action === "drive") return steps[i].place;
+    }
+    return null;
+  }
+
+  function caption(step) {
+    const trial = view.trial;
+    const current = trial.steps[step];
+    const from = step > 0 ? trial.steps[step - 1].trail_index : 0;
+    const metres = view.along[current.trail_index] - view.along[from];
+    if (current.action === "start") {
+      const seen = trial.sightings.length ? " The searcher knows " + trial.sightings.length + " sightings of an earlier search." : "";
+      return "Start at " + at(trial.trail[0]) + "." + seen;
+    }
+    if (current.action === "drive") {
+      const to = current.place ? " to " + current.place : "";
+      return metres > 0 ? "Drive" + to + ": " + two(metres) + " m." : "Drive" + to + ": the car did not move.";
+    }
+    if (current.action === "look") {
+      const number = trial.steps.slice(0, step + 1).filter((item) => item.action === "look").length;
+      return "Look " + number + " of " + trial.look_steps.length + " at " + at(trial.trail[current.trail_index]) + ".";
+    }
+    return END_TEXT[trial.outcome] || "The search ended.";
+  }
+
+  function renderStep(progress) {
+    const trial = view.trial;
+    if (!trial || !view.X) return;
+    const step = state.step;
+    const current = trial.steps[step];
+    const { cells, here, metres } = position(step, progress);
+    const { X, Y } = view;
+    const k = state.k;
+    byId("trail").setAttribute("points", cells.map(([x, y]) => X(x) + "," + Y(y)).join(" "));
+    const car = byId("car");
+    car.setAttribute("cx", X(here[0]));
+    car.setAttribute("cy", Y(here[1]));
+    const looks = byId("l-looks");
+    looks.replaceChildren();
+    const sight = byId("l-sight");
+    sight.replaceChildren();
+    let count = 0;
+    trial.steps.slice(0, step + 1).forEach((item) => {
+      if (item.action !== "look") return;
+      count += 1;
+      const [x, y] = trial.trail[item.trail_index];
+      looks.append(svg("circle", { cx: X(x), cy: Y(y), r: 3.2 * k }, "look"));
+    });
+    if (current.action === "look") {
+      const [x, y] = trial.trail[current.trail_index];
+      sight.append(svg("circle", { cx: X(x), cy: Y(y), r: state.data.sight_range_m * UNITS }, "sight"));
+    }
+    const place = lastPlace(step);
+    for (const node of byId("plan").querySelectorAll("[data-name]")) {
+      node.classList.toggle("asked", place !== null && node.dataset.name === place);
+    }
+    byId("caption").textContent = caption(step);
+    byId("out-step").textContent = (step + 1) + " of " + trial.steps.length;
+    byId("out-path").textContent = two(metres) + " of " + two(view.along[view.along.length - 1]) + " m";
+    byId("out-looks").textContent = count + " of " + trial.look_steps.length;
+    byId("slider").value = String(step);
+    byId("back").disabled = step === 0;
+    byId("next").disabled = step === trial.steps.length - 1;
+    markSide(current);
+  }
+
+  function renderSide() {
+    const trial = view.trial;
+    const messages = byId("messages");
+    const steps = byId("steps");
+    messages.replaceChildren();
+    steps.replaceChildren();
+    const hasMessages = trial.messages.length > 0;
+    messages.hidden = !hasMessages;
+    steps.hidden = hasMessages;
+    byId("side-title").textContent = hasMessages ? "Messages of the model" : "Steps";
+    byId("side-note").textContent = hasMessages
+      ? "The messages of the current step have a blue edge. Select a message to go to its step."
+      : "This searcher is a program with no model. Select a step to go to it.";
+    if (!hasMessages) {
+      trial.steps.forEach((item, index) => {
+        const button = el("button", (index + 1) + ". " + caption(index));
+        button.type = "button";
+        button.addEventListener("click", () => goTo(index, false));
+        const row = el("li");
+        row.append(button);
+        steps.append(row);
+      });
+      return;
+    }
+    const firstStep = new Map();
+    trial.steps.forEach((item, index) => {
+      for (const number of item.messages) if (!firstStep.has(number)) firstStep.set(number, index);
+    });
+    trial.messages.forEach((message, number) => {
+      const box = el("div", undefined, "msg");
+      box.dataset.number = String(number);
+      box.tabIndex = 0;
+      for (const line of message.lines) {
+        box.append(el("span", line.label, "who" + (line.label.includes("error") ? " error" : "")));
+        const lines = line.text.split("\n");
+        if (lines.length > 8) {
+          const details = el("details");
+          details.append(el("summary", lines[0] + " (" + lines.length + " lines)"), el("div", line.text, "text"));
+          box.append(details);
+        } else {
+          box.append(el("div", line.text, "text"));
+        }
+      }
+      const go = () => { if (firstStep.has(number)) goTo(firstStep.get(number), false); };
+      box.addEventListener("click", (event) => { if (!event.target.closest("summary")) go(); });
+      box.addEventListener("keydown", (event) => { if (event.key === "Enter") go(); });
+      messages.append(box);
+    });
+  }
+
+  function markSide(current) {
+    const messages = byId("messages");
+    let first = null;
+    for (const box of messages.children) {
+      const now = current.messages.includes(Number(box.dataset.number));
+      box.classList.toggle("now", now);
+      if (now && !first) first = box;
+    }
+    [...byId("steps").querySelectorAll("button")].forEach((button, index) => {
+      button.classList.toggle("now", index === state.step);
+      if (index === state.step) first = button.parentElement;
+    });
+    if (!first) return;
+    const panel = first.closest(".messages, .steps");
+    const top = first.offsetTop - panel.offsetTop;
+    if (top < panel.scrollTop || top + first.offsetHeight > panel.scrollTop + panel.clientHeight) {
+      panel.scrollTop = Math.max(0, top - 8);
+    }
+  }
+
+  function goTo(step, animate) {
+    state.run += 1;
+    state.step = step;
+    const current = view.trial.steps[step];
+    const from = step > 0 ? view.trial.steps[step - 1].trail_index : 0;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!animate || still || current.action !== "drive" || current.trail_index <= from) { renderStep(1); return 0; }
+    const run = state.run;
+    const duration = Math.min(1600, 300 + 45 * (current.trail_index - from));
+    const begin = performance.now();
+    const frame = (now) => {
+      if (run !== state.run) return;
+      const progress = Math.min(1, (now - begin) / duration);
+      renderStep(progress);
+      if (progress < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    return duration;
+  }
+
+  function stop() {
+    state.playing = false;
+    clearTimeout(state.timer);
+    byId("play").textContent = "Play";
+  }
+  function advance() {
+    if (!state.playing) return;
+    if (state.step >= view.trial.steps.length - 1) { stop(); return; }
+    const duration = goTo(state.step + 1, true);
+    state.timer = setTimeout(advance, duration + 650);
+  }
+  function play() {
+    if (state.playing) { stop(); renderStep(1); return; }
+    state.playing = true;
+    byId("play").textContent = "Pause";
+    if (state.step >= view.trial.steps.length - 1) goTo(0, false);
+    state.timer = setTimeout(advance, 250);
+  }
+
+  async function openFile(file) {
+    if (!file) return;
+    say("Reading " + file.name + ".");
+    load(await file.text());
+  }
+
+  byId("file").addEventListener("change", (event) => openFile(event.target.files[0]));
+  document.addEventListener("dragover", (event) => { event.preventDefault(); document.body.classList.add("dragging"); });
+  document.addEventListener("dragleave", (event) => { if (!event.relatedTarget) document.body.classList.remove("dragging"); });
+  document.addEventListener("drop", (event) => {
+    event.preventDefault();
+    document.body.classList.remove("dragging");
+    openFile(event.dataTransfer.files[0]);
+  });
+  byId("f-searcher").addEventListener("change", renderList);
+  byId("f-outcome").addEventListener("change", renderList);
+  byId("back").addEventListener("click", () => { stop(); goTo(Math.max(0, state.step - 1), false); });
+  byId("next").addEventListener("click", () => { stop(); goTo(Math.min(view.trial.steps.length - 1, state.step + 1), true); });
+  byId("play").addEventListener("click", play);
+  byId("slider").addEventListener("input", (event) => { stop(); goTo(Number(event.target.value), false); });
+  byId("names").addEventListener("change", (event) => byId("plan").classList.toggle("no-names", !event.target.checked));
+  document.addEventListener("keydown", (event) => {
+    if (!view.trial || event.target.closest("input, select, textarea, summary")) return;
+    if (event.key === "ArrowRight") { stop(); goTo(Math.min(view.trial.steps.length - 1, state.step + 1), true); }
+    if (event.key === "ArrowLeft") { stop(); goTo(Math.max(0, state.step - 1), false); }
+  });
+  new ResizeObserver(() => scale()).observe(byId("plan"));
+
+  if (window.matchMedia("(max-width: 40rem)").matches) byId("names").checked = false;
+  const params = new URLSearchParams(location.search);
+  if (params.get("theme") === "dark" || params.get("theme") === "light") document.documentElement.dataset.theme = params.get("theme");
+  if (params.get("replay")) {
+    fetch(params.get("replay"))
+      .then((response) => { if (!response.ok) throw new Error(response.status + " " + response.statusText); return response.text(); })
+      .then(load)
+      .catch((error) => say("Could not read " + params.get("replay") + ": " + error.message));
+  }
+})();
+</script>
+</body>
+</html>
