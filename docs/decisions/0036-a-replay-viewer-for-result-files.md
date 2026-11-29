@@ -1,4 +1,4 @@
-# 0034 A replay viewer for result files
+# 0036 A replay viewer for result files
 
 Status: accepted. Date: 2026-11-29. Area: tooling.
 
