@@ -189,8 +189,12 @@ help = "Replay the ratings of a --design rated run with other K and FLOOR values
 cmd = "python scripts/sweep_rated_planner.py"
 
 [tool.poe.tasks.replay]
-help = "Write a replay file for viewer/replay.html. Give the house file, the --out file, and the replay file."
+help = "Write a replay file: viewer/replay.html opens a given-map run, and viewer/home-replay opens a --row run. Give the house file, the --out file, and the replay file."
 cmd = "python scripts/export_replay.py"
+
+[tool.poe.tasks.demo-replay]
+help = "Write the replay of the scripted demo row, the test fixture of viewer/home-replay."
+cmd = "python scripts/make_demo_replay.py"
 
 [tool.poe.tasks.check-python]
 help = "Run all Python checks. Stop at the first failure."
@@ -206,13 +210,21 @@ sequence = [
 help = "Lint the shell scripts."
 cmd = "shellcheck scripts/*.sh perception/*.sh .githooks/pre-commit"
 
+[tool.poe.tasks.check-viewer]
+help = "Type-check and test the TypeScript of viewer/home-replay."
+shell = "npm --prefix viewer/home-replay run check"
+
 [tool.poe.tasks.check]
-help = "Run all checks for Python and the shell scripts."
+help = "Run all checks for Python, the shell scripts, and the replay app."
 sequence = [
     { ref = "check-python" },
     { ref = "check-shell" },
+    { ref = "check-viewer" },
 ]
 
 [tool.poe.tasks.setup]
-help = "Turn on the git hooks."
-cmd = "git config core.hooksPath .githooks"
+help = "Turn on the git hooks and install the packages of the replay app."
+sequence = [
+    { cmd = "git config core.hooksPath .githooks" },
+    { shell = "npm --prefix viewer/home-replay ci" },
+]

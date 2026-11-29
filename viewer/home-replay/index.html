@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Home replay</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400&display=swap" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header class="top">
+      <div class="title"><span class="name">Replay</span><span id="subtitle" class="subtitle">Unknown home</span></div>
+      <div id="tabs" class="tabs" role="tablist" aria-label="Finds in this row"></div>
+      <div class="tools">
+        <span id="searcher" class="pill" hidden></span>
+        <button id="rows-button" type="button" class="quiet" hidden>Rows</button>
+        <button id="open-button" type="button" class="quiet">Open a file</button>
+        <input id="file" type="file" accept=".json,application/json" hidden />
+      </div>
+    </header>
+    <section class="card map-card" aria-label="The car's map">
+      <div id="stats" class="stats"></div>
+      <div id="map" class="map"></div>
+    </section>
+    <aside id="chat" class="card chat" aria-label="Conversation with the model"></aside>
+    <footer class="card bar">
+      <button id="play" type="button" class="play" aria-label="Play">
+        <svg width="14" height="16" viewBox="0 0 14 16" aria-hidden="true"><path id="play-icon" d="M3 1.5L13 8L3 14.5Z" /></svg>
+      </button>
+      <button id="back" type="button" class="quiet step-button" aria-label="Back one step">&#8249;</button>
+      <button id="next" type="button" class="quiet step-button" aria-label="Next step">&#8250;</button>
+      <div class="timeline">
+        <div id="labels" class="labels"></div>
+        <div class="track">
+          <div id="segments" class="segments"></div>
+          <div id="knob" class="knob"></div>
+          <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Time in the replay" />
+        </div>
+      </div>
+      <span id="step-count" class="step-count"></span>
+      <button id="speed" type="button" class="quiet" aria-label="Playback speed">1×</button>
+    </footer>
+    <section id="rows" class="card rows" aria-label="Rows in this file" hidden>
+      <header><span>Rows in this file</span><button id="rows-close" type="button" class="quiet">Close</button></header>
+      <div id="rows-list" class="rows-list"></div>
+    </section>
+    <section id="landing" class="landing">
+      <div class="card landing-card">
+        <h1>Watch a search of an unknown home</h1>
+        <p>Open a replay file of format 3, or drop it on this page. The page reads the file in this browser and does not upload it. The page gets its fonts from Google Fonts.</p>
+        <button id="landing-open" type="button" class="primary">Open a replay file</button>
+        <p class="note">Make one from the <code>--out</code> file of a <code>--row</code> run: <code>uv run poe replay &lt;house file&gt; &lt;out file&gt; &lt;replay file&gt;</code></p>
+        <p id="status" class="status" role="status"></p>
+      </div>
+    </section>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

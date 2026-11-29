@@ -1,5 +1,6 @@
 import html
 import importlib.util
+import json
 import re
 import socket
 import subprocess
@@ -16,6 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 STACK_FILE = REPO_ROOT / "docs" / "stack.toml"
 PACKAGE_FILES = sorted((REPO_ROOT / "packages").glob("*/pyproject.toml"))
 PERCEPTION_FILE = REPO_ROOT / "perception" / "pyproject.toml"
+VIEWER_PACKAGE_FILE = REPO_ROOT / "viewer" / "home-replay" / "package.json"
 MIN_WHY_LENGTH = 20
 
 COMMENT_FREE_FOLDERS = ("packages", "tests")
@@ -438,10 +440,17 @@ def test_every_perception_dependency_has_a_reason() -> None:
     assert used == documented, difference_message(used, documented)
 
 
+def test_every_viewer_dependency_has_a_reason() -> None:
+    package = cast("dict[str, dict[str, str]]", json.loads(VIEWER_PACKAGE_FILE.read_text("utf-8")))
+    used = {*package.get("dependencies", {}), *package.get("devDependencies", {})}
+    documented = set(stack_section("viewer"))
+    assert used == documented, difference_message(used, documented)
+
+
 def test_every_reason_is_a_real_sentence() -> None:
     entries = [
         (f"{section}.{name}", entry)
-        for section in ("python", "perception")
+        for section in ("python", "perception", "viewer")
         for name, entry in stack_section(section).items()
     ]
     for name, entry in entries:

@@ -2,6 +2,22 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-29 A replay app that starts with an empty map
+
+- Why: the replay of an unknown home drew the true house under a fog, so it showed rooms and walls that the car had not seen. Decision 0039 has the design.
+- New: replay format 3. `scripts/export_replay.py` now writes no room outline and no furniture list: the new cells of each scan with their area, the wall pieces with the scan that first shows each one, the things that each look returned, each room name with the message that gave it, and the steps. The file still holds the whole trail and the true targets of each find, so the app keeps each part back until its time. Format 2 is gone, and `viewer/replay.html` reads format 1 again, as before decision 0038.
+- New: `items_in_a_look` in `packages/sim` is the one look rule. `MappingWorld.look_around` and the export both call it. Check: the `--out` file of 20 baseline rows is byte for byte the same before and after.
+- New: `viewer/home-replay/`, a TypeScript app with Vite and Vitest and no other package. It starts with only the car. A lidar ring shows each scan, furniture shows after a look returns it, and an area gets the colour of its room kind when the message with its `name_area` call shows. The agent with no notes shows only the things and room names of the current find. `npm run record` writes an MP4 frame by frame through headless Chrome and ffmpeg.
+- New: `scripts/make_demo_replay.py` writes the replay of a scripted demo row as the test fixture of the app. A Python test fails when the export changes and the fixture is old. 24 Vitest tests read the same file, and `tests/test_export_replay.py` runs 24 test cases.
+- Run: 20 baseline rows of the training houses (`--houses 20 --tasks-per-house 1 --row 4 --seed 1`, 27 s) exported to format 3 in 5 s: 20 trials, 32,104 cells, 4,599 wall pieces, and 998 steps. The replay file is 1,726,537 bytes against 422,192 for the `--out` file.
+- Video: the model trial of the demo row is 2,794 frames, 93.1 s at 30 frames per second, 3.3 MB. The recorder took 108 s.
+- Failure first: the furniture labels covered the area names. A label now shows only where no area name or other label is.
+- Failure: a review of the first version found 12 defects. On the 20 baseline rows, 86 of 4,510 wall pieces showed from a cell behind a wall at a T-junction (now 0 of 4,599), and area labels went away for up to 26.75 s in 15 of 20 trials (now never). A room got its colour 3.4 s before the message that named it. The agent with no notes showed things of earlier finds. A look result showed before the look. The recorder left its browser profile in the temp folder after a failure, and 19 such folders were there. Each defect now has a test that failed before the fix, and decision 0039 lists them.
+- Limit: the recorder is JavaScript, because the Node types are not an approved package, so `tsc` does not check it.
+- No model was called. Cost: US$0.
+
+![The replay app at the fourth look of find 1 of the scripted demo row: the map that the car has seen, four named rooms, and the desk lamp in sight](images/home-replay-app.png)
+
 ## 2026-11-29 A search in an unknown home, with a map that stays
 
 - Why: with the map given at the start, code does most of the work, and the model adds 0.07 SPL over nearest room first on the test tasks. In an unknown home, the model must read the rooms and choose where to explore. Decision 0038 has the design.

@@ -1,18 +1,25 @@
 import importlib.util
 import json
+import math
 import re
+import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
 
 import pytest
 from car_agent import ScriptedModel, ToolCall, Turn
+from car_agent.search import HARNESS_END
+from car_core import Detection, Point2D, step_crosses_segment
 from car_evals.cli import main as run_the_evals
-from car_sim import read_houses
+from car_sim import MappingWorld, NavGrid, read_houses
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "export_replay.py"
 SAMPLE_FILE = REPO_ROOT / "packages" / "sim" / "tests" / "data" / "procthor_sample.jsonl"
+DEMO_SCRIPT = REPO_ROOT / "scripts" / "make_demo_replay.py"
+DEMO_FIXTURE = REPO_ROOT / "viewer" / "home-replay" / "tests" / "fixtures" / "demo-row.json"
+CELL = 0.25
 HOUSES = 3
 LOOK = ToolCall("look_around", {})
 ONE_SEARCH = [
@@ -100,7 +107,8 @@ def test_the_furniture_has_the_names_and_positions_that_the_agent_sees(tmp_path:
             for line in FURNITURE_LINE.finditer(first)
         }
         drawn = {
-            item["name"]: item["position"] for item in houses[trial["house_index"]]["furniture"]
+            item["name"]: item["position"]
+            for item in houses[int(trial["house_index"])]["furniture"]
         }
         assert seen
         assert drawn.keys() == seen.keys()
@@ -219,11 +227,8 @@ def test_an_out_file_from_before_the_failures_and_the_memory_gets_empty_fields(
 
 ROW_SCRIPT: list[Turn] = [
     ["A desk lamp stands on a desk. First I look.", LOOK],
-    [
-        ToolCall("name_area", {"area": "Area_1", "room_kind": "kitchen"}),
-        ToolCall("go_to", {"place": "Frontier_2"}),
-    ],
-    [LOOK],
+    [ToolCall("name_area", {"area": "Area_1", "room_kind": "kitchen"})],
+    [ToolCall("go_to", {"place": "Frontier_2"}), LOOK],
     [ToolCall("go_to", {"place": "Frontier_5"})],
     [LOOK, LOOK],
     [ToolCall("report_found", {"name": "DeskLamp_1"})],
@@ -254,36 +259,232 @@ def row_run(out: Path) -> Record:
     return json.loads(out.read_text(encoding="utf-8"))
 
 
-def test_a_row_replay_has_format_2_and_one_trial_for_each_row(tmp_path: Path) -> None:
+def test_a_row_replay_has_format_3_and_only_what_the_car_saw(tmp_path: Path) -> None:
     out = tmp_path / "rows.json"
     results = row_run(out)
 
     replay = export(tmp_path, out)
 
-    assert replay["replay_format"] == 2
+    assert replay["replay_format"] == 3
     assert replay["mode"] == "unknown_home"
     assert replay["cell_size_m"] == 0.25
+    assert "houses" not in replay
     assert [trial["searcher"] for trial in replay["trials"]] == [
         record["searcher"] for record in results["rows"]
     ]
-    assert all(piece["name"] == piece["kind"] for piece in replay["houses"][0]["furniture"])
+    for trial in replay["trials"]:
+        assert set(trial) == {
+            "house_index",
+            "start",
+            "seed",
+            "searcher",
+            "repeat",
+            "keeps_notes",
+            "trail",
+            "scans",
+            "walls",
+            "finds",
+            "steps",
+        }
+        assert all(
+            set(area) == {"id", "point"} for step in trial["steps"] for area in step["areas"]
+        )
 
 
 def test_the_steps_of_a_row_follow_the_trail_and_the_looks_find_by_find(tmp_path: Path) -> None:
     out = tmp_path / "rows.json"
-    row_run(out)
+    results = row_run(out)
 
-    for trial in export(tmp_path, out)["trials"]:
+    replay = export(tmp_path, out)
+
+    for record, trial in zip(results["rows"], replay["trials"], strict=True):
         steps = trial["steps"]
         indices = [step["trail_index"] for step in steps]
         assert indices == sorted(indices)
         assert [step["find"] for step in steps] == sorted(step["find"] for step in steps)
         looks = [step["trail_index"] for step in steps if step["action"] == "look"]
-        assert looks == trial["look_steps"]
+        assert looks == record["look_steps"]
         assert all(step["areas"] for step in steps)
+        assert all(step["seen"] == [] for step in steps if step["action"] != "look")
 
 
-def test_a_model_row_names_an_area_from_the_step_of_its_call_and_keeps_the_map_growing(
+def test_each_look_step_holds_what_the_look_of_the_car_returned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    returned: list[list[tuple[str, float, float]]] = []
+    look_of_the_car = MappingWorld.look_around
+
+    def recording(world: MappingWorld) -> tuple[Detection, ...]:
+        seen = look_of_the_car(world)
+        returned.append(
+            sorted(
+                (thing.kind, round(thing.position.x, 3), round(thing.position.y, 3))
+                for thing in seen
+            )
+        )
+        return seen
+
+    monkeypatch.setattr(MappingWorld, "look_around", recording)
+    out = tmp_path / "rows.json"
+    row_run(out)
+    monkeypatch.undo()
+
+    replay = export(tmp_path, out)
+
+    exported = [
+        sorted((thing["kind"], *thing["position"]) for thing in step["seen"])
+        for trial in replay["trials"]
+        for step in trial["steps"]
+        if step["action"] == "look"
+    ]
+    assert len(returned) > 10
+    assert exported == returned
+    furniture = {
+        thing["kind"]: thing["furniture"]
+        for trial in replay["trials"]
+        for step in trial["steps"]
+        for thing in step["seen"]
+    }
+    assert furniture["Sofa"]
+    assert not furniture["CreditCard"]
+
+
+def first_scans(trial: Record) -> dict[tuple[int, int], int]:
+    first: dict[tuple[int, int], int] = {}
+    for number, scanned in enumerate(trial["scans"]):
+        for column, row, _ in scanned["cells"]:
+            first.setdefault((column, row), number)
+    return first
+
+
+def distance_to_piece(point: Point2D, piece: list[float]) -> float:
+    x1, y1, x2, y2 = piece[:4]
+    dx, dy = x2 - x1, y2 - y1
+    along = min(1.0, max(0.0, ((point.x - x1) * dx + (point.y - y1) * dy) / (dx * dx + dy * dy)))
+    return point.distance_to(Point2D(x1 + along * dx, y1 + along * dy))
+
+
+def test_a_wall_piece_shows_at_the_first_scan_that_sees_a_cell_next_to_it(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    replay = export(tmp_path, out)
+
+    for trial in replay["trials"]:
+        first = first_scans(trial)
+        assert trial["walls"]
+        for piece in trial["walls"]:
+            x1, y1, x2, y2, shown = piece
+            assert 0 < math.dist((x1, y1), (x2, y2)) <= CELL + 0.002
+            near = [
+                number
+                for (column, row), number in first.items()
+                if abs((column + 0.5) * CELL - (x1 + x2) / 2) < 2 * CELL
+                and abs((row + 0.5) * CELL - (y1 + y2) / 2) < 2 * CELL
+                and distance_to_piece(Point2D((column + 0.5) * CELL, (row + 0.5) * CELL), piece)
+                <= CELL + 0.002
+            ]
+            assert shown in near
+
+
+def test_a_wall_piece_shows_only_for_a_cell_of_a_room_whose_outline_holds_it() -> None:
+    script = load_the_script()
+    house = list(read_houses(SAMPLE_FILE))[1]
+    grid = NavGrid(house)
+    behind_a_wall = (22, 65)
+    assert grid.room_of(behind_a_wall) == "room|4"
+
+    walls = script.row_walls(house, grid, [{"trail_index": 0, "cells": [[*behind_a_wall, "a"]]}])
+
+    pieces = [wall[:4] for wall in walls]
+    assert [5.25, 16.549, 5.5, 16.549] not in pieces
+    assert [5.516, 16.25, 5.516, 16.5] in pieces
+    assert [5.516, 16.549, 5.75, 16.549] in pieces
+
+
+def test_at_the_end_of_a_row_each_wall_next_to_a_seen_cell_is_shown(tmp_path: Path) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    replay = export(tmp_path, out)
+
+    houses = list(read_houses(SAMPLE_FILE))
+    walls_checked = 0
+    for trial in replay["trials"]:
+        grid = NavGrid(houses[int(trial["house_index"])])
+        pieces = [
+            (Point2D(x1, y1), Point2D(x2, y2), (x1 + x2) / 2, (y1 + y2) / 2)
+            for x1, y1, x2, y2, _ in trial["walls"]
+        ]
+        for cell in first_scans(trial):
+            for step in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                neighbour = (cell[0] + step[0], cell[1] + step[1])
+                if grid.can_pass(cell, neighbour):
+                    continue
+                here, there = grid.centre(cell), grid.centre(neighbour)
+                walls_checked += 1
+                assert any(
+                    step_crosses_segment(here, there, start, end)
+                    for start, end, mid_x, mid_y in pieces
+                    if abs(mid_x - here.x) < CELL and abs(mid_y - here.y) < CELL
+                ), (cell, neighbour)
+    assert walls_checked > 100
+
+
+def test_no_wall_piece_lies_across_an_opening(tmp_path: Path) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    replay = export(tmp_path, out)
+
+    houses = list(read_houses(SAMPLE_FILE))
+    for trial in replay["trials"]:
+        for opening in houses[int(trial["house_index"])].openings:
+            length = opening.start.distance_to(opening.end)
+            ux = (opening.end.x - opening.start.x) / length
+            uy = (opening.end.y - opening.start.y) / length
+            for x1, y1, x2, y2, _ in trial["walls"]:
+                off_line = [
+                    abs((x - opening.start.x) * uy - (y - opening.start.y) * ux)
+                    for x, y in ((x1, y1), (x2, y2))
+                ]
+                if max(off_line) > 0.002:
+                    continue
+                along = sorted(
+                    (x - opening.start.x) * ux + (y - opening.start.y) * uy
+                    for x, y in ((x1, y1), (x2, y2))
+                )
+                overlap = min(along[1], length) - max(along[0], 0.0)
+                assert overlap <= 0.002
+
+
+def test_each_seen_cell_has_the_area_of_its_room_for_the_whole_row(tmp_path: Path) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    replay = export(tmp_path, out)
+
+    houses = list(read_houses(SAMPLE_FILE))
+    for trial in replay["trials"]:
+        grid = NavGrid(houses[int(trial["house_index"])])
+        area_of_cell = {
+            (column, row): area
+            for scanned in trial["scans"]
+            for column, row, area in scanned["cells"]
+        }
+        rooms = {area: grid.room_of(cell) for cell, area in area_of_cell.items()}
+        assert len(area_of_cell) == sum(len(scanned["cells"]) for scanned in trial["scans"])
+        assert len(set(rooms.values())) == len(rooms)
+        assert all(grid.room_of(cell) == rooms[area] for cell, area in area_of_cell.items())
+        for step in trial["steps"]:
+            for area in step["areas"]:
+                cell = grid.cell_of(Point2D(*area["point"]))
+                assert area_of_cell[cell] == area["id"]
+
+
+def test_a_model_row_names_an_area_with_the_message_of_its_call_and_keeps_the_map_growing(
     tmp_path: Path,
 ) -> None:
     out = tmp_path / "rows.json"
@@ -296,15 +497,16 @@ def test_a_model_row_names_an_area_from_the_step_of_its_call_and_keeps_the_map_g
         for trial in replay["trials"]
         if trial["searcher"] == "model agent" and trial["house_index"] == 2
     )
-    kinds = [{area["id"]: area["kind"] for area in step["areas"]} for step in trial["steps"]]
-    assert kinds[0]["area_1"] is None
-    assert kinds[2]["area_1"] == "Kitchen"
-    assert kinds[-1]["area_1"] == "Kitchen"
+    first = trial["finds"][0]
+    assert first["labels"] == [{"area": "area_1", "kind": "Kitchen", "message": 3}]
+    assert first["messages"][3]["lines"] == [
+        {"label": "model calls", "text": 'name_area(area="Area_1", room_kind="kitchen")'}
+    ]
+    assert [find["labels"] for find in trial["finds"][1:]] == [[], []]
     areas = [len(step["areas"]) for step in trial["steps"]]
     assert areas == sorted(areas)
     assert areas[-1] > areas[0]
     assert [find["outcome"] for find in trial["finds"]] == ["success"] * 3
-    first = trial["finds"][0]
     assert first["messages"][1]["lines"][0] == {
         "label": "model",
         "text": "A desk lamp stands on a desk. First I look.",
@@ -315,6 +517,78 @@ def test_a_model_row_names_an_area_from_the_step_of_its_call_and_keeps_the_map_g
         for index in step["messages"]
     )
     assert first["targets"]
+    drive = next(step for step in trial["steps"] if step["place"] == "Frontier_2")
+    assert any(
+        max(abs(drive["goal"][0] - frontier[0]), abs(drive["goal"][1] - frontier[1])) <= 0.0051
+        for step in trial["steps"]
+        for frontier in step["frontiers"]
+    )
+
+
+def test_each_message_of_a_find_belongs_to_one_step_and_a_result_to_the_last_of_its_calls(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    replay = export(tmp_path, out)
+
+    for trial in model_trials(replay["trials"]):
+        for number, find in enumerate(trial["finds"]):
+            listed = sorted(
+                message
+                for step in trial["steps"]
+                if step["find"] == number
+                for message in step["messages"]
+            )
+            assert listed == list(range(len(find["messages"])))
+    trial = next(trial for trial in model_trials(replay["trials"]) if trial["house_index"] == 2)
+    drive = next(
+        index for index, step in enumerate(trial["steps"]) if step["place"] == "Frontier_2"
+    )
+    drive_step, look_step = trial["steps"][drive : drive + 2]
+    assert look_step["action"] == "look"
+    messages = trial["finds"][0]["messages"]
+    assert [messages[number]["lines"][0]["label"] for number in drive_step["messages"]] == [
+        "model calls"
+    ]
+    assert [len(messages[number]["lines"]) for number in look_step["messages"]] == [2]
+    assert messages[look_step["messages"][0]]["lines"][1]["text"].startswith("The car sees")
+
+
+def test_the_last_words_of_the_harness_are_not_words_of_the_model(tmp_path: Path) -> None:
+    out = tmp_path / "rows.json"
+    row_run(out)
+
+    replay = export(tmp_path, out)
+
+    messages = [
+        message
+        for trial in model_trials(replay["trials"])
+        for find in trial["finds"]
+        for message in find["messages"]
+    ]
+    harness = {"role": "harness", "lines": [{"label": "harness", "text": HARNESS_END}]}
+    assert harness in messages
+    assert all(
+        line["text"] != HARNESS_END
+        for message in messages
+        if message["role"] == "assistant"
+        for line in message["lines"]
+    )
+
+
+def test_a_drive_finds_the_point_of_its_place_as_the_tool_reads_the_name() -> None:
+    script = load_the_script()
+    result = {
+        "toolUseId": "a",
+        "status": "success",
+        "content": [{"text": "Frontier_2 (9.62, 8.62)"}],
+    }
+    transcript = [{"role": "user", "content": [{"toolResult": result}]}]
+
+    assert script.place_position(transcript, 0, " frontier_2 ") == [9.62, 8.62]
+    assert script.place_position(transcript, 0, "Frontier_20") is None
 
 
 def test_the_agent_with_no_notes_shows_no_room_names_from_an_earlier_find(tmp_path: Path) -> None:
@@ -334,12 +608,31 @@ def test_the_agent_with_no_notes_shows_no_room_names_from_an_earlier_find(tmp_pa
 
     replay = export(tmp_path, out)
 
+    assert [(trial["searcher"], trial["keeps_notes"]) for trial in replay["trials"]] == [
+        ("nearest place first", True),
+        ("model agent", True),
+        ("model agent, no notes", False),
+    ]
     for trial in replay["trials"][1:]:
-        named = [
-            {area["id"]: area["kind"] for area in step["areas"]}.get("area_1")
-            for step in trial["steps"]
-            if step["find"] == 1
-        ]
-        expected = None if trial["searcher"] == "model agent, no notes" else "Bathroom"
-        assert named
-        assert all(kind == expected for kind in named)
+        assert trial["finds"][0]["labels"] == [{"area": "area_1", "kind": "Bathroom", "message": 1}]
+        assert trial["finds"][1]["labels"] == []
+
+
+def test_the_fixture_of_the_home_replay_app_is_the_export_of_the_demo_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sys, "path", [str(REPO_ROOT / "scripts"), *sys.path])
+    spec = importlib.util.spec_from_file_location("make_demo_replay", DEMO_SCRIPT)
+    assert spec is not None
+    assert spec.loader is not None
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+
+    written = demo.demo_replay()
+
+    assert written == DEMO_FIXTURE.read_text(encoding="utf-8"), (
+        "The fixture is old. Run: uv run poe demo-replay"
+    )
+    replay = json.loads(written)
+    model = next(trial for trial in replay["trials"] if trial["searcher"] == "model agent")
+    assert [find["outcome"] for find in model["finds"]] == ["success"] * 3

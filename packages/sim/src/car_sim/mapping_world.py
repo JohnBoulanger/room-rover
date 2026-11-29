@@ -4,9 +4,9 @@ from statistics import fmean
 
 from car_core import (
     Area,
-    Detection,
     Frontier,
     House,
+    Item,
     KnownMap,
     Metres,
     NavResult,
@@ -17,7 +17,7 @@ from car_core import (
 
 from car_sim.house_world import HouseWorld
 from car_sim.nav_grid import Cell, NavGrid
-from car_sim.sight import is_in_sight_through_a_door
+from car_sim.sight import items_in_a_look
 
 SCAN_RANGE_M: Metres = 6.0
 RAYS = 360
@@ -209,14 +209,8 @@ class MappingWorld(HouseWorld):
             NavStatus.ARRIVED if arrived else NavStatus.BLOCKED, self.pose(), duration_s
         )
 
-    def look_around(self) -> tuple[Detection, ...]:
-        seen = super().look_around()
-        through_doors = (
-            Detection(item.kind, item.position)
-            for item in self._house.items
-            if is_in_sight_through_a_door(self._house, self._position, item, self._scan_range)
-        )
-        return tuple(dict.fromkeys((*seen, *through_doors)))
+    def _items_in_view(self) -> tuple[Item, ...]:
+        return items_in_a_look(self._house, self._position, self._sight_range, self._scan_range)
 
     def _scan(self) -> None:
         eye = self._position

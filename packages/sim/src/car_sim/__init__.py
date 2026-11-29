@@ -16,6 +16,7 @@ from car_sim.sight import (
     has_clear_line,
     is_in_sight,
     is_in_sight_through_a_door,
+    items_in_a_look,
     items_in_the_open,
     visible_items,
 )
@@ -46,6 +47,7 @@ __all__ = [
     "has_clear_line",
     "is_in_sight",
     "is_in_sight_through_a_door",
+    "items_in_a_look",
     "items_in_the_open",
     "load_house",
     "read_houses",

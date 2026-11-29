@@ -58,3 +58,14 @@ why = "Loads OWLv2 and Grounding DINO with their processors from the Hugging Fac
 
 [perception.ultralytics]
 why = "Loads YOLO-World, the third detector of the comparison."
+
+# The replay app in viewer/home-replay is TypeScript. npm installs these from its own package-lock.json (decision 0039).
+
+[viewer.typescript]
+why = "Checks the types of the replay app in strict mode before it runs. A replay file is parsed into typed records at the edge, so the rest of the code can trust its shape."
+
+[viewer.vite]
+why = "Serves the replay app while I work on it and builds it into static files. The recorder serves the built files to a headless browser."
+
+[viewer.vitest]
+why = "Runs the tests of the replay app with the same module rules as Vite. The tests read the golden replay fixture that the Python test also checks."

@@ -10,6 +10,10 @@ __pycache__/
 htmlcov/
 *.egg-info/
 
+# The replay app: npm packages and the build output
+node_modules/
+viewer/home-replay/dist/
+
 # ROS 2 workspace output
 ros2_ws/build/
 ros2_ws/install/

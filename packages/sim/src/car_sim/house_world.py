@@ -7,6 +7,7 @@ from car_core import (
     FURNITURE_KINDS,
     Detection,
     House,
+    Item,
     Metres,
     NavResult,
     NavStatus,
@@ -111,13 +112,13 @@ class HouseWorld:
     def look_around(self) -> tuple[Detection, ...]:
         self.clock.advance(self._look_duration_s)
         self.look_steps.append(len(self.trail) - 1)
-        seen = tuple(
-            Detection(item.kind, item.position)
-            for item in visible_items(self._house, self._position, self._sight_range)
-        )
+        seen = tuple(Detection(item.kind, item.position) for item in self._items_in_view())
         if self._faults is None:
             return seen
         return self._with_wrong_detections(seen, self._faults)
+
+    def _items_in_view(self) -> tuple[Item, ...]:
+        return visible_items(self._house, self._position, self._sight_range)
 
     def _with_wrong_detections(
         self, seen: tuple[Detection, ...], faults: Faults

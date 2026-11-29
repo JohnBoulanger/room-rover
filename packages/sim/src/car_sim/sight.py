@@ -65,3 +65,12 @@ def visible_items(house: House, eye: Point2D, sight_range: Metres) -> tuple[Item
     return tuple(
         item for item in items_in_the_open(house) if is_in_sight(house, eye, item, sight_range)
     )
+
+
+def items_in_a_look(
+    house: House, eye: Point2D, sight_range: Metres, door_range: Metres
+) -> tuple[Item, ...]:
+    through_doors = (
+        item for item in house.items if is_in_sight_through_a_door(house, eye, item, door_range)
+    )
+    return tuple(dict.fromkeys((*visible_items(house, eye, sight_range), *through_doors)))
