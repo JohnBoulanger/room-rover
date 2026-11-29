@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -61,50 +61,43 @@ def _input_tokens(usage: Usage) -> int:
     return usage["inputTokens"] if input_counts_cache else usage["inputTokens"] + cached
 
 
-def search(  # noqa: PLR0913
-    car: Car,
-    house: House,
-    target_kind: str,
+def make_agent(
     model: Model,
-    *,
-    limits: Limits = DEFAULT_LIMITS,
-    on_message: Callable[[Message], None] | None = None,
-) -> SearchResult:
-    names = PlaceNames()
-    pose = car.pose()
-    prompt = first_message(house, target_kind, Point2D(pose.x, pose.y), names)
-    tools = SearchTools(car, house, names)
-
-    def end_after_report(event: AfterToolsEvent) -> None:
-        if tools.outcome is not None:
+    tools: Sequence[object],
+    system_prompt: str,
+    ended: Callable[[], bool],
+    on_message: Callable[[Message], None] | None,
+) -> Agent:
+    def end_after_an_end_tool(event: AfterToolsEvent) -> None:
+        if ended():
             event.end_turn = HARNESS_END
 
     def pass_on_message(event: MessageAddedEvent) -> None:
         if on_message is not None:
             on_message(event.message)
 
-    agent = Agent(
+    return Agent(
         model=model,
-        tools=[tools.go_to, tools.look_around, tools.report_found, tools.give_up],
-        system_prompt=SYSTEM_PROMPT,
-        hooks=[end_after_report, pass_on_message],
+        tools=list(tools),
+        system_prompt=system_prompt,
+        hooks=[end_after_an_end_tool, pass_on_message],
         tool_executor=SequentialToolExecutor(),
         conversation_manager=NullConversationManager(),
         callback_handler=None,
     )
+
+
+def run_agent(agent: Agent, prompt: str, limits: Limits) -> tuple[Stop, str | None]:
     try:
         result = agent(prompt, limits=limits)
     except Exception as model_error:  # noqa: BLE001
-        loop_stop, error = Stop.ERROR, str(model_error)
-    else:
-        loop_stop, error = _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT), None
-    match tools.outcome:
-        case Found(thing):
-            found, stop = thing, Stop.FOUND
-        case GaveUp():
-            found, stop = None, Stop.GAVE_UP
-        case None:
-            found, stop = None, loop_stop
+        return Stop.ERROR, str(model_error)
+    return _LIMIT_STOPS.get(result.stop_reason, Stop.NO_REPORT), None
+
+
+def search_result(
+    agent: Agent, found: Detection | None, stop: Stop, error: str | None
+) -> SearchResult:
     metrics = agent.event_loop_metrics
     usage = metrics.accumulated_usage
     return SearchResult(
@@ -119,3 +112,34 @@ def search(  # noqa: PLR0913
         model_latency_s=metrics.accumulated_metrics["latencyMs"] / 1000,
         transcript=agent.messages,
     )
+
+
+def search(  # noqa: PLR0913
+    car: Car,
+    house: House,
+    target_kind: str,
+    model: Model,
+    *,
+    limits: Limits = DEFAULT_LIMITS,
+    on_message: Callable[[Message], None] | None = None,
+) -> SearchResult:
+    names = PlaceNames()
+    pose = car.pose()
+    prompt = first_message(house, target_kind, Point2D(pose.x, pose.y), names)
+    tools = SearchTools(car, house, names)
+    agent = make_agent(
+        model,
+        [tools.go_to, tools.look_around, tools.report_found, tools.give_up],
+        SYSTEM_PROMPT,
+        lambda: tools.outcome is not None,
+        on_message,
+    )
+    loop_stop, error = run_agent(agent, prompt, limits)
+    match tools.outcome:
+        case Found(thing):
+            found, stop = thing, Stop.FOUND
+        case GaveUp():
+            found, stop = None, Stop.GAVE_UP
+        case None:
+            found, stop = None, loop_stop
+    return search_result(agent, found, stop, error)
