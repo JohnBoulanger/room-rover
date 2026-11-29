@@ -24,6 +24,19 @@ that a look returned.
 
 The search ends only when you call report_found or give_up."""
 
+RATING_PROMPT = """\
+You help a small robot car that searches a home for one object.
+
+The car knows the rooms, the doors, and the large furniture of this home. It does not know where \
+the small objects are. It sees only things that are close to it, about 1.5 m.
+
+Rate each piece of furniture of the first message: how likely is the object on it or next to it? \
+Give a whole number from 0 (the object is never there) to 10 (the object is almost surely there). \
+Think about where people normally keep this object. Rate only the likelihood, not the distance: \
+the car adds the distances itself and chooses each drive.
+
+Give all the ratings in one call of give_ratings. A piece that you leave out gets 0."""
+
 
 def xy(point: Point2D) -> str:
     return f"({point.x:.2f}, {point.y:.2f})"

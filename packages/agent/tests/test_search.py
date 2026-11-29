@@ -5,6 +5,7 @@ from typing import cast
 
 import pytest
 from car_agent import (
+    RATING_PROMPT,
     SYSTEM_PROMPT,
     PlaceNames,
     ScriptedModel,
@@ -13,6 +14,8 @@ from car_agent import (
     ToolCall,
     Turn,
     bedrock_model,
+    next_place,
+    rated_search,
     search,
 )
 from car_core import Car, Detection, House, NavResult, NavStatus, Point2D, Pose2D
@@ -435,3 +438,146 @@ def test_the_bedrock_model_uses_the_model_id_and_automatic_caching(
     cache_config = model.config.get("cache_config")
     assert cache_config is not None
     assert cache_config.strategy == "auto"
+
+
+def give_ratings(ratings: dict[str, int]) -> ToolCall:
+    return ToolCall("give_ratings", {"ratings": ratings})
+
+
+def rate(script: list[Turn], car: Car | None = None) -> tuple[SearchResult, ScriptedModel]:
+    model = ScriptedModel(script)
+    world = car or HouseWorld(full_house(), START)
+    return rated_search(world, known_map(), "CoffeeMachine", model), model
+
+
+def test_the_planner_divides_the_rating_by_the_distance() -> None:
+    places = {"Dresser_1": Point2D(8.0, 0.0), "Bed_1": Point2D(1.8, 0.0)}
+    here = Point2D(0.0, 0.0)
+
+    likely_and_far = next_place(places, {"Dresser_1": 6, "Bed_1": 1}, here, floor=0.0, k_m=0.0)
+    less_likely = next_place(places, {"Dresser_1": 2, "Bed_1": 1}, here, floor=0.0, k_m=0.0)
+
+    assert likely_and_far == "Dresser_1"
+    assert less_likely == "Bed_1"
+
+
+def test_the_floor_gives_an_unrated_near_piece_a_chance() -> None:
+    places = {"Dresser_1": Point2D(3.0, 0.0), "Bed_1": Point2D(1.0, 0.0)}
+    ratings = {"Dresser_1": 1}
+    here = Point2D(0.0, 0.0)
+
+    assert next_place(places, ratings, here, floor=0.0, k_m=0.0) == "Dresser_1"
+    assert next_place(places, ratings, here, floor=1.0, k_m=0.0) == "Bed_1"
+
+
+def test_k_makes_a_very_near_piece_count_less() -> None:
+    places = {"Dresser_1": Point2D(3.0, 0.0), "Bed_1": Point2D(0.5, 0.0)}
+    ratings = {"Dresser_1": 3, "Bed_1": 1}
+    here = Point2D(0.0, 0.0)
+
+    assert next_place(places, ratings, here, floor=0.0, k_m=0.0) == "Bed_1"
+    assert next_place(places, ratings, here, floor=0.0, k_m=1.0) == "Dresser_1"
+
+
+def test_a_tie_in_the_planner_goes_to_the_nearer_piece() -> None:
+    places = {"Dresser_1": Point2D(2.0, 0.0), "Bed_1": Point2D(1.0, 0.0)}
+
+    chosen = next_place(places, {"Dresser_1": 4, "Bed_1": 2}, Point2D(0.0, 0.0), floor=0.0, k_m=0.0)
+
+    assert chosen == "Bed_1"
+
+
+def test_the_planner_has_no_place_when_no_furniture_is_unchecked() -> None:
+    assert next_place({}, {"Bed_1": 5}, Point2D(0.0, 0.0)) is None
+
+
+def test_a_rated_search_looks_drives_to_the_best_unchecked_piece_and_finds_the_target() -> None:
+    world = HouseWorld(full_house(), START)
+
+    result, model = rate([[give_ratings({"Bed_1": 10, "CounterTop_1": 9})]], world)
+
+    assert result.found == coffee_machine()
+    assert result.stop is Stop.FOUND
+    assert result.error is None
+    assert result.model_calls == len(model.requests) == 1
+    assert world.pose() == COUNTER_STOP
+    assert len(world.look_steps) == 2
+    request = model.requests[0]
+    assert request.system_prompt == RATING_PROMPT
+    assert request.messages[0]["content"][0].get("text", "").startswith("Find: CoffeeMachine\n")
+    assert [spec["name"] for spec in request.tool_specs] == ["give_ratings"]
+    assert result.transcript[-1]["content"] == [
+        {"text": "The harness ended the search after an end tool."}
+    ]
+
+
+def test_an_unknown_name_and_a_rating_above_10_are_tool_errors_that_the_model_can_correct() -> None:
+    world = HouseWorld(full_house(), START)
+    script: list[Turn] = [
+        [give_ratings({"Garage": 5})],
+        [give_ratings({"CounterTop_1": 11})],
+        [give_ratings({" countertop_1 ": 9})],
+    ]
+
+    result, model = rate(script, world)
+
+    (unknown_status, unknown), too_high, recorded = result_texts(result.transcript)
+    assert unknown_status == "error"
+    assert unknown.startswith("Error: No furniture has the name 'Garage'. Known furniture: ")
+    assert too_high == (
+        "error",
+        "Error: The rating of CounterTop_1 must be a whole number from 0 to 10, got 11.",
+    )
+    assert recorded == (
+        "success",
+        "Recorded. The car now searches by the ratings and the distances.",
+    )
+    assert len(model.requests) == 3
+    assert result.stop is Stop.FOUND
+    assert world.pose() == COUNTER_STOP
+
+
+@pytest.mark.parametrize("status", [NavStatus.ARRIVED, NavStatus.BLOCKED])
+def test_a_rated_search_drives_to_each_piece_one_time_and_then_gives_up(status: NavStatus) -> None:
+    car = CountingCar(status)
+
+    result, _ = rate([[give_ratings({})]], car)
+
+    assert result.found is None
+    assert result.stop is Stop.GAVE_UP
+    assert len(car.goals) == len(set(car.goals)) == len(known_map().items) == 10
+    assert car.looks == 11
+
+
+@pytest.mark.parametrize(
+    ("script", "stop"), [([], Stop.ERROR), (["I rate nothing."], Stop.NO_REPORT)]
+)
+def test_a_rating_call_with_no_ratings_ends_the_search_before_any_drive(
+    script: list[Turn], stop: Stop
+) -> None:
+    world = HouseWorld(full_house(), START)
+
+    result, _ = rate(script, world)
+
+    assert result.stop is stop
+    assert result.found is None
+    assert world.distance_driven == 0.0
+    assert world.look_steps == []
+
+
+class CountingCar:
+    def __init__(self, status: NavStatus) -> None:
+        self.status = status
+        self.goals: list[Pose2D] = []
+        self.looks = 0
+
+    def pose(self) -> Pose2D:
+        return Pose2D(START.x, START.y)
+
+    def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult:
+        self.goals.append(goal)
+        return NavResult(self.status, self.pose(), timeout_s)
+
+    def look_around(self) -> tuple[Detection, ...]:
+        self.looks += 1
+        return ()
