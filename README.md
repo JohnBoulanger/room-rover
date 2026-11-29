@@ -69,7 +69,7 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `packages/core` | `car_core`: positions, the house types, the detection type, and the ports. A port is a small interface between the agent and the car. |
 | `packages/sim` | `car_sim`: the house world. It has the loader for ProcTHOR houses, the path grid, the sight rule, and the car that drives and looks. Also the first fake world, which the house world replaces in stage 1. |
 | `packages/agent` | `car_agent`: the search agent on Strands Agents. It has the names of the places, the system prompt, the four tools, the search function with its limits, and a scripted model for tests. |
-| `packages/evals` | `car_evals`: the search tasks, the grader, three search programs with no model, the model agent as a fourth entrant, the cost estimate, and the eval runner. `uv run python -m car_evals <house file>` prints the results table, and `--agent` adds the model agent. |
+| `packages/evals` | `car_evals`: the search tasks, the grader, three search programs with no model, the model agent as a fourth entrant, the cost estimate, and the eval runner. `uv run python -m car_evals <house file>` prints the results table, `--agent` adds the model agent, and `--trials N` runs each task N times and gives pass^k. |
 | `tests/` | Tests for repository rules, such as "every dependency has a stated reason". |
 | `scripts/` | Setup and hook scripts. `setup-ros.sh` installs the ROS 2 tools on Ubuntu, and `verify-ros.sh` proves that they work. `scripts/fill_search_agent_page.py` fills the search agent lesson from one scripted search, and `uv run poe learn` runs it. |
 | `docs/decisions/` | Decision records: each design choice and the options that lost. |
