@@ -104,11 +104,14 @@ def test_the_agent_option_adds_the_model_agent_and_writes_what_the_model_used(
     lines = capsys.readouterr().out.splitlines()
     assert make_model.asked_for == ["global.anthropic.claude-haiku-5-5"]
     assert lines[0] == (
-        "Model agent: global.anthropic.claude-haiku-5-5. Cost bound: 2 tasks x 1 trials x "
-        "400000 tokens at the output price of US$0.5 for each million tokens = US$0.40."
+        "Model agent: global.anthropic.claude-haiku-5-5. Cost bound of one task: 1 trials x "
+        "400000 tokens at the output price of US$0.5 for each million tokens = US$0.20. "
+        "The run stops before a task when the measured cost plus this bound is above "
+        "--max-cost US$10.00."
     )
-    assert lines[-1].split()[:4] == ["model", "agent", "2", "0.0%"]
-    assert lines[-1].split()[-4:-1] == ["1.0", "1000", "100"]
+    assert lines[-2].split()[:4] == ["model", "agent", "2", "0.0%"]
+    assert lines[-2].split()[-4:-1] == ["1.0", "1000", "100"]
+    assert lines[-1] == "Measured model cost: US$0.0003."
     result = json.loads(out.read_text(encoding="utf-8"))
     model_trials = [trial for trial in result["trials"] if trial["searcher"] == "model agent"]
     assert len(model_trials) == 2
@@ -133,7 +136,7 @@ def test_model_errors_are_counted_after_the_table_and_written_with_each_trial(
     )
 
     lines = capsys.readouterr().out.splitlines()
-    assert lines[-2].split()[:4] == ["model", "agent", "2", "0.0%"]
+    assert lines[-3].split()[:4] == ["model", "agent", "2", "0.0%"]
     assert lines[-1] == (
         "Model trials that stopped with an error: 2. "
         "First error: The script has no turn left for model call 1."
@@ -205,28 +208,77 @@ def test_a_scripted_model_has_no_region_and_the_command_prints_no_region_line(
     assert "Region" not in capsys.readouterr().out
 
 
-def test_a_model_run_above_the_cost_bound_stops_before_any_model_call(
+def test_one_task_above_the_max_cost_stops_the_run_before_any_model_call(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     make_model = ModelMaker(tasks=2)
 
     with pytest.raises(SystemExit):
-        main(
-            [
-                str(SAMPLE_FILE),
-                "--houses",
-                "2",
-                "--tasks-per-house",
-                "1",
-                "--agent",
-                "--max-cost",
-                "0.39",
-            ],
-            make_model,
-        )
+        main([*TWO_TASKS_WITH_THE_AGENT, "--max-cost", "0.19"], make_model)
 
     assert make_model.asked_for == []
-    assert "the cost bound US$0.40 is above --max-cost US$0.39" in capsys.readouterr().err
+    assert "the cost bound of one task US$0.20 is above --max-cost US$0.19" in (
+        capsys.readouterr().err
+    )
+
+
+THREE_TASKS_WITH_THE_AGENT = [
+    str(SAMPLE_FILE),
+    "--houses",
+    "3",
+    "--tasks-per-house",
+    "1",
+    "--agent",
+    "claude-haiku-4-5",
+]
+
+
+def test_the_run_stops_before_the_task_whose_bound_does_not_fit_in_the_max_cost(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main([*THREE_TASKS_WITH_THE_AGENT, "--max-cost", "2.002"], ModelMaker(tasks=2))
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1] == "2 tasks in 3 houses, 1 trials for each task"
+    assert lines[-3].split()[:3] == ["model", "agent", "2"]
+    assert lines[-2] == "Measured model cost: US$0.0030."
+    assert lines[-1] == (
+        "Stopped before task 3 of 3: the measured cost US$0.0030 plus the bound of one task "
+        "US$2.00 is above --max-cost US$2.00."
+    )
+
+
+def test_a_run_that_fits_in_the_max_cost_runs_each_task_and_prints_no_stop_line(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main([*THREE_TASKS_WITH_THE_AGENT, "--max-cost", "2.01"], ModelMaker(tasks=3))
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1] == "3 tasks in 3 houses, 1 trials for each task"
+    assert lines[-1] == "Measured model cost: US$0.0045."
+    assert not [line for line in lines if line.startswith("Stopped")]
+
+
+def test_a_model_run_writes_one_progress_line_for_each_task_to_stderr(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    main(THREE_TASKS_WITH_THE_AGENT, ModelMaker(tasks=3))
+
+    output = capsys.readouterr()
+    assert output.err.splitlines() == [
+        "task 1 of 3 done, measured model cost so far US$0.0015",
+        "task 2 of 3 done, measured model cost so far US$0.0030",
+        "task 3 of 3 done, measured model cost so far US$0.0045",
+    ]
+    assert "task 1 of 3 done" not in output.out
+
+
+def test_a_run_with_no_model_agent_writes_no_cost_line(capsys: pytest.CaptureFixture[str]) -> None:
+    main([str(SAMPLE_FILE), "--houses", "3", "--tasks-per-house", "1"])
+
+    output = capsys.readouterr()
+    assert output.err == ""
+    assert "cost:" not in output.out
 
 
 def test_a_model_with_no_known_price_is_an_error(capsys: pytest.CaptureFixture[str]) -> None:
@@ -274,12 +326,12 @@ def test_the_trials_option_multiplies_the_cost_bound(capsys: pytest.CaptureFixtu
     make_model = ModelMaker(tasks=4)
 
     with pytest.raises(SystemExit):
-        main([*TWO_TASKS_WITH_THE_AGENT, "--trials", "2", "--max-cost", "0.79"], make_model)
+        main([*TWO_TASKS_WITH_THE_AGENT, "--trials", "2", "--max-cost", "0.39"], make_model)
 
     output = capsys.readouterr()
-    assert "Cost bound: 2 tasks x 2 trials x 400000 tokens" in output.out
-    assert "= US$0.80." in output.out
-    assert "the cost bound US$0.80 is above --max-cost US$0.79" in output.err
+    assert "Cost bound of one task: 2 trials x 400000 tokens" in output.out
+    assert "= US$0.40." in output.out
+    assert "the cost bound of one task US$0.40 is above --max-cost US$0.39" in output.err
     assert make_model.asked_for == []
 
 
@@ -288,7 +340,7 @@ def test_the_trials_option_runs_the_model_agent_on_each_repeat(
 ) -> None:
     main([*TWO_TASKS_WITH_THE_AGENT, "--trials", "2"], ModelMaker(tasks=4))
 
-    assert capsys.readouterr().out.splitlines()[-1].split()[:5] == [
+    assert capsys.readouterr().out.splitlines()[-2].split()[:5] == [
         "model",
         "agent",
         "4",

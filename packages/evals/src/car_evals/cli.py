@@ -2,7 +2,7 @@ import argparse
 import io
 import json
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import asdict
 from itertools import islice
 from pathlib import Path
@@ -14,7 +14,15 @@ from strands.types.content import Message
 
 from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
 from car_evals.grader import ModelUse
-from car_evals.runner import BASELINES, Summary, Trial, model_entrant, run_tasks, summarise
+from car_evals.runner import (
+    BASELINES,
+    Summary,
+    Trial,
+    model_entrant,
+    never_stop,
+    run_tasks,
+    summarise,
+)
 from car_evals.show import message_lines
 from car_evals.tasks import make_tasks
 
@@ -49,6 +57,10 @@ def error_line(trials: Sequence[Trial]) -> str:
     if not errors:
         return ""
     return f"Model trials that stopped with an error: {len(errors)}. First error: {errors[0]}\n"
+
+
+def model_cost(trials: Iterable[Trial]) -> float:
+    return sum(trial.model_use.cost_usd for trial in trials if trial.model_use is not None)
 
 
 def model_use_record(use: ModelUse) -> dict[str, object]:
@@ -108,9 +120,21 @@ def trial_count(text: str) -> int:
     return count
 
 
-def main(
-    arguments: Sequence[str] | None = None, make_model: Callable[[str], Model] = bedrock_model
-) -> None:
+def cost_lines(
+    trials: Sequence[Trial], total_tasks: int, tasks_ran: int, task_bound: float, max_cost: float
+) -> str:
+    cost = model_cost(trials)
+    text = f"Measured model cost: US${cost:.4f}.\n"
+    if tasks_ran < total_tasks:
+        text += (
+            f"Stopped before task {tasks_ran + 1} of {total_tasks}: the measured cost "
+            f"US${cost:.4f} plus the bound of one task US${task_bound:.2f} is above "
+            f"--max-cost US${max_cost:.2f}.\n"
+        )
+    return text
+
+
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="car_evals", description="Run the searchers on search tasks and print the results."
     )
@@ -133,7 +157,10 @@ def main(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
-        help="stop before a model run whose cost bound is above this many US dollars",
+        help=(
+            "stop the model run before a task when the measured cost plus the cost bound "
+            "of one task is above this many US dollars"
+        ),
     )
     parser.add_argument(
         "--show",
@@ -141,6 +168,13 @@ def main(
         help="print each message of the model agent while it runs",
     )
     parser.add_argument("--out", type=Path, help="write each trial with its trail to this file")
+    return parser
+
+
+def main(
+    arguments: Sequence[str] | None = None, make_model: Callable[[str], Model] = bedrock_model
+) -> None:
+    parser = make_parser()
     options = parser.parse_args(arguments)
 
     houses = list(islice(read_houses(options.house_file), options.houses))
@@ -148,21 +182,25 @@ def main(
         islice(make_tasks(houses, options.tasks_per_house, options.seed), options.max_tasks)
     )
     entrants = list(BASELINES)
+    task_bound: float | None = None
+    stop_before: Callable[[Sequence[Trial]], bool] = never_stop
     if options.agent is not None:
         try:
             price = price_of(options.agent)
         except ValueError as error:
             parser.error(str(error))
-        cost_bound = len(tasks) * options.trials * MAX_TOTAL_TOKENS * price.output_usd
-        cost_bound /= TOKENS_PER_PRICE_UNIT
+        bound = options.trials * MAX_TOTAL_TOKENS * price.output_usd / TOKENS_PER_PRICE_UNIT
+        task_bound = bound
         sys.stdout.write(
-            f"Model agent: {options.agent}. Cost bound: {len(tasks)} tasks x "
-            f"{options.trials} trials x {MAX_TOTAL_TOKENS} tokens at the output price of "
-            f"US${price.output_usd} for each million tokens = US${cost_bound:.2f}.\n"
+            f"Model agent: {options.agent}. Cost bound of one task: {options.trials} trials x "
+            f"{MAX_TOTAL_TOKENS} tokens at the output price of US${price.output_usd} for each "
+            f"million tokens = US${bound:.2f}. The run stops before a task when the measured "
+            f"cost plus this bound is above --max-cost US${options.max_cost:.2f}.\n"
         )
-        if cost_bound > options.max_cost:
+        if bound > options.max_cost:
             parser.error(
-                f"the cost bound US${cost_bound:.2f} is above --max-cost US${options.max_cost:.2f}"
+                f"the cost bound of one task US${bound:.2f} is above "
+                f"--max-cost US${options.max_cost:.2f}"
             )
         on_message = None
         if options.show:
@@ -175,12 +213,27 @@ def main(
         if region is not None:
             sys.stdout.write(f"Amazon Bedrock Region: {region}.\n")
         entrants.append(model_entrant(model, price, DEFAULT_LIMITS, on_message))
-    trials = run_tasks(tasks, houses, entrants, options.trials)
+        trials_per_task = len(entrants) * options.trials
+
+        def above_the_cap(so_far: Sequence[Trial]) -> bool:
+            cost = model_cost(so_far)
+            sys.stderr.write(
+                f"task {len(so_far) // trials_per_task} of {len(tasks)} done, "
+                f"measured model cost so far US${cost:.4f}\n"
+            )
+            sys.stderr.flush()
+            return cost + bound > options.max_cost
+
+        stop_before = above_the_cap
+    trials = run_tasks(tasks, houses, entrants, options.trials, stop_before)
+    tasks_ran = len(trials) // (len(entrants) * options.trials)
     summaries = summarise(trials)
     sys.stdout.write(
-        f"{len(tasks)} tasks in {len(houses)} houses, {options.trials} trials for each task\n"
+        f"{tasks_ran} tasks in {len(houses)} houses, {options.trials} trials for each task\n"
         f"{table(summaries)}\n"
     )
+    if task_bound is not None:
+        sys.stdout.write(cost_lines(trials, len(tasks), tasks_ran, task_bound, options.max_cost))
     sys.stdout.write(error_line(trials))
     if options.out is not None:
         result = {
