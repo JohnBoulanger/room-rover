@@ -178,7 +178,7 @@ sequence = [
     { cmd = "ruff format --check ." },
     { cmd = "ruff check ." },
     { cmd = "pyright" },
-    { cmd = "lint-imports" },
+    { cmd = "lint-imports", env = { PYTHONIOENCODING = "utf-8" } },
     { cmd = "pytest" },
 ]
 
