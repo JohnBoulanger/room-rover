@@ -80,4 +80,19 @@ A real car is not perfect. A person stands in the door, a drive stops early, and
 
 ## What the eval shows
 
-The coordinator adds the measurement after the run.
+Both designs ran with `--faults` on the first 20 training tasks, with 2 trials for each task and Claude Haiku 4.5, at commit c25d07c. I used 2 trials and not 3, because the cost bound of one task with 3 trials is US$6, and US$6.74 of the budget was left.
+
+| Searcher | Found | pass^2 | False find | SPL | Blocked, timeouts, misses, phantoms met |
+| --- | --- | --- | --- | --- | --- |
+| Random room order | 26 of 40 | 45.0% | 25.0% | 0.247 | 31, 30, 1, 11 |
+| Nearest room first | 24 of 40 | 35.0% | 27.5% | 0.178 | 40, 36, 4, 13 |
+| Perfect searcher | 30 of 40 | 60.0% | 0.0% | 0.750 | 4, 2, 4, 2 |
+| Loop design | 27 of 40 | 45.0% | 22.5% | 0.349 | 14, 9, 6, 10 |
+| Rated design | 31 of 40 | 60.0% | 12.5% | 0.384 | 13, 17, 3, 6 |
+
+- Neither design recovers. Each one reports a phantom when it sees one: the loop design made 9 false finds after 10 phantoms, and the rated design made 5 false finds after 6 phantoms. False finds are the largest cause of the failed trials.
+- The loop design never tried a blocked drive again: 0 of 14 times. The tool result says "The car cannot reach {place}: no free path goes there.", which says that the block is permanent. The prompt says "call report_found with its name at once", so the model does not check a detection with a second look.
+- The rated design does not use the drive status: a failed drive counts as a visit.
+- The perfect searcher drives once, so each of its 4 blocked drives in 40 trials was a failure: 30 of 40.
+- The difference between the two designs (31 and 27 of 40) is not clear with 40 trials.
+- The two runs cost US$0.9224 and US$0.1374.

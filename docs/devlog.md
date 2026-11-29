@@ -2,6 +2,17 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-28 Both designs with failures on
+
+- Run: `--faults` on the first 20 training tasks, 2 trials each, Claude Haiku 4.5, with the furniture list. A drive is blocked one time with a chance of 10% and stops halfway with 10%. A look misses the target with 20% and shows a false target with 5%.
+- Result: the loop design found the target in 27 of 40 trials (SPL 0.349) and reported a false thing in 9. The rated design found it in 31 of 40 (SPL 0.384) and reported a false thing in 5. Nearest room first found 24 of 40, and the perfect searcher 30 of 40.
+- Failure: neither design checks a detection before it reports it. The loop design made 9 false finds after 10 false targets, and the rated design 5 after 6.
+- Failure: the loop design never tried a blocked drive again, 0 of 14 times. The tool text says "no free path goes there", so the model takes the block as permanent.
+- Cost: US$1.06. Total of the new US$10: US$4.32.
+- Next: a check look before each report, and one more try after a failed drive, in both designs. Then the same run again.
+
+![Found, false find, and SPL with failures on for nearest room first, the perfect searcher, and the two designs](images/failures-eval.png)
+
 ## 2026-11-28 A search with rooms only, and failures in the simulator
 
 - New: a look now returns each piece of furniture in the room of the car, at any distance. Small objects keep the 1.5 m rule. A new condition, `--condition rooms`, gives the car the rooms and the doors but no furniture. Both designs and the two simple baselines work in both conditions. With the furniture list, the baselines give the same numbers as before.
