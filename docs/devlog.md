@@ -2,6 +2,18 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-29 A memory of an earlier search
+
+- New: find-again tasks. A fixed tour, nearest room first, searches for one thing and remembers each small thing that its looks saw. From where the tour ended, the car searches for a second thing that the tour saw. With `--memory`, the two designs get the sightings of the target kind. The loop design reads them in the first message, and the rated design drives to them first. The baselines never get them.
+- Review: a fresh review subagent found no correctness bug. It noted one effect with failures on: one missed look at a sighting marks the nearby furniture as checked, so the rated design can skip the real place.
+- Run: 32 find-again tasks from the first 40 training tasks, 1 trial each, Claude Haiku 4.5, failures off.
+- Result: memory raised the SPL of the loop design from 0.384 to 0.638 (95% interval of the change per task +0.158 to +0.354) and of the rated design from 0.438 to 0.637 (+0.115 to +0.286). The mean path fell from 32.2 m and 28.1 m to 7.9 m for both. The loop design used 4.4 model calls instead of 10.9.
+- Failure: without memory, the loop design did not find the target in 2 of 32 trials.
+- Limit: nothing moves between the two searches, so the memory is always right, and the gain is an upper bound.
+- Cost: US$1.51. The second budget of US$10 ended at US$7.87 spent. The owner then gave US$20 for the work of the night.
+
+![SPL and mean path of the baselines and of both designs with and without memory](images/memory-eval.png)
+
 ## 2026-11-28 Both designs check a detection and try a failed drive again
 
 - Change: a thing counts as found only when two looks returned it. The loop design's `report_found` refuses a thing that one look returned, and the rated design looks up to 3 times from one place. After a blocked drive or a timeout, both designs try the same place once more. The text for a blocked drive now says that a second try can work.

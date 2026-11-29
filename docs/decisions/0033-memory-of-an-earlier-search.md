@@ -83,4 +83,19 @@ When I lose my keys, I first look where I saw them last. If they are not there, 
 
 ## What the eval shows
 
-The coordinator adds the measurement after the run.
+Both designs ran with `--find-again` on the first 40 training tasks, which give 32 find-again tasks (8 skipped), with 1 trial for each task and Claude Haiku 4.5, at commit f6ad8bd. Each design ran with and without `--memory`. I used 1 trial, because the cost bound of one task with 1 trial is US$2, and US$3.64 was left.
+
+| Searcher | Found | SPL | Mean path | Model calls | Cost for each trial |
+| --- | --- | --- | --- | --- | --- |
+| Random room order | 32 of 32 | 0.340 | 30.6 m | none | none |
+| Nearest room first | 32 of 32 | 0.331 | 20.5 m | none | none |
+| Loop design, no memory | 30 of 32 | 0.384 | 32.2 m | 10.9 | US$0.0281 |
+| Loop design, memory | 32 of 32 | 0.638 | 7.9 m | 4.4 | US$0.0113 |
+| Rated design, no memory | 32 of 32 | 0.438 | 28.1 m | 1.0 | US$0.0038 |
+| Rated design, memory | 32 of 32 | 0.637 | 7.9 m | 1.0 | US$0.0039 |
+
+- Task by task, memory raised the SPL of the loop design by 0.254 (95% bootstrap interval +0.158 to +0.354): higher on 21 tasks, the same on 9, lower on 2. It raised the SPL of the rated design by 0.199 (+0.115 to +0.286): higher on 23 tasks, lower on 9.
+- With memory, the loop design used 4.4 model calls instead of 10.9, so a trial cost 60% less.
+- Both designs reach about the same SPL with memory: 0.638 and 0.637. The SPL stays below 1 because the car drives to the position of the thing, while a look sees it from about 1.5 m, and because in some tasks another thing of the same kind is nearer.
+- In this first version, nothing moves between the two searches, so the memory is always right. This makes the gain an upper bound.
+- The four runs cost US$1.51: US$0.3610 and US$0.8998 for the loop design, US$0.1243 and US$0.1228 for the rated design.
