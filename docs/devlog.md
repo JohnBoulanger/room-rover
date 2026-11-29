@@ -2,6 +2,19 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-28 Each task runs several times, and the table shows pass^k
+
+- New in `packages/evals`: `--trials N` runs each task N times for each searcher. The table has a new column `pass^k`, the share of tasks where each trial of a searcher is a success. Decision 0025 records the choices.
+- Run: `uv run python -m car_evals packages/sim/tests/data/procthor_sample.jsonl --trials 3`, with the baselines only and no model. It ran 9 tasks in 3 houses, 27 trials for each searcher.
+- Result: random room order has a success rate of 100.0%, a pass^k of 100.0%, an SPL of 0.294, and a mean path of 57.6 m. Nearest room first has 100.0%, 100.0%, 0.333, and 31.9 m. The perfect searcher has 100.0%, 100.0%, 1.000, and 8.8 m.
+- Repeat 0 is the same as before: I compared each trial of repeat 0 with a run of the old code, and 27 of 27 trial records were equal. So the SPL of 0.311, 0.333, and 1.000 on the sample with 1 trial does not change.
+- Only random room order changes from repeat to repeat. Its SPL was 0.311, 0.264, and 0.306 in the repeats 0, 1, and 2, and it drove a different path in 6 of the 9 tasks. The other two baselines drove the same path in each repeat.
+- Run time on this PC: 4.2 s with 1 trial and 8.7 s with 3 trials, two measurements each. So one set of 9 tasks takes about 2.3 s, and the start of the command takes about 1.9 s.
+- pass^k equals the success rate in this run, because each trial succeeded. It shows a difference only for a searcher that fails some trials of a task.
+- The checks pass with 246 tests. One run of `uv run poe check` stopped with exit code 1, and I did not save its output. The next three runs passed with no change to the code.
+- Not done: the first eval numbers with a real model and 3 trials. No model was called for this entry.
+- No picture: the result is three rows with 100% in each rate, and the numbers above give all of it.
+
 ## 2026-11-23 The first search with a real model
 
 - Run: one task of the sample file, `--max-tasks 1`, with Claude Haiku 4.5 on Amazon Bedrock, model id `global.anthropic.claude-haiku-4-5-20251001-v1:0`. The agent found the target: success, an SPL of 0.500, 2.6 m of path, 2 looks, 4 model calls, 5,794 input tokens, 322 output tokens, and an estimated cost of US$0.0074. The two normal baselines also got an SPL of 0.500 with 2.6 m on this task, and the perfect searcher drove 1.3 m.
