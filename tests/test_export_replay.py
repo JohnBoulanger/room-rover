@@ -160,6 +160,28 @@ def test_a_rated_trial_shows_the_ratings_at_the_start_and_steps_at_each_look(
         assert trial["targets"]
 
 
+def test_a_moved_target_is_drawn_at_its_new_place(tmp_path: Path) -> None:
+    results = scripted_run(tmp_path / "results.json", ["--find-again", "--moved", "--memory"])
+
+    replay = export(tmp_path, tmp_path / "results.json")
+
+    houses = list(read_houses(SAMPLE_FILE))
+    moved_trials = [
+        (record, drawn)
+        for record, drawn in zip(results["trials"], replay["trials"], strict=True)
+        if record["moves"]
+    ]
+    assert moved_trials
+    for record, drawn in moved_trials:
+        old = {
+            item.id: [round(item.position.x, 3), round(item.position.y, 3)]
+            for item in houses[int(record["house_index"])].items
+        }
+        for move in record["moves"]:
+            assert [round(value, 3) for value in move["position"]] in drawn["targets"]
+            assert old[move["id"]] not in drawn["targets"]
+
+
 def test_the_export_refuses_a_trail_that_the_tool_calls_do_not_give(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

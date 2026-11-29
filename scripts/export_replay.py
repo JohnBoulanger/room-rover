@@ -190,8 +190,14 @@ def replay_trial(record: Record, house: House) -> Record:
     else:
         trial["model_use"] = None
         trial["messages"] = []
+    moved = {
+        move["id"]: [round(value, DECIMALS) for value in move["position"]]
+        for move in record.get("moves", [])
+    }
     trial["targets"] = [
-        xy(item.position) for item in house.items if item.kind == record["target_kind"]
+        moved.get(item.id, xy(item.position))
+        for item in house.items
+        if item.kind == record["target_kind"]
     ]
     trial["steps"] = [asdict(step) for step in steps_of(record)]
     return trial

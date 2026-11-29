@@ -38,6 +38,7 @@ Stage 1 plans a 2D replay in the browser. The learning page `docs/learn/house-wo
 - Each furniture name and position on the plan is the same as in the first message that the agent got, within 0.0051 m.
 - In a model trial, the looks of the steps are the looks of the trial, the last step is the end of the trail, and each message belongs to a step. The step of a drive to Kitchen_1 holds the call `go_to(place="Kitchen_1")` and its result.
 - A rated trial has the rating messages at the start, and a step at each look.
+- With `--moved` (decision 0034), the plan draws each moved target at its new place, not at the place in the house file.
 - A trail that the tool calls do not give stops the script with an error. An `--out` file from before the failures and the memory gets empty `faults_met` and `sightings`.
 - The script wrote replay files for the 10 `--out` files of the paid runs with Claude Haiku 4.5 on 28 November 2026 (decisions 0030 to 0033), with no error: 1,792 trials, of which 224 are model trials of the loop design.
 - Headless Edge showed the page at 1440 px in light and dark, and at 390 px inside a frame. At 390 px, the tables scroll inside their boxes and the page does not scroll to the side. A script gave the file picker the replay file of the `--faults` run of the loop design in decision 0031, and the page showed 160 of 160 trials and the first model trial. Play moved the car through steps 2, 4, 6, and 7. From disk, with a `file://` address, the page loads.

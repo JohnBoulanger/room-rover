@@ -2,6 +2,37 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-29 A detector on the GPU, measured in rendered houses
+
+- New: `perception/`, a separate project that runs only in Ubuntu on WSL2. AI2-THOR 5.0.0 rendered the first 50 ProcTHOR training houses on the RTX 4070: 600 looks, 4 headings each, two cameras at 0.3 m and 1 m. That is 4,800 frames of 1280 by 720 pixels in 537 s. The instance masks give the ground truth.
+- Bakeoff on the first 5 houses, camera at 1 m: OWLv2 base got an AP50 of 0.438, YOLO-World v2 large 0.259, and Grounding DINO tiny 0.142. At a threshold with 5% false detections, one look found 34%, 23%, and 13% of the small objects within 1.5 m. OWLv2 takes 160 ms for a frame with all kinds in one pass.
+- Result, OWLv2 on all 50 houses, camera at 1 m: one look found 33% of the small objects at 0 to 1 m, 35% at 1 to 1.5 m, 25% at 2 to 3 m, and 12% at 5 to 8 m. The house world finds all of them within 1.5 m and none beyond. Its guessed miss rate of 0.2 compares with a measured miss rate of about 0.65 within 1.5 m.
+- Result: a camera at 0.3 m found 84 of the 841 small objects within 1.5 m, and a camera at 1 m found 289. Table and counter tops hide them from a low camera.
+- Result: objects under 0.1 m, such as a watch or a credit card, were found 23 times in 732.
+- Failure: the usual output of OWLv2 gives each box only its top kind, and it called a wine bottle, a kettle, and an apple "soap bottle". One score for each kind raised the AP50 from 0.336 to 0.392 on 25 houses, and the found share within 1.5 m from 30% to 32%.
+- Failure: the first YOLO-World run gave the same box for every kind (AP50 0.005), because a class change after the first prediction did not reach the predictor. A direct call of the network with cached text features fixed it, at 26 ms for each pass.
+- Failure: after each AI2-THOR run, the WSLg display reports 640 by 480 pixels for a short time, and AI2-THOR refuses to start. The render script now waits for the display. The AI2-THOR agent body blocked the extra cameras, so it moves 30 m outside the house.
+- Review: a fresh review subagent found no bug that changes a number. It found that the record did not say which boxes are not false detections. The record now says it.
+- Cost: no paid call.
+- Next: the house world gets a chance to find an object for each distance band instead of the 1.5 m rule, when the camera height of the car is known. That changes every eval number.
+
+![A rendered frame with OWLv2 boxes, and the share of small objects that one look finds by distance](images/detector-range-owlv2.png)
+
+## 2026-11-29 A smaller agent package with the same behavior
+
+- Change: both designs run the model with one `run_model` function, the rated design holds the car, the target, and the checked things in one `Planner`, and three exports that no caller imports are gone. `packages/agent` went from 777 to 743 lines.
+- Check: 93 scripted scenarios gave the same trials before and after the change, with 0 differences.
+- No picture: the change has no visible result.
+
+## 2026-11-29 A replay viewer for result files
+
+- New: `scripts/export_replay.py` adds the house geometry to an `--out` file and cuts each trial into steps: start, drive, look, and end. `viewer/replay.html` is one static page with no library. It plays one search on the floor plan and marks the messages of the model that caused each step.
+- Check: the script wrote replay files for the 10 `--out` files of the paid runs of 28 November 2026 with no error: 1,792 trials, 224 of them model trials of the loop design.
+- Check: headless Edge showed the page at 1440 px in light and dark, and at 390 px with no side scroll. Play moved the car through the steps of a trial from the `--faults` run.
+- Failure: the first version drew a moved target at its old place. A test now checks that each moved target is drawn at its new place.
+
+![The replay viewer with a model trial: the floor plan with the path and a look, and the messages of the model next to it](images/replay-viewer.png)
+
 ## 2026-11-29 Both designs on the test houses
 
 - Run: the first 30 tasks of the test houses (`test.jsonl.gz --houses 200 --tasks-per-house 3 --seed 1 --max-tasks 30`), 3 trials each, Claude Haiku 4.5, at commit `4e429cb`. Four conditions: the furniture list, rooms only, failures on, and find again with memory and moved targets (25 of the 30 tasks have a find-again task, and 12 of them moved). No agent change used these houses before.
