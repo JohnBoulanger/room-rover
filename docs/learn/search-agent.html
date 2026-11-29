@@ -376,7 +376,7 @@
       <table class="steps">
         <tbody>
           <tr class="phase"><th colspan="2">Start</th></tr>
-          <tr><th>1</th><td>The command reads the house file, makes the tasks, and stops if the cost bound is too high.</td></tr>
+          <tr><th>1</th><td>The command reads the house file, makes the tasks, and stops if the cost bound of one task is too high.</td></tr>
           <tr><th>2</th><td>It makes a new <code>HouseWorld</code> for this task, with the car at the start position.</td></tr>
           <tr><th>3</th><td>It calls <code>search()</code> with the car, the known map, the target kind, and the model.</td></tr>
           <tr><th>4</th><td><code>search()</code> builds the Strands agent and starts the loop with the first message.</td></tr>
@@ -475,7 +475,7 @@ while True:
     <h2 id="run-title">Ways to run it</h2>
     <p>The tests call <code>search()</code> with a <b>scripted model</b>: a fake model that plays a fixed list of answers. It needs no network and costs nothing. The eval runner calls it with Claude on Amazon Bedrock, and each token costs money.</p>
     <pre>uv run python -m car_evals val.jsonl.gz --max-tasks 20 --agent --show</pre>
-    <p>This runs the three baselines and the model agent on the same 20 tasks, and prints one row for each. <code>--show</code> prints each message while the agent runs. Before the first model call, the command computes the highest possible cost and stops if it is above <code>--max-cost</code>, which is US$10 by default.</p>
+    <p>This runs the three baselines and the model agent on the same 20 tasks, and prints one row for each. <code>--show</code> prints each message while the agent runs. Before each task, the command adds the highest possible cost of that task to the cost so far. It stops before the task if the sum is above <code>--max-cost</code>, which is US$10 by default.</p>
   </section>
 
   <section class="section" data-lecture="examples" aria-labelledby="examples-title">
