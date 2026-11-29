@@ -14,7 +14,13 @@ from strands.types.content import Message
 from car_evals.baselines import HomeMap, Searcher, nearest_room_first, perfect, random_room_order
 from car_evals.cost import Price
 from car_evals.grader import ModelUse, Outcome, Report, grade
-from car_evals.tasks import Condition, SearchTask, goal_of_valid_task, known_part
+from car_evals.tasks import (
+    Condition,
+    SearchTask,
+    goal_of_valid_task,
+    house_with_moves,
+    known_part,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -138,6 +144,7 @@ def run_task(  # noqa: PLR0913
     faults: bool = False,
     memory: bool = False,
 ) -> tuple[Trial, ...]:
+    house = house_with_moves(house, task)
     full_map = HomeMap(house, NavGrid(house))
     known_map = HomeMap(known_part(house, condition), full_map.grid)
     shortest = goal_of_valid_task(task, house, full_map.grid)

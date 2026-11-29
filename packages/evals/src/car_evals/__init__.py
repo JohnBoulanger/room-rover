@@ -6,7 +6,7 @@ from car_evals.baselines import (
     random_room_order,
 )
 from car_evals.cost import PRICES, Price, price_of
-from car_evals.find_again import find_again_task, tour
+from car_evals.find_again import MOVE_PROBABILITY, find_again_task, tour
 from car_evals.grader import FOUND_TOLERANCE, ModelUse, Outcome, Report, grade
 from car_evals.runner import (
     BASELINES,
@@ -28,6 +28,7 @@ from car_evals.tasks import (
     TaskKind,
     Viewpoint,
     goal_of_valid_task,
+    house_with_moves,
     is_in_view,
     is_valid_task,
     known_part,
@@ -42,6 +43,7 @@ __all__ = [
     "DESIGNS",
     "FOUND_TOLERANCE",
     "MODEL_AGENT",
+    "MOVE_PROBABILITY",
     "PRICES",
     "RATED_AGENT",
     "Condition",
@@ -60,6 +62,7 @@ __all__ = [
     "find_again_task",
     "goal_of_valid_task",
     "grade",
+    "house_with_moves",
     "is_in_view",
     "is_valid_task",
     "known_part",

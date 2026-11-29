@@ -27,6 +27,7 @@ class SearchTask:
     kind: TaskKind
     seed: int
     sightings: tuple[Sighting, ...] = ()
+    moved: tuple[Item, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +45,12 @@ def known_part(house: House, condition: Condition = Condition.FURNITURE) -> Hous
         and item.kind in FURNITURE_KINDS
     )
     return House(house.rooms, house.openings, furniture)
+
+
+def house_with_moves(house: House, task: SearchTask) -> House:
+    moved = {item.id: item for item in task.moved}
+    items = tuple(moved.get(item.id, item) for item in house.items)
+    return House(house.rooms, house.openings, items)
 
 
 def target_kinds(house: House) -> tuple[str, ...]:

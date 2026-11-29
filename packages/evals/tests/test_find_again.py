@@ -1,16 +1,33 @@
 import random
+from dataclasses import replace
 from itertools import islice
 from pathlib import Path
 
 from car_agent import DEFAULT_LIMITS, ScriptedModel
-from car_core import FURNITURE_KINDS, House, Item, Opening, Point2D, Room, Sighting
+from car_core import (
+    FURNITURE_KINDS,
+    Car,
+    Detection,
+    House,
+    Item,
+    Opening,
+    Point2D,
+    Pose2D,
+    Room,
+    Sighting,
+)
 from car_evals import (
     BASELINES,
+    FOUND_TOLERANCE,
+    Entrant,
     HomeMap,
+    Outcome,
     Price,
+    Report,
     SearchTask,
     TaskKind,
     find_again_task,
+    house_with_moves,
     is_valid_task,
     known_part,
     make_tasks,
@@ -19,6 +36,7 @@ from car_evals import (
     run_task,
     tour,
 )
+from car_evals.baselines import NAV_TIMEOUT_S
 from car_sim import HouseWorld, NavGrid, read_houses
 
 SAMPLE_FILE = Path(__file__).parents[2] / "sim" / "tests" / "data" / "procthor_sample.jsonl"
@@ -124,3 +142,79 @@ def test_with_memory_only_the_model_agent_gets_the_sightings_and_each_trial_reco
     )
     assert "earlier search" not in first_messages[1]
     assert [trial.path_m for trial in with_memory[:3]] == [trial.path_m for trial in without[:3]]
+
+
+def sample_find_again_tasks(*, moved: bool) -> list[tuple[SearchTask, House]]:
+    houses = list(read_houses(SAMPLE_FILE))
+    made = [
+        (find_again_task(first, houses[first.house_index], moved=moved), houses[first.house_index])
+        for first in islice(make_tasks(houses, 3, seed=1), 9)
+    ]
+    return [(again, house) for again, house in made if again is not None]
+
+
+def test_moved_targets_are_the_same_for_the_same_seed_and_only_some_tasks_move() -> None:
+    with_moves = sample_find_again_tasks(moved=True)
+
+    assert with_moves == sample_find_again_tasks(moved=True)
+    assert [bool(again.moved) for again, _ in with_moves] == [
+        False,
+        False,
+        True,
+        True,
+        True,
+        True,
+        True,
+        True,
+    ]
+
+
+def test_a_moved_target_lies_on_furniture_in_another_room_away_from_each_sighting() -> None:
+    for again, house in sample_find_again_tasks(moved=True):
+        before = {item.id: item for item in house.items}
+        for item in again.moved:
+            holder = before[item.holder_id or ""]
+            assert item.kind == again.target_kind
+            assert holder.kind in FURNITURE_KINDS
+            assert item.position == holder.position
+            assert item.room_id == holder.room_id != before[item.id].room_id
+            assert all(
+                sighting.position.distance_to(item.position) > FOUND_TOLERANCE
+                for sighting in again.sightings
+                if sighting.kind == again.target_kind
+            )
+
+
+def test_a_move_keeps_the_task_and_the_sightings_of_the_tour() -> None:
+    with_moves = sample_find_again_tasks(moved=True)
+    without = sample_find_again_tasks(moved=False)
+
+    assert [again.moved for again, _ in without] == [()] * len(without)
+    assert [replace(again, moved=()) for again, _ in with_moves] == [again for again, _ in without]
+
+
+def reports_the_sighting(again: SearchTask) -> Entrant:
+    def search(car: Car, _home: HomeMap, target_kind: str, _rng: random.Random) -> Report:
+        place = next(
+            sighting.position for sighting in again.sightings if sighting.kind == target_kind
+        )
+        car.go_to(Pose2D(place.x, place.y), timeout_s=NAV_TIMEOUT_S)
+        car.look_around()
+        return Report(Detection(target_kind, place))
+
+    return Entrant("reports the sighting", search)
+
+
+def test_the_second_search_of_a_moved_task_is_valid_and_the_old_place_is_a_false_find() -> None:
+    moved = [(again, house) for again, house in sample_find_again_tasks(moved=True) if again.moved]
+
+    for again, house in moved:
+        phase_two = house_with_moves(house, again)
+        in_place = replace(again, moved=())
+        assert is_valid_task(again, phase_two, NavGrid(phase_two))
+        assert [
+            trial.outcome for trial in run_task(again, house, [reports_the_sighting(again)])
+        ] == [Outcome.FALSE_FIND]
+        assert [
+            trial.outcome for trial in run_task(in_place, house, [reports_the_sighting(again)])
+        ] == [Outcome.SUCCESS]
