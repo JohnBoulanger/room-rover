@@ -1,5 +1,6 @@
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import replace
 
 from car_core import FURNITURE_KINDS, Car, Detection, House, NavStatus, Point2D, Pose2D, Sighting
 from strands import tool  # pyright: ignore[reportUnknownVariableType]
@@ -9,14 +10,7 @@ from strands.types.content import Message
 
 from car_agent.names import PlaceNames, name_key
 from car_agent.prompt import RATING_PROMPT, first_message, room_points
-from car_agent.search import (
-    DEFAULT_LIMITS,
-    SearchResult,
-    Stop,
-    make_agent,
-    run_agent,
-    search_result,
-)
+from car_agent.search import DEFAULT_LIMITS, SearchResult, Stop, run_model
 from car_agent.tools import LOOKS_TO_REPORT, NAV_TIMEOUT_S
 
 FLOOR = 0.5
@@ -191,36 +185,40 @@ def rated_search(  # noqa: PLR0913
         for item in house.items
     }
     rating = RatingTool(furniture or room_points(house))
-    agent = make_agent(
-        model, [rating.give_ratings], RATING_PROMPT, lambda: rating.ratings is not None, on_message
+    result = run_model(
+        model,
+        [rating.give_ratings],
+        RATING_PROMPT,
+        prompt,
+        ended=lambda: rating.ratings is not None,
+        limits=limits,
+        on_message=on_message,
     )
-    stop, error = run_agent(agent, prompt, limits)
-    found = None
-    if rating.ratings is not None:
-        checked: set[Detection] = set()
-        sightings = [sighting for sighting in memory if sighting.kind == target_kind]
-        found = _check_sightings(car, target_kind, sightings, checked=checked)
-        if found is None and furniture:
-            found = _check_places(
-                car,
-                target_kind,
-                furniture,
-                rating.ratings,
-                seen=(),
-                checked=checked,
-                floor=floor,
-                k_m=k_m,
-            )
-        elif found is None:
-            found = _check_rooms(
-                car,
-                house,
-                target_kind,
-                names,
-                rating.ratings,
-                checked=checked,
-                floor=floor,
-                k_m=k_m,
-            )
-        stop = Stop.GAVE_UP if found is None else Stop.FOUND
-    return search_result(agent, found, stop, error)
+    if rating.ratings is None:
+        return result
+    checked: set[Detection] = set()
+    sightings = [sighting for sighting in memory if sighting.kind == target_kind]
+    found = _check_sightings(car, target_kind, sightings, checked=checked)
+    if found is None and furniture:
+        found = _check_places(
+            car,
+            target_kind,
+            furniture,
+            rating.ratings,
+            seen=(),
+            checked=checked,
+            floor=floor,
+            k_m=k_m,
+        )
+    elif found is None:
+        found = _check_rooms(
+            car,
+            house,
+            target_kind,
+            names,
+            rating.ratings,
+            checked=checked,
+            floor=floor,
+            k_m=k_m,
+        )
+    return replace(result, found=found, stop=Stop.GAVE_UP if found is None else Stop.FOUND)
