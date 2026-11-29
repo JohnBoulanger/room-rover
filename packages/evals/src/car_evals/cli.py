@@ -217,6 +217,7 @@ def main(
 
         def above_the_cap(so_far: Sequence[Trial]) -> bool:
             cost = model_cost(so_far)
+            sys.stdout.flush()
             sys.stderr.write(
                 f"task {len(so_far) // trials_per_task} of {len(tasks)} done, "
                 f"measured model cost so far US${cost:.4f}\n"
