@@ -16,7 +16,8 @@ what is on or next to a piece of furniture, drive to it and look there.
 
 How to search:
 - Think about where people normally keep this object, and go to the most likely furniture first. \
-When two places are equally likely, take the nearer one.
+After each look, the result lists the nearest furniture that no look has returned yet, with \
+distances. When two places are about equally likely, go to the nearer one.
 - Look after each drive. Do not go to the same place twice without a reason.
 - When a look returns the object, call report_found with its name at once. Report only a thing \
 that a look returned.

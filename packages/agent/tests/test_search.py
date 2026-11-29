@@ -29,6 +29,11 @@ COUNTER_STOP = Pose2D(6.375, 10.125)
 LOOK = ToolCall("look_around", {})
 GIVE_UP = ToolCall("give_up", {"reason": "It is not here."})
 WAIT_FOR_A_LOOK_S = 0.2
+NEAREST_FROM_THE_START = (
+    "Nearest furniture that no look has returned yet: Bed_1 0.1 m, Dresser_1 1.4 m, "
+    "Dresser_3 2.6 m, DiningTable_1 3.5 m, Dresser_2 4.0 m, Bed_3 4.4 m, CounterTop_1 4.5 m, "
+    "DiningTable_2 6.5 m."
+)
 
 
 def go_to(place: str) -> ToolCall:
@@ -314,7 +319,7 @@ def test_a_drive_that_fails_says_so_and_says_where_the_car_is(status: NavStatus,
         "success",
         f"{text} The car is at (9.38, 6.62) in Bedroom_1. The drive took 600 s.",
     )
-    assert look == ("success", "The car sees nothing here.")
+    assert look == ("success", f"The car sees nothing here. {NEAREST_FROM_THE_START}")
 
 
 def test_a_look_counts_one_thing_in_the_singular() -> None:
@@ -322,8 +327,54 @@ def test_a_look_counts_one_thing_in_the_singular() -> None:
 
     result, _ = run([[LOOK], [report_found("Mug_1")]], car)
 
-    assert result_texts(result.transcript)[0] == ("success", "The car sees 1 thing: Mug_1.")
+    assert result_texts(result.transcript)[0] == (
+        "success",
+        f"The car sees 1 thing: Mug_1. {NEAREST_FROM_THE_START}",
+    )
     assert result.found == Detection("Mug", Point2D(1.0, 1.0))
+
+
+def test_a_look_lists_the_eight_nearest_pieces_of_furniture_with_distances() -> None:
+    result, _ = run([[LOOK], "I stop."], StuckCar(NavStatus.ARRIVED, ()))
+
+    assert result_texts(result.transcript) == [
+        ("success", f"The car sees nothing here. {NEAREST_FROM_THE_START}")
+    ]
+
+
+def test_a_look_does_not_list_furniture_that_a_look_returned() -> None:
+    result, _ = run([[LOOK], [go_to("CounterTop_1")], [LOOK], "I stop."])
+
+    first_look, _, second_look = (text for _, text in result_texts(result.transcript))
+    assert first_look.startswith("The car sees 6 things: Bed_1, Pillow_1,")
+    assert first_look.endswith(
+        "Nearest furniture that no look has returned yet: Dresser_3 2.6 m, DiningTable_1 3.5 m, "
+        "Dresser_2 4.0 m, Bed_3 4.4 m, CounterTop_1 4.5 m, DiningTable_2 6.5 m, "
+        "DiningTable_3 6.8 m, Bed_2 7.0 m."
+    )
+    assert second_look.startswith("The car sees 17 things: CounterTop_1, SoapBottle_1,")
+    assert second_look.endswith(
+        "Nearest furniture that no look has returned yet: DiningTable_1 3.4 m, "
+        "DiningTable_2 5.9 m, Dresser_3 6.7 m, DiningTable_3 7.9 m, Dresser_2 8.4 m, "
+        "Bed_3 9.0 m, Bed_2 11.0 m."
+    )
+
+
+def test_a_look_says_so_when_a_look_returned_each_piece_of_furniture() -> None:
+    furniture = tuple(Detection(item.kind, item.position) for item in known_map().items)
+
+    result, _ = run([[LOOK], "I stop."], StuckCar(NavStatus.ARRIVED, furniture))
+
+    assert result_texts(result.transcript) == [
+        (
+            "success",
+            (
+                "The car sees 10 things: DiningTable_1, CounterTop_1, DiningTable_2, "
+                "DiningTable_3, Bed_1, Dresser_1, Bed_2, Dresser_2, Bed_3, Dresser_3. "
+                "Each piece of furniture has been returned by a look."
+            ),
+        )
+    ]
 
 
 def test_give_up_ends_the_search_with_no_position() -> None:
