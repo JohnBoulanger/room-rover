@@ -77,12 +77,23 @@ def _here(car: Car) -> Point2D:
 
 
 class Planner:
-    def __init__(self, car: Car, target_kind: str, *, floor: float, k_m: float) -> None:
+    def __init__(
+        self, car: Car, target_kind: str, *, floor: float, k_m: float, trust_close_looks: bool
+    ) -> None:
         self._car = car
         self._target_kind = target_kind
         self._floor = floor
         self._k_m = k_m
+        self._trust_close_looks = trust_close_looks
         self._checked: set[Detection] = set()
+
+    def _mark_close_things(self, seen: Sequence[Detection]) -> None:
+        if not self._trust_close_looks:
+            return
+        here = _here(self._car)
+        self._checked.update(
+            thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M
+        )
 
     def _drive_and_look(self, goal: Point2D) -> tuple[Detection, ...]:
         for _ in range(DRIVE_TRIES):
@@ -92,12 +103,14 @@ class Planner:
         return self._car.look_around()
 
     def _confirmed_target(self, seen: Sequence[Detection]) -> Detection | None:
-        looks = Counter(thing for thing in set(seen) if thing.kind == self._target_kind)
+        looks = Counter(thing for thing in dict.fromkeys(seen) if thing.kind == self._target_kind)
         if not looks:
             return None
         for _ in range(LOOKS_IN_ONE_PLACE - 1):
             seen_again = self._car.look_around()
-            looks.update(thing for thing in set(seen_again) if thing.kind == self._target_kind)
+            looks.update(
+                thing for thing in dict.fromkeys(seen_again) if thing.kind == self._target_kind
+            )
             thing, count = looks.most_common(1)[0]
             if count >= LOOKS_TO_REPORT:
                 return thing
@@ -107,13 +120,10 @@ class Planner:
         seen = self._car.look_around()
         unvisited = [sighting.position for sighting in sightings]
         while (target := self._confirmed_target(seen)) is None:
-            here = _here(self._car)
-            self._checked.update(
-                thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M
-            )
+            self._mark_close_things(seen)
             if not unvisited:
                 return None
-            goal = min(unvisited, key=here.distance_to)
+            goal = min(unvisited, key=_here(self._car).distance_to)
             unvisited.remove(goal)
             seen = self._drive_and_look(goal)
         return target
@@ -125,14 +135,13 @@ class Planner:
         seen: Sequence[Detection] = (),
     ) -> Detection | None:
         while (target := self._confirmed_target(seen)) is None:
-            here = _here(self._car)
-            self._checked.update(
-                thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M
-            )
+            self._mark_close_things(seen)
             unchecked = {
                 name: thing.position for name, thing in places.items() if thing not in self._checked
             }
-            place = next_place(unchecked, ratings, here, floor=self._floor, k_m=self._k_m)
+            place = next_place(
+                unchecked, ratings, _here(self._car), floor=self._floor, k_m=self._k_m
+            )
             if place is None:
                 return None
             self._checked.add(places[place])
@@ -159,6 +168,13 @@ class Planner:
             if target is not None:
                 return target
         return None
+
+    def check_house(
+        self, house: House, furniture: Mapping[str, Detection], ratings: Mapping[str, int]
+    ) -> Detection | None:
+        if furniture:
+            return self.check_places(furniture, ratings)
+        return self.check_rooms(house, ratings)
 
 
 def rated_search(  # noqa: PLR0913
@@ -191,11 +207,13 @@ def rated_search(  # noqa: PLR0913
     )
     if rating.ratings is None:
         return result
-    planner = Planner(car, target_kind, floor=floor, k_m=k_m)
-    sightings = [sighting for sighting in memory if sighting.kind == target_kind]
-    found = planner.check_sightings(sightings)
-    if found is None and furniture:
-        found = planner.check_places(furniture, rating.ratings)
-    elif found is None:
-        found = planner.check_rooms(house, rating.ratings)
+    planner = Planner(car, target_kind, floor=floor, k_m=k_m, trust_close_looks=True)
+    found = planner.check_sightings(
+        [sighting for sighting in memory if sighting.kind == target_kind]
+    )
+    if found is None:
+        found = planner.check_house(house, furniture, rating.ratings)
+    if found is None:
+        planner = Planner(car, target_kind, floor=floor, k_m=k_m, trust_close_looks=False)
+        found = planner.check_house(house, furniture, rating.ratings)
     return replace(result, found=found, stop=Stop.GAVE_UP if found is None else Stop.FOUND)

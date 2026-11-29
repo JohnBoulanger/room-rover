@@ -2,6 +2,19 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-29 A second round for the rated design
+
+- Cause: in the test-house run, the rated design gave up in 25 of 90 trials with failures on, and 24 of them met a missed look. It never drives to a place again, so one missed look ends the search there. In the other failure, a look saw a dresser 1.30 m away and marked it as checked, but the pen on it was 1.63 m away and out of sight.
+- Change: when the first round finds nothing, a second round searches the house again with the same ratings and no new model call. In the second round, the car drives to each place, also to furniture that it saw up close. After two rounds it gives up. A tie between two targets now goes to the one that the first look returned first. Before, the order of a Python set decided it, and that order changed with `PYTHONHASHSEED`.
+- Measured with no model call: the rated design uses only the ratings of its one model call, so a script ran each paid run again with the saved ratings. Without the change, the replay gives the same table as each paid run.
+- Result: with failures on, the found share rose from 90.0% to 95.0% on the training tasks (40 trials) and from 72.2% to 93.3% on the test tasks (90 trials, 95% interval of the change per task +0.122 to +0.311). The SPL on the test tasks rose from 0.336 to 0.371. With failures off, the test house 5 task is now found, and every other trial has the same trail as before.
+- Cost: with failures on, the mean path on the test tasks rose from 18.8 m to 25.4 m. In 1 of the 90 trials, the second round reported a phantom that two looks returned at one piece of furniture. Before, no trial reported a false thing.
+- Lost option: without the 1.5 m rule in both rounds, the SPL fell on the training tasks with rooms only from 0.422 to 0.377.
+- Limit: the failures came from the test houses, so the test numbers after the change are not a clean held-out result.
+- Cost of the measurement: US$0.
+
+![Found share and SPL of the rated design with one round and with a second round, replayed with the saved ratings](images/second-round-eval.png)
+
 ## 2026-11-29 A detector on the GPU, measured in rendered houses
 
 - New: `perception/`, a separate project that runs only in Ubuntu on WSL2. AI2-THOR 5.0.0 rendered the first 50 ProcTHOR training houses on the RTX 4070: 600 looks, 4 headings each, two cameras at 0.3 m and 1 m. That is 4,800 frames of 1280 by 720 pixels in 537 s. The instance masks give the ground truth.

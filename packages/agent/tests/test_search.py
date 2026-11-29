@@ -641,7 +641,7 @@ def test_an_unknown_name_and_a_rating_above_10_are_tool_errors_that_the_model_ca
     ("status", "tries"),
     [(NavStatus.ARRIVED, 1), (NavStatus.BLOCKED, 2), (NavStatus.TIMED_OUT, 2)],
 )
-def test_a_rated_search_drives_to_each_piece_two_times_at_most_and_then_gives_up(
+def test_a_rated_search_drives_to_each_piece_in_two_rounds_and_then_gives_up(
     status: NavStatus, tries: int
 ) -> None:
     car = CountingCar(status)
@@ -651,8 +651,18 @@ def test_a_rated_search_drives_to_each_piece_two_times_at_most_and_then_gives_up
     assert result.found is None
     assert result.stop is Stop.GAVE_UP
     assert len(set(car.goals)) == len(known_map().items) == 10
-    assert set(Counter(car.goals).values()) == {tries}
-    assert car.looks == 11
+    assert set(Counter(car.goals).values()) == {2 * tries}
+    assert car.looks == 21
+
+
+def test_after_a_missed_look_the_second_round_looks_again_and_finds_the_target() -> None:
+    car = CountingCar(NavStatus.ARRIVED, looks=[()] * 11 + [(coffee_machine(),)] * 2)
+
+    result, _ = rate([[give_ratings({})]], car)
+
+    assert result.found == coffee_machine()
+    assert result.stop is Stop.FOUND
+    assert len(car.goals) == 11
 
 
 def test_a_rated_search_drives_again_after_a_blocked_drive_and_finds_the_target() -> None:
@@ -694,17 +704,72 @@ def test_a_rated_search_reports_a_target_that_two_of_three_looks_from_one_place_
     assert len(car.goals) == drives
 
 
-def test_a_rated_search_still_drives_to_a_piece_that_a_look_returned_from_far() -> None:
+@pytest.mark.parametrize("shift", [0.5 * step for step in range(1, 9)])
+def test_a_tie_between_two_targets_goes_to_the_one_that_the_first_look_returned_first(
+    shift: float,
+) -> None:
+    first = Detection("CoffeeMachine", Point2D(START.x + shift, START.y))
+    second = Detection("CoffeeMachine", Point2D(START.x, START.y + shift))
+    car = CountingCar(NavStatus.ARRIVED, looks=[(first, second), (second, first)])
+
+    result, _ = rate([[give_ratings({})]], car)
+
+    assert result.found == first
+
+
+def test_the_first_round_skips_a_piece_that_a_look_returned_up_close_and_the_second_does_not() -> (
+    None
+):
     furniture = tuple(Detection(item.kind, item.position) for item in known_map().items)
     car = CountingCar(NavStatus.ARRIVED, furniture)
 
     result, _ = rate([[give_ratings({})]], car)
 
     near = {thing.position for thing in furniture if thing.position.distance_to(START) <= 1.5}
-    driven = {Point2D(goal.x, goal.y) for goal in car.goals}
+    driven = [Point2D(goal.x, goal.y) for goal in car.goals]
+    everything = {thing.position for thing in furniture}
     assert result.stop is Stop.GAVE_UP
     assert len(near) == 2
-    assert driven == {thing.position for thing in furniture} - near
+    assert len(driven) == 8 + 10
+    assert set(driven[:8]) == everything - near
+    assert set(driven[8:]) == everything
+
+
+class DrivingCar:
+    def __init__(
+        self, furniture: tuple[Detection, ...], target: Detection, holder: Point2D
+    ) -> None:
+        self.furniture = furniture
+        self.target = target
+        self.holder = holder
+        self.here = Pose2D(START.x, START.y)
+        self.goals: list[Point2D] = []
+
+    def pose(self) -> Pose2D:
+        return self.here
+
+    def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult:
+        self.goals.append(Point2D(goal.x, goal.y))
+        self.here = goal
+        return NavResult(NavStatus.ARRIVED, goal, timeout_s)
+
+    def look_around(self) -> tuple[Detection, ...]:
+        at_holder = Point2D(self.here.x, self.here.y) == self.holder
+        return (*self.furniture, self.target) if at_holder else self.furniture
+
+
+def test_the_second_round_drives_to_a_near_piece_that_holds_the_target_out_of_sight() -> None:
+    furniture = tuple(Detection(item.kind, item.position) for item in known_map().items)
+    holder = next(thing.position for thing in furniture if thing.position.distance_to(START) <= 1.5)
+    target = Detection("CoffeeMachine", Point2D(holder.x + 0.3, holder.y))
+    car = DrivingCar(furniture, target, holder)
+
+    result, _ = rate([[give_ratings({})]], car)
+
+    assert result.found == target
+    assert result.stop is Stop.FOUND
+    assert holder not in car.goals[:8]
+    assert car.goals[-1] == holder
 
 
 @pytest.mark.parametrize(
@@ -765,7 +830,8 @@ def test_with_rooms_only_a_rated_search_visits_each_room_and_only_its_furniture(
     assert result.stop is Stop.GAVE_UP
     assert room_points <= set(world.goals)
     assert set(world.goals) <= room_points | furniture
-    assert len(world.goals) == len(set(world.goals))
+    assert all(world.goals.count(point) == 2 for point in room_points)
+    assert max(Counter(world.goals).values()) == 2
 
 
 def test_with_rooms_only_a_rated_search_skips_furniture_that_an_earlier_look_saw_up_close() -> None:
@@ -787,9 +853,11 @@ def test_with_rooms_only_a_rated_search_skips_furniture_that_an_earlier_look_saw
         ScriptedModel([[give_ratings({})]]),
     )
 
+    second_round = next(i for i, goal in enumerate(world.goals) if goal in world.goals[:i])
     assert near_start
     assert result.stop is Stop.GAVE_UP
-    assert not set(near_start) & set(world.goals)
+    assert not set(near_start) & set(world.goals[:second_round])
+    assert set(near_start) <= set(world.goals[second_round:])
 
 
 def test_with_rooms_only_a_rated_search_visits_furniture_only_in_the_room_where_it_stands() -> None:
@@ -800,8 +868,8 @@ def test_with_rooms_only_a_rated_search_visits_furniture_only_in_the_room_where_
 
     bed_goal = Pose2D(bed_2.position.x, bed_2.position.y)
     assert result.stop is Stop.GAVE_UP
-    assert car.goals.count(bed_goal) == 1
-    assert len(car.goals) == len(full_house().rooms) + 1
+    assert car.goals.count(bed_goal) == 2
+    assert len(car.goals) == 2 * (len(full_house().rooms) + 1)
 
 
 def test_with_rooms_only_the_model_rates_room_names_and_a_furniture_name_is_an_error() -> None:
