@@ -511,3 +511,42 @@ def test_the_memory_option_with_no_find_again_option_is_an_error(
         main([str(SAMPLE_FILE), "--houses", "1", "--memory"])
 
     assert "--memory needs --find-again" in capsys.readouterr().err
+
+
+def test_the_moved_option_with_no_find_again_option_is_an_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    with pytest.raises(SystemExit):
+        main([str(SAMPLE_FILE), "--houses", "1", "--moved"])
+
+    assert "--moved needs --find-again" in capsys.readouterr().err
+
+
+def test_the_moved_option_splits_the_results_and_keeps_the_tasks_that_did_not_move(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    moved_out = tmp_path / "moved.json"
+    in_place_out = tmp_path / "in_place.json"
+    arguments = [str(SAMPLE_FILE), "--houses", "3", "--find-again"]
+
+    main([*arguments, "--moved", "--out", str(moved_out)])
+    with_moves = capsys.readouterr().out.splitlines()
+    main([*arguments, "--out", str(in_place_out)])
+    in_place = capsys.readouterr().out.splitlines()
+
+    moved = json.loads(moved_out.read_text(encoding="utf-8"))
+    kept = json.loads(in_place_out.read_text(encoding="utf-8"))
+    assert with_moves[:3] == in_place[:3]
+    assert with_moves[-1].startswith(
+        "Moved tasks: 6 of 8. Success and SPL on the moved and on the not-moved tasks: "
+        "random room order "
+    )
+    assert not any(line.startswith("Moved tasks") for line in in_place)
+    assert (moved["moved"], kept["moved"]) == (True, False)
+    assert all(trial["moves"] == [] for trial in kept["trials"])
+    moves = [trial["moves"] for trial in moved["trials"] if trial["searcher"] == "perfect searcher"]
+    assert [bool(move) for move in moves] == [False, False, True, True, True, True, True, True]
+    assert {"id", "kind", "position", "holder_id"} == set(moves[2][0])
+    not_moved = [trial for trial in moved["trials"] if not trial["moves"]]
+    seeds = {trial["seed"] for trial in not_moved}
+    assert not_moved == [trial for trial in kept["trials"] if trial["seed"] in seeds]

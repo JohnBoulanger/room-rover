@@ -14,7 +14,7 @@ from strands.models import BedrockModel, Model
 from strands.types.content import Message
 
 from car_evals.cost import TOKENS_PER_PRICE_UNIT, price_of
-from car_evals.find_again import find_again_task
+from car_evals.find_again import MOVE_PROBABILITY, find_again_task
 from car_evals.grader import ModelUse
 from car_evals.runner import (
     BASELINES,
@@ -86,6 +86,28 @@ def faults_line(trials: Sequence[Trial]) -> str:
     return f"Failures met (blocked drives, timeouts, misses, phantoms): {each_searcher}.\n"
 
 
+def moved_line(trials: Sequence[Trial]) -> str:
+    tasks = {trial.task for trial in trials}
+    moved = sum(bool(task.moved) for task in tasks)
+
+    def success_and_spl(group: Sequence[Trial]) -> dict[str, str]:
+        return {
+            summary.searcher: f"{summary.success_rate:.1%} {summary.spl:.3f}"
+            for summary in summarise(group)
+        }
+
+    on_moved = success_and_spl([trial for trial in trials if trial.task.moved])
+    on_kept = success_and_spl([trial for trial in trials if not trial.task.moved])
+    each_searcher = "; ".join(
+        f"{searcher} {on_moved.get(searcher, 'none')} and {on_kept.get(searcher, 'none')}"
+        for searcher in dict.fromkeys(trial.searcher for trial in trials)
+    )
+    return (
+        f"Moved tasks: {moved} of {len(tasks)}. Success and SPL on the moved and on the "
+        f"not-moved tasks: {each_searcher}.\n"
+    )
+
+
 def model_cost(trials: Iterable[Trial]) -> float:
     return sum(trial.model_use.cost_usd for trial in trials if trial.model_use is not None)
 
@@ -129,6 +151,15 @@ def trial_record(trial: Trial) -> dict[str, object]:
         "sightings": [
             {"kind": sighting.kind, "position": [sighting.position.x, sighting.position.y]}
             for sighting in trial.memory
+        ],
+        "moves": [
+            {
+                "id": item.id,
+                "kind": item.kind,
+                "position": [item.position.x, item.position.y],
+                "holder_id": item.holder_id,
+            }
+            for item in trial.task.moved
         ],
     }
 
@@ -232,6 +263,15 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--moved",
+        action="store_true",
+        help=(
+            f"with the probability {MOVE_PROBABILITY} for each find-again task, put the things "
+            "of the target kind that the first search saw on a piece of furniture in another "
+            "room before the second search; it needs --find-again (default: off)"
+        ),
+    )
+    parser.add_argument(
         "--max-cost",
         type=float,
         default=DEFAULT_MAX_COST_USD,
@@ -255,6 +295,8 @@ def parse_options(
     options = parser.parse_args(arguments)
     if options.memory and not options.find_again:
         parser.error("--memory needs --find-again: only a find-again task has an earlier search")
+    if options.moved and not options.find_again:
+        parser.error("--moved needs --find-again: only a find-again task has an earlier search")
     return options
 
 
@@ -269,7 +311,7 @@ def search_tasks(options: argparse.Namespace, houses: Sequence[House]) -> list[S
     )
     if not options.find_again:
         return tasks
-    again = [find_again_task(task, houses[task.house_index]) for task in tasks]
+    again = [find_again_task(task, houses[task.house_index], moved=options.moved) for task in tasks]
     kept = [task for task in again if task is not None]
     sys.stdout.write(
         f"Find-again tasks: {len(kept)} of {len(again)}. {len(again) - len(kept)} skipped: "
@@ -347,6 +389,7 @@ def main(
         f"{table(summaries)}\n"
     )
     sys.stdout.write(faults_line(trials) if options.faults else "")
+    sys.stdout.write(moved_line(trials) if options.moved else "")
     if task_bound is not None:
         sys.stdout.write(cost_lines(trials, len(tasks), tasks_ran, task_bound, options.max_cost))
     sys.stdout.write(error_line(trials))
@@ -356,6 +399,7 @@ def main(
             "faults": options.faults,
             "find_again": options.find_again,
             "memory": options.memory,
+            "moved": options.moved,
             "summaries": [asdict(summary) for summary in summaries],
             "trials": [trial_record(trial) for trial in trials],
         }

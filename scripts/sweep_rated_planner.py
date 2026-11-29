@@ -147,6 +147,8 @@ def main(arguments: Sequence[str] | None = None) -> None:
         parser.error(f"{options.results} is a --faults run, and the sweep replays no failures")
     if results.get("memory", False):
         parser.error(f"{options.results} is a --memory run, and the sweep replays no memory")
+    if results.get("moved", False):
+        parser.error(f"{options.results} is a --moved run, and the sweep replays no moved objects")
     houses = read_the_houses(options.house_file, results)
     trials = replays(results, houses, SETTINGS)
     sys.stdout.write(f"{table(results, trials, SETTINGS)}\n")
