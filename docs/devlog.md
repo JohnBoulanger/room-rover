@@ -2,6 +2,23 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-28 The first eval with a real model
+
+- Run: `uv run python -m car_evals val.jsonl.gz --houses 200 --tasks-per-house 3 --seed 1 --max-tasks 30 --trials 3 --agent global.anthropic.claude-haiku-4-5-20251001-v1:0 --max-cost 9.50`. It ran 30 tasks in 10 houses of the ProcTHOR-10K validation file, 3 trials for each task, on Amazon Bedrock in `us-west-2`. It took 11 min 50 s.
+- Result: the model agent found the target in 90 of 90 trials, with a pass^k of 100.0% and no false find. Its SPL was 0.505. Nearest room first got 0.312, random room order 0.289, and the perfect searcher 1.000. Each baseline also succeeded in each trial.
+- The model drove less and looked less: a mean of 20.6 m and 3.4 looks for each trial. Nearest room first drove 26.5 m with 9.1 looks. It goes first to the furniture where the target is likely. In the first test search, it looked for a remote control at the two TV stands, and the remote control was at the second one.
+- Task by task, the model agent had a higher SPL than nearest room first on 20 of 30 tasks, a lower SPL on 7, and the same SPL on 3. The mean difference was 0.194. A bootstrap over the 30 tasks, with 10,000 samples, gives a 95% interval of 0.095 to 0.289.
+- Repeats: the SPL of the model agent was 0.511, 0.485, and 0.520 in the trials 1, 2, and 3. It drove the same path in all 3 trials on 21 of the 30 tasks.
+- Cost: the command measured US$1.5363 for 90 trials, a mean of US$0.0171 for each trial. A test search of 1 task before the run measured US$0.0152. These numbers come from the token counts and the list price. I have not compared them with the AWS bill. A trial used a median of 4 model calls and a mean of 17,533 input tokens.
+- Failure: one trial used 60 model calls, 311,011 input tokens, and US$0.1131, which is 7.4% of the cost of the run. It searched by kind of furniture across the whole house. After one toilet, it went to each sink, then each dresser, each bed, each sofa, each TV stand, each dining table, each garbage can, and the other toilets. It drove 329.6 m, and the shortest path was 24.8 m (SPL 0.075). The soap bar was at the toilet of Bathroom_3. The car had been in that room on its fourth drive, at the sink, 4.8 m from the toilet. The picture shows this trial. Nearest room first drove 121.4 m on the same task.
+- Limit of the result: each searcher succeeded in each trial, so the success rate and pass^k do not separate them on these tasks. Only SPL and the path do. The tasks give the furniture of each room to each searcher.
+- Not the final test set: decision 0017 says that I report final numbers only from the test houses, and that I tune on the training houses. This run is the first measurement, on the validation houses. The test file is not on this PC yet.
+- Not the planned model: the quota for Claude Haiku 5.5 in `us-west-2` is still 0 tokens for each minute. A quota request for 10,000,001 tokens for each minute is open since 28 November 2026. The API refuses a request at or below the AWS default of 10,000,000.
+- Failure: the first call from Python on this PC failed with "Using the login credential provider requires an additional dependency", because boto3 needs `botocore[crt]` to read an `aws login` session. I did not add that dependency. An AWS profile on this PC gets the credentials from the AWS CLI with `credential_process`, and the run used `AWS_PROFILE` with that profile.
+- Not done: a run with Claude Haiku 5.5, a run on the test houses, and the "rooms only" condition of decision 0021.
+
+![Left: a floor plan with the 329.6 m path of the longest model search and the 121.4 m path of nearest room first. Right: success, pass^k, and SPL of the four searchers](images/first-model-eval.png)
+
 ## 2026-11-28 Each task runs several times, and the table shows pass^k
 
 - New in `packages/evals`: `--trials N` runs each task N times for each searcher. The table has a new column `pass^k`, the share of tasks where each trial of a searcher is a success. Decision 0025 records the choices.

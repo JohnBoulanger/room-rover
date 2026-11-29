@@ -4,7 +4,7 @@ A small robot car for my home. It takes spoken commands, drives itself on a map 
 
 The AI agent is the centerpiece. I build it and measure it in simulation first. The car follows.
 
-Status: stage 2 is in progress. The first search agent runs on Strands Agents with a scripted model in the tests. No real model has run it yet, so no eval number with a model exists. Stage 1 is done. The house world can load a house, drive the car through it, and return what the car sees. An eval runner measures three search programs with no model on 597 tasks: the nearest-room-first program drives 4.4 times the path of a perfect searcher. ROS 2 and two simulators run on my PC. No hardware exists yet.
+Status: stage 2 is done, and stage 3 is next. The search agent runs on Strands Agents. In the first eval with a real model, on 28 November 2026, Claude Haiku 4.5 found the target in 90 of 90 trials: 30 tasks with 3 trials each. Its SPL was 0.505, and the nearest-room-first program got 0.312. The 90 trials cost US$1.54. Stage 1 is done. The house world can load a house, drive the car through it, and return what the car sees. An eval runner measures three search programs with no model on 597 tasks: the nearest-room-first program drives 4.4 times the path of a perfect searcher. ROS 2 and two simulators run on my PC. No hardware exists yet.
 
 ![A camera view inside a simulated house: a dining table with chairs, a refrigerator, and a waste bin](docs/images/ai2thor-first-frame.png)
 
