@@ -45,6 +45,7 @@ def drive_look_and_report(place: str, thing: str) -> list[Turn]:
     return [
         [ToolCall("go_to", {"place": place})],
         [LOOK],
+        [LOOK],
         [ToolCall("report_found", {"name": thing})],
     ]
 
@@ -65,7 +66,7 @@ def test_the_grader_calls_a_report_of_the_target_that_a_look_returned_a_success(
     assert outcome is Outcome.SUCCESS
     assert search.stop is Stop.FOUND
     assert search.found == Detection("RemoteControl", REMOTE.position)
-    assert cost_usd == pytest.approx(3 * (1000 * 0.10 + 100 * 0.50) / 1_000_000)
+    assert cost_usd == pytest.approx(4 * (1000 * 0.10 + 100 * 0.50) / 1_000_000)
 
 
 def test_the_grader_calls_a_report_of_another_thing_a_false_find() -> None:
@@ -113,11 +114,11 @@ def test_the_summary_gives_the_model_use_and_zero_for_the_baselines() -> None:
     assert [summary.mean_model_calls for summary in baselines] == [0.0, 0.0, 0.0]
     assert model.searcher == MODEL_AGENT
     assert (model.mean_model_calls, model.mean_input_tokens, model.mean_output_tokens) == (
-        3,
-        3000,
-        300,
+        4,
+        4000,
+        400,
     )
-    assert model.mean_cost_usd == pytest.approx(0.00045)
+    assert model.mean_cost_usd == pytest.approx(0.0006)
     assert model.success_rate == 1.0
 
 

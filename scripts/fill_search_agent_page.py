@@ -23,6 +23,7 @@ SCRIPT = (
     (ToolCall("look_around", {}),),
     (ToolCall("go_to", {"place": "CounterTop_1"}),),
     (ToolCall("look_around", {}),),
+    (ToolCall("look_around", {}),),
     (ToolCall("report_found", {"name": "CoffeeMachine_1"}),),
 )
 

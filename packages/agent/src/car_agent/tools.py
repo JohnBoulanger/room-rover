@@ -1,3 +1,4 @@
+from collections import Counter
 from dataclasses import dataclass
 
 from car_core import Car, Detection, House, NavStatus, Point2D, Pose2D
@@ -8,10 +9,14 @@ from car_agent.prompt import room_points, where_the_car_is
 
 NAV_TIMEOUT_S = 600.0
 ENDED = "Recorded. The search has ended."
+LOOKS_TO_REPORT = 2
 
 _DRIVE_TEXT = {
     NavStatus.ARRIVED: "Arrived at {place}.",
-    NavStatus.BLOCKED: "The car cannot reach {place}: no free path goes there.",
+    NavStatus.BLOCKED: (
+        "The car could not reach {place}. Something blocks the way, and it can be gone on a "
+        "second try."
+    ),
     NavStatus.TIMED_OUT: "The car did not reach {place} in time and stopped on the way.",
 }
 
@@ -35,7 +40,7 @@ class SearchTools:
         self._house = house
         self._names = names
         self._rooms = room_points(house)
-        self._seen: set[Detection] = set()
+        self._looks: Counter[Detection] = Counter()
         self.outcome: Outcome = None
 
     def _check_searching(self) -> None:
@@ -85,7 +90,7 @@ class SearchTools:
         """
         self._check_searching()
         detections = self._car.look_around()
-        self._seen.update(detections)
+        self._looks.update(set(detections))
         seen = [self._names.name(detection.kind, detection.position) for detection in detections]
         if not seen:
             return "The car sees nothing here."
@@ -96,15 +101,23 @@ class SearchTools:
     def report_found(self, name: str) -> str:
         """Report that the car found the object, and end the search.
 
-        Call it as soon as a look returns the object. Report only a thing that a look returned.
+        A look can miss a thing or show a thing that is not there. So call it only when two looks
+        returned the object.
 
         Args:
             name: The name of the thing as the look gave it, such as Laptop_1.
         """
         self._check_searching()
         thing = self._names.thing(name)
-        if thing is None or thing not in self._seen:
+        if thing is None or thing not in self._looks:
             msg = f"No look returned {name!r}. Report only a thing that a look returned."
+            raise ValueError(msg)
+        if self._looks[thing] < LOOKS_TO_REPORT:
+            msg = (
+                f"Only one look returned {self._names.name(thing.kind, thing.position)}. A look "
+                "can show a thing that is not there. Look again, and report it only when a second "
+                "look also returns it."
+            )
             raise ValueError(msg)
         self.outcome = Found(thing)
         return ENDED

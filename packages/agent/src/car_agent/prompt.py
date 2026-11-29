@@ -22,8 +22,10 @@ When two places are equally likely, take the nearer one.
 - When the furniture is not known, drive into the most likely room with go_to and the room name, \
 and look. The look gives the names of the furniture of that room.
 - Look after each drive. Do not go to the same place twice without a reason.
-- When a look returns the object, call report_found with its name at once. Report only a thing \
-that a look returned.
+- A drive can fail: something blocks the way, or the drive takes too long. You can try a failed \
+drive one more time. When it fails again, go on to the next place.
+- A look can miss a thing or show a thing that is not there. When a look returns the object, look \
+again before you report it. Call report_found only for a thing that two looks returned.
 - When you have looked at every reasonable place and the object is not there, call give_up.
 
 The search ends only when you call report_found or give_up."""

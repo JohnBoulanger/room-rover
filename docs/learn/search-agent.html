@@ -214,7 +214,7 @@
     <p>The model has no memory. Each time, the harness sends one request with the full conversation so far. The model answers with a request for a tool. The harness runs the tool and adds the result to the conversation. Then it sends the next request. This cycle is the <b>agent loop</b>.</p>
     <p>Three rules shape the design. Each one moves a fact that must be exact out of the model and into code.</p>
     <p><b>The model speaks in names.</b> The model never writes a coordinate. Code gives each place a name such as <code>Sofa_1</code> and keeps the position behind the name.</p>
-    <p><b>The model can report only what the car saw, and it never sees its grade.</b> The end tool accepts only a thing that a look returned. It gives the same reply to a correct report and to a wrong one. If the model saw its grade, it could report again until it got a success.</p>
+    <p><b>The model can report only what the car saw, and it never sees its grade.</b> The end tool accepts only a thing that two looks returned, because a look can show a thing that is not there. It gives the same reply to a correct report and to a wrong one. If the model saw its grade, it could report again until it got a success.</p>
     <p><b>Code stops the search.</b> A search ends when the model calls an end tool, or when code counts 60 turns or 400,000 tokens. The prompt does not name these limits.</p>
   </section>
 
@@ -297,7 +297,7 @@
           <path class="head" d="M330 374 l8 -4 v8 z"></path>
           <text x="582" y="368" text-anchor="end">10 toolResult: "Arrived at CounterTop_1. The car is at (6.38, 10.12) in Kitchen_1."</text>
           <path class="band" d="M8 384 H782"></path>
-          <text class="phase" x="8" y="398">TURN: LOOK</text>
+          <text class="phase" x="8" y="398">TURN: LOOK, TWO TIMES</text>
           <path class="call" d="M330 426 H454"></path>
           <path class="head" d="M460 426 l-8 -4 v8 z"></path>
           <text x="338" y="420">11 request again, with the two new messages</text>
@@ -326,7 +326,7 @@
           <text x="452" y="628" text-anchor="end">18 toolUse: report_found(name="CoffeeMachine_1")</text>
           <path class="call" d="M330 660 H584"></path>
           <path class="head" d="M590 660 l-8 -4 v8 z"></path>
-          <text x="338" y="654">19 runs report_found: a look returned that name. Stores Found.</text>
+          <text x="338" y="654">19 runs report_found: two looks returned that name. Stores Found.</text>
           <path class="back" d="M590 686 H336"></path>
           <path class="head" d="M330 686 l8 -4 v8 z"></path>
           <text x="582" y="680" text-anchor="end">20 toolResult: "Recorded. The search has ended."</text>
@@ -387,7 +387,7 @@
           <tr><th>8</th><td>The tool calls <code>go_to</code> on the car object, with the position and a time limit.</td></tr>
           <tr><th>9</th><td>The house world finds the shortest path, moves the car, and advances its clock.</td></tr>
           <tr><th>10</th><td>The tool writes the result as text, and Strands adds it to the messages.</td></tr>
-          <tr class="phase"><th colspan="2">Turn: look</th></tr>
+          <tr class="phase"><th colspan="2">Turn: look, two times</th></tr>
           <tr><th>11</th><td>Strands sends a full new request, because the model has no memory.</td></tr>
           <tr><th>12</th><td>The model asks for <code>look_around</code>.</td></tr>
           <tr><th>13</th><td>Strands runs our <code>look_around</code>.</td></tr>
@@ -397,7 +397,7 @@
           <tr class="phase"><th colspan="2">Turn: report</th></tr>
           <tr><th>17</th><td>Strands sends the next request, now with the names from the look.</td></tr>
           <tr><th>18</th><td>The model finds <code>CoffeeMachine_1</code> in the list and reports it.</td></tr>
-          <tr><th>19</th><td>The tool accepts the name, because a look returned it, and stores the outcome.</td></tr>
+          <tr><th>19</th><td>The tool accepts the name, because two looks returned it, and stores the outcome.</td></tr>
           <tr><th>20</th><td>The tool returns the same text for a correct and a wrong report.</td></tr>
           <tr><th>21</th><td>Our hook finds the outcome and ends the loop before the next request.</td></tr>
           <tr class="phase"><th colspan="2">Grade</th></tr>
@@ -415,7 +415,7 @@
     <h2 id="flow-notes-title">Three things that the picture shows</h2>
     <p><b>The system prompt and the first message are two texts.</b> The system prompt is fixed: how the car works and how to search. The first message is new for each search: the target, the car position, and the rooms. Step 5 sends both, with the tool list and all messages so far.</p>
     <p><b>The port decides which car runs.</b> The port <code>Car</code> is a list of three methods: <code>go_to</code>, <code>pose</code>, and <code>look_around</code>. In step 2 the caller gives <code>search()</code> a house world, so step 8 drives the house world. Later the caller gives it the real car, and no line of the agent changes.</p>
-    <p><b>The report and the grade are two steps.</b> In step 19 the tool checks only that a look returned the name. In step 24, after the search, the grader checks that the thing is the target. The model never gets the result of step 24.</p>
+    <p><b>The report and the grade are two steps.</b> In step 19 the tool checks only that two looks returned the name. In step 24, after the search, the grader checks that the thing is the target. The model never gets the result of step 24.</p>
   </section>
 
   <section class="section" data-lecture="under-the-hood" aria-labelledby="hood-title">
@@ -480,7 +480,7 @@ while True:
 
   <section class="section" data-lecture="examples" aria-labelledby="examples-title">
     <h2 id="examples-title">Example: one search, message by message</h2>
-    <p>This is a real run from 23 November 2026 with the scripted model. The house is house 2 of the sample file. The car starts at the bed in <code>Bedroom_1</code> and must find the coffee machine. The script drives to the dining table, looks, drives to the counter top, looks, and reports.</p>
+    <p>This is a real run from 28 November 2026 with the scripted model. The house is house 2 of the sample file. The car starts at the bed in <code>Bedroom_1</code> and must find the coffee machine. The script drives to the dining table, looks, drives to the counter top, looks two times, and reports.</p>
     <p>Push the button to send one request after the other. Watch the list of messages grow. The marked messages are new in this step.</p>
     <div class="controls">
       <button class="primary" id="trace-next" type="button">Send request 1</button>
@@ -494,7 +494,7 @@ while True:
         <tbody id="trace-result"></tbody>
       </table>
     </div>
-    <p>The first look returned 19 things and no coffee machine. The second look returned 26 things, and one of them is <code>CoffeeMachine_1</code>. The grader calls the report a success. The model never gets that verdict.</p>
+    <p>The first look returned 19 things and no coffee machine. The second and the third look returned 26 things, and one of them is <code>CoffeeMachine_1</code>. The grader calls the report a success. The model never gets that verdict.</p>
   </section>
 
   <section class="section" data-lecture="hands-on" aria-labelledby="try-title">
@@ -511,6 +511,7 @@ house = list(read_houses(Path("packages/sim/tests/data/procthor_sample.jsonl")))
 script = [
     [ToolCall("go_to", {"place": "CounterTop_1"})],
     [ToolCall("look_around", {})],
+    [ToolCall("look_around", {})],
     [ToolCall("report_found", {"name": "CoffeeMachine_1"})],
 ]
 car = HouseWorld(house, Point2D(9.375, 6.625))
@@ -522,10 +523,10 @@ for message in result.transcript:
     <p>For each task, first write down what you expect. Then change the script and run it.</p>
     <ol class="tasks">
       <li>Change the report to <code>Kettle_1</code>, which the car also saw. What is <code>stop</code>, and what would the grader say?</li>
-      <li>Change the report to <code>Fridge_1</code>, which no look returned, and add a fourth turn that calls <code>give_up</code>. Read the error text in the transcript.</li>
+      <li>Change the report to <code>Bed_2</code>, which no look returned, and add a fifth turn that calls <code>give_up</code>. Read the error text in the transcript.</li>
       <li>Give <code>search()</code> the argument <code>limits={"turns": 2}</code>. Which stop value do you get?</li>
     </ol>
-    <p class="note">Answers from a run on 23 November 2026. Task 1: <code>found</code>, and the grader says false find. Task 2: "No look returned 'Fridge_1'", then <code>gave_up</code>. Task 3: <code>turn_limit</code> after 2 model calls.</p>
+    <p class="note">Answers from a run on 28 November 2026. Task 1: <code>found</code>, and the grader says false find. Task 2: "No look returned 'Bed_2'", then <code>gave_up</code>. Task 3: <code>turn_limit</code> after 2 model calls.</p>
   </section>
 
   <section class="section" data-lecture="limits" aria-labelledby="limits-title">
@@ -548,7 +549,7 @@ for message in result.transcript:
 </main>
 
 <script>
-  const TRACE = /*fill:trace*/{"messages": [{"role": "user", "label": "message 1 · user · the first message", "text": "Find: CoffeeMachine\n\nThe car is at (9.38, 6.62) in Bedroom_1.\n\nRooms and furniture, with positions in metres (x, y):\nKitchen_1\n  DiningTable_1 (5.85, 6.75)\n  Chair_1 (4.96, 6.75)\n  Chair_2 (6.75, 6.75)\n  Chair_3 (6.20, 7.34)\n  Chair_4 (5.53, 7.34)\n  CounterTop_1 (6.37, 10.03)\n  Fridge_1 (8.24, 4.68)\n  ShelvingUnit_1 (5.94, 4.42)\n  GarbageCan_1 (8.35, 7.61)\nLivingRoom_1\n  TVStand_1 (1.06, 10.21)\n  Sofa_1 (1.06, 7.14)\n  DiningTable_2 (3.00, 5.23)\n  Chair_5 (3.00, 4.64)\n  GarbageCan_2 (3.22, 10.52)\nLivingRoom_2\n  DiningTable_3 (3.88, 2.66)\n  GarbageCan_3 (0.23, 4.03)\n  TVStand_2 (2.39, 4.07)\nBathroom_1\n  Toilet_1 (8.25, 2.59)\n  Sink_1 (7.41, 3.88)\n  GarbageCan_4 (7.14, 2.30)\nBedroom_1\n  Bed_1 (9.43, 6.52)\n  Dresser_1 (8.76, 7.94)\n  TVStand_3 (11.54, 8.34)\nBedroom_2\n  Bed_2 (16.29, 5.48)\n  Dresser_2 (13.11, 5.14)\n  Desk_1 (14.88, 8.25)\n  Chair_6 (16.76, 8.28)\n  Box_1 (14.83, 4.40)\nBedroom_3\n  Bed_3 (11.74, 2.88)\n  Dresser_3 (9.18, 4.02)\n  Desk_2 (9.70, 2.36)\n\nDoors:\nBathroom_1 - LivingRoom_2\nLivingRoom_1 - LivingRoom_2\nBedroom_1 - Bedroom_2\nBedroom_3 - Bedroom_1\nKitchen_1 - Bedroom_1\nKitchen_1 - LivingRoom_1"}, {"role": "assistant", "label": "message 2 · assistant · tool call", "text": "go_to({\"place\": \"DiningTable_1\"})"}, {"role": "user", "label": "message 3 · user · tool result (success)", "text": "Arrived at DiningTable_1. The car is at (5.88, 6.88) in Kitchen_1. The drive took 19 s."}, {"role": "assistant", "label": "message 4 · assistant · tool call", "text": "look_around({})"}, {"role": "user", "label": "message 5 · user · tool result (success)", "text": "The car sees 19 things: DiningTable_1, Ladle_1, Vase_1, CellPhone_1, Microwave_1, Cup_1, Kettle_1, Plate_1, ButterKnife_1, Chair_1, Chair_2, Chair_3, Chair_4, CounterTop_1, Fridge_1, ShelvingUnit_1, GarbageCan_1, Safe_1, Television_1."}, {"role": "assistant", "label": "message 6 · assistant · tool call", "text": "go_to({\"place\": \"CounterTop_1\"})"}, {"role": "user", "label": "message 7 · user · tool result (success)", "text": "Arrived at CounterTop_1. The car is at (6.38, 10.12) in Kitchen_1. The drive took 12 s."}, {"role": "assistant", "label": "message 8 · assistant · tool call", "text": "look_around({})"}, {"role": "user", "label": "message 9 · user · tool result (success)", "text": "The car sees 26 things: DiningTable_1, Chair_1, Chair_2, Chair_3, Chair_4, CounterTop_1, SoapBottle_1, Pencil_1, Bread_1, Bread_2, Knife_1, SaltShaker_1, Kettle_2, CoffeeMachine_1, WineBottle_1, PepperShaker_1, CreditCard_1, Toaster_1, Egg_1, Potato_1, Potato_2, Fridge_1, ShelvingUnit_1, GarbageCan_1, Safe_1, Television_1."}, {"role": "assistant", "label": "message 10 · assistant · tool call", "text": "report_found({\"name\": \"CoffeeMachine_1\"})"}, {"role": "user", "label": "message 11 · user · tool result (success)", "text": "Recorded. The search has ended."}, {"role": "assistant", "label": "message 12 · assistant · text from the harness", "text": "The harness ended the search after an end tool."}], "result": [["stop", "found"], ["found", "CoffeeMachine at (5.22, 10.35)"], ["model_calls", "5"], ["input_tokens", "5000 (not real: 1,000 for each scripted call)"], ["output_tokens", "500 (not real: 100 for each scripted call)"], ["messages in the transcript", "12"], ["path of the car", "9.2 m"], ["simulated time", "43.4 s"], ["verdict of the grader", "success"]]}/*/fill:trace*/;
+  const TRACE = /*fill:trace*/{"messages": [{"role": "user", "label": "message 1 · user · the first message", "text": "Find: CoffeeMachine\n\nThe car is at (9.38, 6.62) in Bedroom_1.\n\nRooms and furniture, with positions in metres (x, y):\nKitchen_1\n  DiningTable_1 (5.85, 6.75)\n  Chair_1 (4.96, 6.75)\n  Chair_2 (6.75, 6.75)\n  Chair_3 (6.20, 7.34)\n  Chair_4 (5.53, 7.34)\n  CounterTop_1 (6.37, 10.03)\n  Fridge_1 (8.24, 4.68)\n  ShelvingUnit_1 (5.94, 4.42)\n  GarbageCan_1 (8.35, 7.61)\nLivingRoom_1\n  TVStand_1 (1.06, 10.21)\n  Sofa_1 (1.06, 7.14)\n  DiningTable_2 (3.00, 5.23)\n  Chair_5 (3.00, 4.64)\n  GarbageCan_2 (3.22, 10.52)\nLivingRoom_2\n  DiningTable_3 (3.88, 2.66)\n  GarbageCan_3 (0.23, 4.03)\n  TVStand_2 (2.39, 4.07)\nBathroom_1\n  Toilet_1 (8.25, 2.59)\n  Sink_1 (7.41, 3.88)\n  GarbageCan_4 (7.14, 2.30)\nBedroom_1\n  Bed_1 (9.43, 6.52)\n  Dresser_1 (8.76, 7.94)\n  TVStand_3 (11.54, 8.34)\nBedroom_2\n  Bed_2 (16.29, 5.48)\n  Dresser_2 (13.11, 5.14)\n  Desk_1 (14.88, 8.25)\n  Chair_6 (16.76, 8.28)\n  Box_1 (14.83, 4.40)\nBedroom_3\n  Bed_3 (11.74, 2.88)\n  Dresser_3 (9.18, 4.02)\n  Desk_2 (9.70, 2.36)\n\nDoors:\nBathroom_1 - LivingRoom_2\nLivingRoom_1 - LivingRoom_2\nBedroom_1 - Bedroom_2\nBedroom_3 - Bedroom_1\nKitchen_1 - Bedroom_1\nKitchen_1 - LivingRoom_1"}, {"role": "assistant", "label": "message 2 · assistant · tool call", "text": "go_to({\"place\": \"DiningTable_1\"})"}, {"role": "user", "label": "message 3 · user · tool result (success)", "text": "Arrived at DiningTable_1. The car is at (5.88, 6.88) in Kitchen_1. The drive took 19 s."}, {"role": "assistant", "label": "message 4 · assistant · tool call", "text": "look_around({})"}, {"role": "user", "label": "message 5 · user · tool result (success)", "text": "The car sees 19 things: DiningTable_1, Ladle_1, Vase_1, CellPhone_1, Microwave_1, Cup_1, Kettle_1, Plate_1, ButterKnife_1, Chair_1, Chair_2, Chair_3, Chair_4, CounterTop_1, Fridge_1, ShelvingUnit_1, GarbageCan_1, Safe_1, Television_1."}, {"role": "assistant", "label": "message 6 · assistant · tool call", "text": "go_to({\"place\": \"CounterTop_1\"})"}, {"role": "user", "label": "message 7 · user · tool result (success)", "text": "Arrived at CounterTop_1. The car is at (6.38, 10.12) in Kitchen_1. The drive took 12 s."}, {"role": "assistant", "label": "message 8 · assistant · tool call", "text": "look_around({})"}, {"role": "user", "label": "message 9 · user · tool result (success)", "text": "The car sees 26 things: DiningTable_1, Chair_1, Chair_2, Chair_3, Chair_4, CounterTop_1, SoapBottle_1, Pencil_1, Bread_1, Bread_2, Knife_1, SaltShaker_1, Kettle_2, CoffeeMachine_1, WineBottle_1, PepperShaker_1, CreditCard_1, Toaster_1, Egg_1, Potato_1, Potato_2, Fridge_1, ShelvingUnit_1, GarbageCan_1, Safe_1, Television_1."}, {"role": "assistant", "label": "message 10 · assistant · tool call", "text": "look_around({})"}, {"role": "user", "label": "message 11 · user · tool result (success)", "text": "The car sees 26 things: DiningTable_1, Chair_1, Chair_2, Chair_3, Chair_4, CounterTop_1, SoapBottle_1, Pencil_1, Bread_1, Bread_2, Knife_1, SaltShaker_1, Kettle_2, CoffeeMachine_1, WineBottle_1, PepperShaker_1, CreditCard_1, Toaster_1, Egg_1, Potato_1, Potato_2, Fridge_1, ShelvingUnit_1, GarbageCan_1, Safe_1, Television_1."}, {"role": "assistant", "label": "message 12 · assistant · tool call", "text": "report_found({\"name\": \"CoffeeMachine_1\"})"}, {"role": "user", "label": "message 13 · user · tool result (success)", "text": "Recorded. The search has ended."}, {"role": "assistant", "label": "message 14 · assistant · text from the harness", "text": "The harness ended the search after an end tool."}], "result": [["stop", "found"], ["found", "CoffeeMachine at (5.22, 10.35)"], ["model_calls", "6"], ["input_tokens", "6000 (not real: 1,000 for each scripted call)"], ["output_tokens", "600 (not real: 100 for each scripted call)"], ["messages in the transcript", "14"], ["path of the car", "9.2 m"], ["simulated time", "49.7 s"], ["verdict of the grader", "success"]]}/*/fill:trace*/;
 
   const WORDS = [
     ["Harness", "The program around a model: it sends the requests, runs the tools, and stops the run."],

@@ -132,15 +132,17 @@ class OrderCar:
 
 
 def test_a_search_drives_looks_and_reports_the_target() -> None:
-    result, model = run([[go_to("CounterTop_1")], [LOOK], [report_found("coffeemachine_1 ")]])
+    result, model = run(
+        [[go_to("CounterTop_1")], [LOOK], [LOOK], [report_found("coffeemachine_1 ")]]
+    )
 
     assert result.found == coffee_machine()
     assert result.stop is Stop.FOUND
     assert result.error is None
-    assert result.model_calls == len(model.requests) == 3
-    assert (result.input_tokens, result.output_tokens) == (3000, 300)
+    assert result.model_calls == len(model.requests) == 4
+    assert (result.input_tokens, result.output_tokens) == (4000, 400)
     assert (result.cache_read_tokens, result.cache_write_tokens) == (0, 0)
-    assert result.model_latency_s == pytest.approx(0.003)
+    assert result.model_latency_s == pytest.approx(0.004)
     assert result_texts(result.transcript)[-1] == ("success", "Recorded. The search has ended.")
     last = result.transcript[-1]
     assert last["role"] == "assistant"
@@ -208,7 +210,7 @@ def test_on_message_gets_each_message_of_the_transcript_while_the_search_runs() 
         world,
         known_map(),
         "CoffeeMachine",
-        ScriptedModel([[go_to("CounterTop_1")], [LOOK], [report_found("CoffeeMachine_1")]]),
+        ScriptedModel([[go_to("CounterTop_1")], [LOOK], [LOOK], [report_found("CoffeeMachine_1")]]),
         on_message=collect,
     )
 
@@ -220,8 +222,10 @@ def test_on_message_gets_each_message_of_the_transcript_while_the_search_runs() 
         ("assistant", 0),
         ("user", 1),
         ("assistant", 1),
-        ("user", 1),
-        ("assistant", 1),
+        ("user", 2),
+        ("assistant", 2),
+        ("user", 2),
+        ("assistant", 2),
     ]
 
 
@@ -255,6 +259,7 @@ def test_a_tool_call_after_the_report_is_refused_and_the_report_stays(late_call:
     turns: list[Turn] = [
         [go_to("CounterTop_1")],
         [LOOK],
+        [LOOK],
         [report_found("CoffeeMachine_1"), late_call],
     ]
 
@@ -262,10 +267,10 @@ def test_a_tool_call_after_the_report_is_refused_and_the_report_stays(late_call:
 
     assert result.stop is Stop.FOUND
     assert result.found == coffee_machine()
-    assert len(model.requests) == 3
+    assert len(model.requests) == 4
     assert result_texts(result.transcript)[-1] == ("error", "Error: The search has ended.")
     assert world.pose() == COUNTER_STOP
-    assert len(world.look_steps) == 1
+    assert len(world.look_steps) == 2
 
 
 def test_a_report_of_a_thing_that_no_look_returned_is_refused() -> None:
@@ -281,6 +286,33 @@ def test_a_report_of_a_thing_that_no_look_returned_is_refused() -> None:
     ]
     assert result.found is None
     assert result.stop is Stop.NO_REPORT
+
+
+def test_a_report_of_a_thing_that_one_look_returned_is_refused_and_a_second_look_confirms_it() -> (
+    None
+):
+    world = HouseWorld(full_house(), START)
+    script: list[Turn] = [
+        [go_to("CounterTop_1")],
+        [LOOK],
+        [report_found("CoffeeMachine_1")],
+        [LOOK],
+        [report_found("CoffeeMachine_1")],
+    ]
+
+    result, _ = run(script, world)
+
+    refusal = result_texts(result.transcript)[2]
+    assert refusal == (
+        "error",
+        (
+            "Error: Only one look returned CoffeeMachine_1. A look can show a thing that is not "
+            "there. Look again, and report it only when a second look also returns it."
+        ),
+    )
+    assert result.found == coffee_machine()
+    assert result.stop is Stop.FOUND
+    assert len(world.look_steps) == 2
 
 
 def test_a_report_of_another_kind_at_a_position_that_a_look_returned_is_refused() -> None:
@@ -315,7 +347,13 @@ def test_an_unknown_place_lists_the_known_places_and_the_car_stays() -> None:
 @pytest.mark.parametrize(
     ("status", "text"),
     [
-        (NavStatus.BLOCKED, "The car cannot reach Bed_1: no free path goes there."),
+        (
+            NavStatus.BLOCKED,
+            (
+                "The car could not reach Bed_1. Something blocks the way, and it can be gone on a "
+                "second try."
+            ),
+        ),
         (NavStatus.TIMED_OUT, "The car did not reach Bed_1 in time and stopped on the way."),
     ],
 )
@@ -351,6 +389,7 @@ def test_with_rooms_only_the_car_drives_into_a_room_and_then_to_furniture_that_a
         [LOOK],
         [go_to("CounterTop_1")],
         [LOOK],
+        [LOOK],
         [report_found("CoffeeMachine_1")],
     ]
 
@@ -372,7 +411,7 @@ def test_with_rooms_only_the_car_drives_into_a_room_and_then_to_furniture_that_a
 def test_a_look_counts_one_thing_in_the_singular() -> None:
     car = StuckCar(NavStatus.ARRIVED, (Detection("Mug", Point2D(1.0, 1.0)),))
 
-    result, _ = run([[LOOK], [report_found("Mug_1")]], car)
+    result, _ = run([[LOOK], [LOOK], [report_found("Mug_1")]], car)
 
     assert result_texts(result.transcript)[0] == ("success", "The car sees 1 thing: Mug_1.")
     assert result.found == Detection("Mug", Point2D(1.0, 1.0))
