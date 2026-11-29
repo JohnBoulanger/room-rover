@@ -172,6 +172,10 @@ sequence = [
 help = "Fill the search agent lesson from the agent code and from one scripted search."
 cmd = "python scripts/fill_search_agent_page.py"
 
+[tool.poe.tasks.sweep]
+help = "Replay the ratings of a --design rated run with other K and FLOOR values. Give the house file and the --out file."
+cmd = "python scripts/sweep_rated_planner.py"
+
 [tool.poe.tasks.check-python]
 help = "Run all Python checks. Stop at the first failure."
 sequence = [
