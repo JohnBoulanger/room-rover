@@ -95,22 +95,19 @@ def _check_places(  # noqa: PLR0913
     ratings: Mapping[str, int],
     *,
     seen: Sequence[Detection],
+    checked: set[Detection],
     floor: float,
     k_m: float,
 ) -> Detection | None:
-    unchecked = dict(places)
     while (target := _target_in(seen, target_kind)) is None:
         here = _here(car)
-        unchecked = {
-            name: thing
-            for name, thing in unchecked.items()
-            if thing not in seen or here.distance_to(thing.position) > CLOSE_LOOK_M
-        }
-        positions = {name: thing.position for name, thing in unchecked.items()}
+        checked.update(thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M)
+        positions = {name: thing.position for name, thing in places.items() if thing not in checked}
         place = next_place(positions, ratings, here, floor=floor, k_m=k_m)
         if place is None:
             return None
-        seen = _drive_and_look(car, unchecked.pop(place).position)
+        checked.add(places[place])
+        seen = _drive_and_look(car, places[place].position)
     return target
 
 
@@ -122,9 +119,12 @@ def _check_rooms(  # noqa: PLR0913
     ratings: Mapping[str, int],
     *,
     seen: Sequence[Detection],
+    checked: set[Detection],
     floor: float,
     k_m: float,
 ) -> Detection | None:
+    here = _here(car)
+    checked.update(thing for thing in seen if here.distance_to(thing.position) <= CLOSE_LOOK_M)
     target = _target_in(seen, target_kind)
     unvisited = room_points(house)
     while target is None:
@@ -139,7 +139,9 @@ def _check_rooms(  # noqa: PLR0913
             for thing in seen
             if thing.kind in FURNITURE_KINDS and house.room_at(thing.position) == room
         }
-        target = _check_places(car, target_kind, furniture, {}, seen=seen, floor=floor, k_m=k_m)
+        target = _check_places(
+            car, target_kind, furniture, {}, seen=seen, checked=checked, floor=floor, k_m=k_m
+        )
     return target
 
 
@@ -168,13 +170,29 @@ def rated_search(  # noqa: PLR0913
     found = None
     if rating.ratings is not None:
         seen = car.look_around()
+        checked: set[Detection] = set()
         if furniture:
             found = _check_places(
-                car, target_kind, furniture, rating.ratings, seen=seen, floor=floor, k_m=k_m
+                car,
+                target_kind,
+                furniture,
+                rating.ratings,
+                seen=seen,
+                checked=checked,
+                floor=floor,
+                k_m=k_m,
             )
         else:
             found = _check_rooms(
-                car, house, target_kind, names, rating.ratings, seen=seen, floor=floor, k_m=k_m
+                car,
+                house,
+                target_kind,
+                names,
+                rating.ratings,
+                seen=seen,
+                checked=checked,
+                floor=floor,
+                k_m=k_m,
             )
         stop = Stop.GAVE_UP if found is None else Stop.FOUND
     return search_result(agent, found, stop, error)

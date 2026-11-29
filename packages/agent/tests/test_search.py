@@ -672,6 +672,30 @@ def test_with_rooms_only_a_rated_search_visits_each_room_and_only_its_furniture(
     assert len(world.goals) == len(set(world.goals))
 
 
+def test_with_rooms_only_a_rated_search_skips_furniture_that_an_earlier_look_saw_up_close() -> None:
+    house = next(iter(read_houses(SAMPLE_FILE)))
+    start = Point2D(0.125, 0.125)
+    near_start = [
+        item.position
+        for item in house.items
+        if item.holder_id is None
+        and item.kind in FURNITURE_KINDS
+        and start.distance_to(item.position) <= 1.5
+    ]
+    world = GoalRecorder(house, start)
+
+    result = rated_search(
+        world,
+        House(house.rooms, house.openings, ()),
+        "Spaceship",
+        ScriptedModel([[give_ratings({})]]),
+    )
+
+    assert near_start
+    assert result.stop is Stop.GAVE_UP
+    assert not set(near_start) & set(world.goals)
+
+
 def test_with_rooms_only_a_rated_search_visits_furniture_only_in_the_room_where_it_stands() -> None:
     bed_2 = next(item for item in known_map().items if item.kind == "Bed" and item.position.x > 16)
     car = CountingCar(NavStatus.ARRIVED, (Detection("Bed", bed_2.position),))
