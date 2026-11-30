@@ -1,5 +1,7 @@
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Set as AbstractSet
+from dataclasses import dataclass
 from statistics import fmean
 
 from car_core import (
@@ -26,14 +28,46 @@ MIN_FRONTIER_CELLS = 2
 STRAIGHT: tuple[Cell, ...] = ((1, 0), (-1, 0), (0, 1), (0, -1))
 AROUND: tuple[Cell, ...] = (*STRAIGHT, (1, 1), (1, -1), (-1, 1), (-1, -1))
 
+type Wall = tuple[Cell, Cell]
+
 
 def _next_to(cell: Cell, step: Cell) -> Cell:
     return (cell[0] + step[0], cell[1] + step[1])
 
 
-def scan(grid: NavGrid, eye: Point2D, scan_range: Metres = SCAN_RANGE_M) -> set[Cell]:
+def wall_between(cell: Cell, neighbour: Cell) -> Wall:
+    return (cell, neighbour) if cell <= neighbour else (neighbour, cell)
+
+
+@dataclass(frozen=True, slots=True)
+class Scan:
+    cells: frozenset[Cell]
+    walls: frozenset[Wall]
+
+
+@dataclass(frozen=True, slots=True)
+class MapScan:
+    trail_index: int
+    cells: tuple[Cell, ...]
+    walls: tuple[Wall, ...]
+
+
+def _walls_hit(grid: NavGrid, cell: Cell, there: Cell) -> set[Wall]:
+    if there[0] == cell[0] or there[1] == cell[1]:
+        return {wall_between(cell, there)}
+    hit: set[Wall] = set()
+    for corner in ((there[0], cell[1]), (cell[0], there[1])):
+        if grid.can_pass(cell, corner):
+            hit.add(wall_between(corner, there))
+        else:
+            hit.add(wall_between(cell, corner))
+    return hit
+
+
+def scan(grid: NavGrid, eye: Point2D, scan_range: Metres = SCAN_RANGE_M) -> Scan:
     start = grid.cell_of(eye)
     seen = {start}
+    walls: set[Wall] = set()
     ray_step = grid.cell_size / 2
     for ray in range(RAYS):
         angle = 2 * math.pi * ray / RAYS
@@ -47,20 +81,21 @@ def scan(grid: NavGrid, eye: Point2D, scan_range: Metres = SCAN_RANGE_M) -> set[
                 continue
             passage = grid.passage(cell, there)
             if passage is None:
+                walls.update(_walls_hit(grid, cell, there))
                 break
             seen.update(passage)
             cell = there
-    return seen
+    return Scan(frozenset(seen), frozenset(walls))
 
 
-def frontier_groups(grid: NavGrid, seen: Iterable[Cell]) -> list[list[Cell]]:
+def frontier_groups(seen: Iterable[Cell], walls: Collection[Wall]) -> list[list[Cell]]:
     known = set(seen)
     edge = {
         cell
         for cell in known
         if any(
-            _next_to(cell, step) not in known and grid.can_pass(cell, _next_to(cell, step))
-            for step in STRAIGHT
+            neighbour not in known and wall_between(cell, neighbour) not in walls
+            for neighbour in (_next_to(cell, step) for step in STRAIGHT)
         )
     }
     groups: list[list[Cell]] = []
@@ -83,22 +118,33 @@ def frontier_groups(grid: NavGrid, seen: Iterable[Cell]) -> list[list[Cell]]:
     return groups
 
 
+def _middle_cell(grid: NavGrid, cells: Sequence[Cell]) -> Cell:
+    centres = [grid.centre(cell) for cell in cells]
+    middle = Point2D(fmean(point.x for point in centres), fmean(point.y for point in centres))
+    return min(cells, key=lambda cell: (grid.centre(cell).distance_to(middle), cell))
+
+
 class SeenMap:
-    def __init__(self, house: House, grid: NavGrid) -> None:
-        self._house = house
+    def __init__(self, grid: NavGrid) -> None:
         self._grid = grid
         self._seen: dict[Cell, str] = {}
+        self._walls: set[Wall] = set()
         self._areas: dict[str, str] = {}
 
     @property
     def cells(self) -> Mapping[Cell, str]:
         return self._seen
 
-    def add(self, cells: Iterable[Cell]) -> None:
+    @property
+    def walls(self) -> AbstractSet[Wall]:
+        return self._walls
+
+    def add(self, cells: Iterable[Cell], walls: Iterable[Wall]) -> None:
         for cell in cells:
             room = self._grid.room_of(cell)
             if room is not None and cell not in self._seen:
                 self._seen[cell] = self._areas.setdefault(room, f"area_{len(self._areas) + 1}")
+        self._walls.update(walls)
 
     def area_of_room(self, room_id: str) -> str | None:
         return self._areas.get(room_id)
@@ -107,27 +153,20 @@ class SeenMap:
         return next((room for room, area in self._areas.items() if area == area_id), None)
 
     def known_map(self) -> KnownMap:
+        cells_of_area: dict[str, list[Cell]] = {}
+        for cell, area_id in self._seen.items():
+            cells_of_area.setdefault(area_id, []).append(cell)
         areas = tuple(
-            Area(area_id, self._area_point(room_id)) for room_id, area_id in self._areas.items()
+            Area(area_id, self._grid.centre(_middle_cell(self._grid, cells_of_area[area_id])))
+            for area_id in self._areas.values()
         )
         frontiers = tuple(
-            self._frontier(group) for group in frontier_groups(self._grid, self._seen)
+            self._frontier(group) for group in frontier_groups(self._seen, self._walls)
         )
         return KnownMap(areas, frontiers)
 
-    def _area_point(self, room_id: str) -> Point2D:
-        room = next(room for room in self._house.rooms if room.id == room_id)
-        middle = room.inside_point()
-        area = self._areas[room_id]
-        cells = [cell for cell, cell_area in self._seen.items() if cell_area == area]
-        return self._grid.centre(
-            min(cells, key=lambda cell: (self._grid.centre(cell).distance_to(middle), cell))
-        )
-
     def _frontier(self, group: Sequence[Cell]) -> Frontier:
-        centres = [self._grid.centre(cell) for cell in group]
-        middle = Point2D(fmean(point.x for point in centres), fmean(point.y for point in centres))
-        cell = min(group, key=lambda cell: (self._grid.centre(cell).distance_to(middle), cell))
+        cell = _middle_cell(self._grid, group)
         return Frontier(
             self._grid.centre(cell), len(group) * self._grid.cell_size, self._seen[cell]
         )
@@ -140,8 +179,8 @@ class MappingWorld(HouseWorld):
             raise ValueError(msg)
         super().__init__(house, start)
         self._scan_range = scan_range
-        self.map = SeenMap(house, self._grid)
-        self.scans: list[tuple[int, tuple[Cell, ...]]] = []
+        self.map = SeenMap(self._grid)
+        self.scans: list[MapScan] = []
         self._scan()
 
     @property
@@ -214,13 +253,15 @@ class MappingWorld(HouseWorld):
 
     def _scan(self) -> None:
         eye = self._position
+        found = scan(self._grid, eye, self._scan_range)
         new = sorted(
-            scan(self._grid, eye, self._scan_range) - self.map.cells.keys(),
+            found.cells - self.map.cells.keys(),
             key=lambda cell: (self._grid.centre(cell).distance_to(eye), cell),
         )
-        if new:
-            self.map.add(new)
-            self.scans.append((len(self.trail) - 1, tuple(new)))
+        walls = sorted(found.walls - self.map.walls)
+        if new or walls:
+            self.map.add(new, walls)
+            self.scans.append(MapScan(len(self.trail) - 1, tuple(new), tuple(walls)))
 
 
 def _cells_between(start: Cell, end: Cell, previous: dict[Cell, Cell]) -> list[Cell]:

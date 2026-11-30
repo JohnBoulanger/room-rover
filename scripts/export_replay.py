@@ -21,6 +21,7 @@ from car_sim import (
     DEFAULT_SIGHT_RANGE,
     SCAN_RANGE_M,
     Cell,
+    MapScan,
     NavGrid,
     SeenMap,
     items_in_a_look,
@@ -38,6 +39,7 @@ CAR_AT = re.compile(rf"The car is at {POINT_TEXT}")
 NAMED_POINT = re.compile(rf"(?<!\w)(?P<name>\w+) {POINT_TEXT}")
 LINE_DECIMALS = 6
 LINE_TOLERANCE = 1e-6
+SCAN_FIELDS = 3
 ROW_TRIAL_KEYS = ("house_index", "start", "seed", "searcher", "repeat", "trail")
 TEXT_TOLERANCE_M = 0.0051
 END_TOOLS = frozenset({"report_found", "give_up"})
@@ -369,13 +371,38 @@ def cells_next_to(grid: NavGrid, start: Point2D, end: Point2D) -> list[Cell]:
     ]
 
 
-def row_scans(record: Record, house: House, grid: NavGrid) -> list[Record]:
-    seen = SeenMap(house, grid)
+def map_scans(record: Record) -> list[MapScan]:
+    def cell_of(cell: Sequence[int]) -> Cell:
+        return (int(cell[0]), int(cell[1]))
+
+    if any(len(entry) != SCAN_FIELDS for entry in record["scans"]):
+        msg = (
+            "a scan of this row has no walls, so the file is older than decision 0040; "
+            "run the eval again"
+        )
+        raise ReplayError(msg)
+    return [
+        MapScan(
+            int(index),
+            tuple(cell_of(cell) for cell in cells),
+            tuple((cell_of(wall[0]), cell_of(wall[1])) for wall in walls),
+        )
+        for index, cells, walls in record["scans"]
+    ]
+
+
+def row_scans(record: Record, grid: NavGrid) -> list[Record]:
+    seen = SeenMap(grid)
     scans: list[Record] = []
-    for index, cells in record["scans"]:
-        new = [(int(cell[0]), int(cell[1])) for cell in cells]
-        seen.add(new)
-        scans.append({"trail_index": index, "cells": [[*cell, seen.cells[cell]] for cell in new]})
+    for scan in map_scans(record):
+        seen.add(scan.cells, scan.walls)
+        if scan.cells:
+            scans.append(
+                {
+                    "trail_index": scan.trail_index,
+                    "cells": [[*cell, seen.cells[cell]] for cell in scan.cells],
+                }
+            )
     return scans
 
 
@@ -430,8 +457,8 @@ def seen_in_look(house: House, eye: Sequence[float]) -> list[Record]:
 
 def row_steps(record: Record, house: House) -> list[Record]:
     grid = NavGrid(house)
-    seen = SeenMap(house, grid)
-    scans = [(int(step), [(cell[0], cell[1]) for cell in cells]) for step, cells in record["scans"]]
+    seen = SeenMap(grid)
+    scans = map_scans(record)
     steps: list[Record] = []
     for number, (find, part) in enumerate(zip(record["finds"], find_parts(record), strict=True)):
         start = find["first_step"]
@@ -441,8 +468,9 @@ def row_steps(record: Record, house: House) -> list[Record]:
         upto = -1
         for step in part_steps:
             index = step.trail_index + start
-            while scans and scans[0][0] <= index:
-                seen.add(scans.pop(0)[1])
+            while scans and scans[0].trail_index <= index:
+                scan = scans.pop(0)
+                seen.add(scan.cells, scan.walls)
             upto = max([upto, *step.messages])
             known = seen.known_map()
             steps.append(
@@ -498,7 +526,7 @@ def row_find(find: Record, house: House) -> Record:
 
 def row_trial(record: Record, house: House) -> Record:
     grid = NavGrid(house)
-    scans = row_scans(record, house, grid)
+    scans = row_scans(record, grid)
     return {
         **{key: record[key] for key in ROW_TRIAL_KEYS},
         "keeps_notes": record["searcher"] != NO_NOTES,

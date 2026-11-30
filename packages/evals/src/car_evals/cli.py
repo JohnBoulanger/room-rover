@@ -233,7 +233,14 @@ def row_record(trial: RowTrial) -> dict[str, object]:
             for point in trial.trail
         ],
         "look_steps": list(trial.look_steps),
-        "scans": [[step, [list(cell) for cell in cells]] for step, cells in trial.scans],
+        "scans": [
+            [
+                scan.trail_index,
+                [list(cell) for cell in scan.cells],
+                [[list(cell) for cell in wall] for wall in scan.walls],
+            ]
+            for scan in trial.scans
+        ],
         "areas": [
             {"area_id": area.area_id, "room_kind": area.room_kind, "given_kind": area.given_kind}
             for area in trial.areas

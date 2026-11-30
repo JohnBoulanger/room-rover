@@ -229,7 +229,7 @@ ROW_SCRIPT: list[Turn] = [
     ["A desk lamp stands on a desk. First I look.", LOOK],
     [ToolCall("name_area", {"area": "Area_1", "room_kind": "kitchen"})],
     [ToolCall("go_to", {"place": "Frontier_2"}), LOOK],
-    [ToolCall("go_to", {"place": "Frontier_5"})],
+    [ToolCall("go_to", {"place": "Frontier_6"})],
     [LOOK, LOOK],
     [ToolCall("report_found", {"name": "DeskLamp_1"})],
     [ToolCall("go_to", {"place": "CounterTop_1"})],
@@ -289,6 +289,21 @@ def test_a_row_replay_has_format_3_and_only_what_the_car_saw(tmp_path: Path) -> 
         assert all(
             set(area) == {"id", "point"} for step in trial["steps"] for area in step["areas"]
         )
+
+
+def test_the_export_refuses_a_row_whose_scans_have_no_walls(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "rows.json"
+    results = row_run(out)
+    for row in results["rows"]:
+        row["scans"] = [[index, cells] for index, cells, _ in row["scans"]]
+    out.write_text(json.dumps(results), encoding="utf-8")
+
+    with pytest.raises(SystemExit):
+        export(tmp_path, out)
+
+    assert "older than decision 0040" in capsys.readouterr().err
 
 
 def test_the_steps_of_a_row_follow_the_trail_and_the_looks_find_by_find(tmp_path: Path) -> None:

@@ -146,7 +146,7 @@
         </tbody>
       </table>
     </div>
-    <p>Three new words. <b>Lidar</b> is a sensor that turns a laser and measures the distance to the nearest wall in each direction. An <b>area</b> is the seen part of one room, named Area_1, Area_2, and so on, with no room kind. A <b>frontier</b> is an edge of the map: seen floor next to floor that the car can reach but has not seen.</p>
+    <p>Three new words. <b>Lidar</b> is a sensor that turns a laser and measures the distance to the nearest wall in each direction. An <b>area</b> is the seen part of one room, named Area_1, Area_2, and so on, with no room kind. A <b>frontier</b> is an edge of the map: seen floor next to a cell that no scan has seen, where no lidar ray hit a wall.</p>
     <p>The split of work: code makes the map, the model reads its meaning, and code keeps the notes. The model never gets a range or a cell. The Strands loop, the two-look rule for <code>report_found</code>, and Claude Haiku 4.5 stay the same.</p>
   </section>
 
@@ -207,7 +207,7 @@
           <text class="small" x="544" y="258">Each scan grows it.</text>
           <text class="small" x="544" y="276">go_to drives on seen cells.</text>
 
-          <path class="call" d="M494 150 H526"></path><path class="head" d="M532 150 l-8 -4 v8 z"></path>
+          <path class="call" d="M300 180 V150 H526"></path><path class="head" d="M532 150 l-8 -4 v8 z"></path>
           <path class="back" d="M532 118 H520"></path><path class="head" d="M514 118 l8 -4 v8 z"></path>
           <path class="call" d="M478 230 H526"></path><path class="head" d="M532 230 l-8 -4 v8 z"></path>
         </svg>
@@ -227,7 +227,7 @@
           <tr><th>1</th><td>"I do not know this home yet. First I look around." <code>look_around()</code></td><td>20 things, such as Fridge_1 in Area_1 and Sofa_1 in Area_2. The notes save all 20.</td></tr>
           <tr><th>2</th><td>"Area_1 has a fridge, so it is a kitchen." <code>name_area("Area_1", "Kitchen")</code> and <code>name_area("Area_2", "LivingRoom")</code></td><td>"Recorded." The notes save both room kinds.</td></tr>
           <tr><th>3</th><td>"No desk is in view. Frontier_2 leads east." <code>go_to("Frontier_2")</code> and <code>look_around()</code></td><td>Arrived in Area_3 after 16 s. The scans added Area_5 and Area_6 and new frontiers. The look sees Bed_1.</td></tr>
-          <tr><th>4</th><td>"Area_3 has a bed but no desk." <code>name_area("Area_3", "Bedroom")</code> and <code>go_to("Frontier_5")</code></td><td>Arrived in Area_5 after 18 s.</td></tr>
+          <tr><th>4</th><td>"Area_3 has a bed but no desk." <code>name_area("Area_3", "Bedroom")</code> and <code>go_to("Frontier_6")</code></td><td>Arrived in Area_5 after 18 s.</td></tr>
           <tr><th>5</th><td><code>look_around()</code></td><td>16 things, with Desk_1 and DeskLamp_1 in Area_5.</td></tr>
           <tr><th>6</th><td>"I look again to confirm." <code>name_area("Area_5", "Bedroom")</code> and <code>look_around()</code></td><td>DeskLamp_1 again. That is the second look.</td></tr>
           <tr><th>7</th><td><code>report_found("DeskLamp_1")</code></td><td>Our hook ends the loop.</td></tr>
@@ -380,6 +380,7 @@ Area_5 (Bedroom)
     <div class="key">
       <p><b>Code makes the map, and the model reads it.</b> The model gets names: Area_1, Frontier_2, Sofa_1. It never gets a range or a cell. As before, a name table changes each name to a position.</p>
       <p><b>Only a drive changes the map.</b> The car scans at the start, after each 0.5 m of a drive, and at the end of each leg. So a <code>go_to</code> result ends with the areas and the open frontiers. A look does not scan, and its result gives only the things and their areas.</p>
+      <p><b>The map holds only what the scans gave, with one limit.</b> A frontier closes only where a lidar ray hit the wall, and the point of an area is the middle of its seen cells. But the simulator still cuts the seen cells into rooms with the room borders of the house file. A real car must find its rooms itself, for example at the doors.</p>
       <p><b>A drive uses only seen cells.</b> To reach a place past the edge of the map, the car drives to the nearest seen cell, scans, and plans again. It returns BLOCKED when no seen cell is nearer.</p>
       <p><b>The memory is code, not the conversation.</b> The tools write each look and each room name into <code>HomeNotes</code>. Each find is a new conversation, and its first message comes from the notes. The eval keeps the same <code>MappingWorld</code> for the row, so the map stays too.</p>
       <p><b>The port grows.</b> <code>ExplorerCar</code> is <code>Car</code> plus <code>Mapper</code>: <code>known_map()</code> and <code>area_at()</code>. Pyright checks in <code>uv run poe check</code> that <code>MappingWorld</code> has these methods with the right types. Python does not check it when the program runs. Later, the SLAM map of the real car gives the same port.</p>

@@ -274,7 +274,7 @@ describe("a frame", () => {
 
   it("marks the frontier that the model chose while the car drives to it", () => {
     const chosen = frames(model).flatMap((frame) => frame.frontiers.filter((frontier) => frontier.chosen !== null));
-    expect(new Set(chosen.map((frontier) => frontier.chosen))).toEqual(new Set(["Frontier_2", "Frontier_5"]));
+    expect(new Set(chosen.map((frontier) => frontier.chosen))).toEqual(new Set(["Frontier_2", "Frontier_6"]));
   });
 });
 

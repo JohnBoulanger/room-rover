@@ -62,11 +62,11 @@ SCRIPT: list[Turn] = [
     ],
     [
         (
-            "Area_3 has a bed, so it is a bedroom, but it has no desk. Frontier_5 leads into "
+            "Area_3 has a bed, so it is a bedroom, but it has no desk. Frontier_6 leads into "
             "Area_5, the next room to the east."
         ),
         name("Area_3", "Bedroom"),
-        go("Frontier_5"),
+        go("Frontier_6"),
     ],
     [LOOK],
     [

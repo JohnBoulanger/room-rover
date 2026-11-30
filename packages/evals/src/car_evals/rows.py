@@ -6,7 +6,13 @@ from typing import Protocol
 
 from car_agent import HomeNotes, explore
 from car_core import FURNITURE_KINDS, Detection, House, Item, Metres, Point2D, Pose2D
-from car_sim import SCAN_RANGE_M, Cell, MappingWorld, NavGrid, is_in_sight_through_a_door
+from car_sim import (
+    SCAN_RANGE_M,
+    MappingWorld,
+    MapScan,
+    NavGrid,
+    is_in_sight_through_a_door,
+)
 from strands.models import Model
 from strands.types import Limits
 from strands.types.content import Message
@@ -210,7 +216,7 @@ class RowTrial:
     finds: tuple[FindTrial, ...]
     trail: tuple[Point2D, ...]
     look_steps: tuple[int, ...]
-    scans: tuple[tuple[int, tuple[Cell, ...]], ...]
+    scans: tuple[MapScan, ...]
     areas: tuple[NamedArea, ...]
 
 

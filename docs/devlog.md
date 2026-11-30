@@ -2,6 +2,25 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-30 The map of an unknown home comes from the scans only
+
+- Why: two parts of `MappingWorld` read the house file where a real car has no data. A frontier cell needed the house file to say that the car could step to its unseen neighbour, and the point of an area was the seen cell nearest the middle of the true room. Decision 0040 has the new rules.
+- New: a scan records each wall that a ray hit, as the side between two cells. A seen cell is a frontier cell when a side neighbour is not seen and no ray hit a wall on that side. The point of an area is its seen cell nearest the middle of its seen cells. `frontier_groups` and `SeenMap` no longer get the house. The `--out` file holds the walls of each scan, and the export reads them.
+- Nearest place first, no model, SPL of finds 1 to 4, before and after:
+
+| Rows | Before | After |
+|---|---|---|
+| Train, 20 rows | 0.300, 0.666, 0.685, 0.744 | 0.303, 0.666, 0.684, 0.728 |
+| Validation, 29 rows | 0.293, 0.671, 0.651, 0.701 | 0.294, 0.663, 0.651, 0.701 |
+| Train, 99 rows | 0.303, 0.657, 0.725, 0.708 | 0.295, 0.658, 0.724, 0.710 |
+
+- Result: the largest move is 0.016 SPL (find 4 of the 20 training rows), and the found share did not change. On the same seen cells of the 99 rows, 6.2% of the frontier groups are wall sides that no ray hit (10.0% on validation), and the area points moved 0.20 m on average (0.15 m on validation). 360 rays over cells of 0.25 m hit almost each wall side near the car, so the shortcut was small.
+- Known limit: each seen cell still gets its room from the room borders of the house file, and so do `area_at` and the drive. A real car must cut its map into rooms itself, for example at the doors. The lesson `docs/learn/unknown-home.html` now says this.
+- Tests: a scan records the wall that it hit, each recorded wall is a side that the car cannot cross, a side that no scan hit stays a frontier where the house has a wall, and the map does not change when a part of the house that no scan saw changes. A fresh reviewer found no bug. It drove to the nearest frontier until none was left in 300 training houses: each search ended, after at most 17 drives, and no recorded wall was a side that the car can cross. A result file from before has no walls, and the export now refuses it with a message. The scripted demo row drives to Frontier_6 instead of Frontier_5, with the same grades.
+- No model was called. Cost: US$0.
+
+![SPL of nearest place first for each find, before and after the change, on 20 and 99 training rows and 29 validation rows](images/map-from-scans-only.png)
+
 ## 2026-11-30 The plain list is not better from the same state
 
 - Why: the entry below gives a hypothesis. On a long later find, the model drives first to a place in its notes, and a drive to the nearest unchecked place is better. I tested it with no new model call.

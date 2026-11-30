@@ -51,7 +51,7 @@ HOUSE_2_ROW: list[Turn] = [
     ["A desk lamp stands on a desk. First I look.", LOOK],
     [name("Area_1", "Kitchen"), name("Area_2", "LivingRoom"), go("Frontier_2")],
     [LOOK],
-    [name("Area_3", "Bedroom"), go("Frontier_5")],
+    [name("Area_3", "Bedroom"), go("Frontier_6")],
     [LOOK, LOOK],
     [report("DeskLamp_1")],
     ["My notes show CounterTop_1 in the kitchen.", go("CounterTop_1")],
@@ -112,7 +112,7 @@ def test_the_plain_list_finds_each_target_of_a_row_and_keeps_one_trail() -> None
     assert sum(find.path_m for find in trial.finds) == pytest.approx(
         sum(a.distance_to(b) for a, b in zip(trial.trail, trial.trail[1:], strict=False))
     )
-    assert trial.scans[0][0] == 0
+    assert trial.scans[0].trail_index == 0
 
 
 def test_the_plain_list_finds_a_target_that_it_saw_in_an_earlier_find_without_a_new_search() -> (
@@ -248,6 +248,7 @@ def test_the_row_option_prints_one_line_for_each_place_in_the_row_and_writes_the
     assert len(row["finds"]) == 3
     assert row["scans"][0][0] == 0
     assert all(len(cell) == 2 for cell in row["scans"][0][1])
+    assert all(len(wall) == 2 and len(wall[0]) == 2 for wall in row["scans"][0][2])
 
 
 class ModelMaker:
