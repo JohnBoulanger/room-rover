@@ -431,7 +431,7 @@ def explore(car, target_kind, model, *, notes, limits):
         </tbody>
       </table>
     </div>
-    <p>The notes work: on finds 2 to 4 they add 0.131 SPL (95% interval 0.055 to 0.208). On find 1, the model and the program are level. On finds 2 to 4, the program is 0.061 SPL better, because its plain list holds each thing at its exact position. In this house world, a guess adds little to a full list. The spread from run to run is large: the same prompt on the same rows gave 0.589 and 0.700 for find 2.</p>
+    <p>The notes work: on finds 2 to 4 they add 0.131 SPL (95% interval 0.055 to 0.208). On find 1, the model and the program are level. On finds 2 to 4, the program is 0.061 SPL better. A free replay of the saved runs found why. From the same map and notes, the program and the model are level, 0.608 each. But the program looks after each drive, so its list held the target at the start of 65 of 87 later finds, and the notes of the model 55 of 87. The spread from run to run is large: the same prompt on the same rows gave 0.589 and 0.700 for find 2.</p>
   </section>
 
   <section class="section" data-lecture="hands-on" aria-labelledby="try-title">
@@ -461,7 +461,7 @@ def explore(car, target_kind, model, *, notes, limits):
       </div>
       <div class="question">
         <p>Why did the program with no model beat the model on later finds?</p>
-        <details><summary>Answer</summary>Its plain list holds the exact position of each thing that it saw. A room name or a guess adds little to that list in this house world.</details>
+        <details><summary>Answer</summary>It knew more when a later find started. It looks after each drive, so its list held the target in 65 of 87 later finds, and the notes of the model in 55. From the same map and notes, the two are level.</details>
       </div>
     </div>
   </section>

@@ -1,16 +1,24 @@
 # room-rover
 
-A small robot car for my home. It takes spoken commands, drives itself on a map of the rooms, and searches for things such as my dog.
+![A replay of a real run in a simulated house that the car has never seen: the map grows from nothing as the lidar scans, the car finds four objects in a row, and the words of Claude Haiku 4.5 show beside the map](docs/images/unknown-home-replay.gif)
 
-The AI agent is the centerpiece. I build it and measure it in simulation first. The car follows.
+| Search on held-out test houses | Claude Haiku 4.5 agent | Program with no model |
+| --- | --- | --- |
+| Find one object, map known (30 tasks, 3 trials each) | SPL 0.435 | SPL 0.362 |
+| The same, with blocked drives, timeouts, and false detections | SPL 0.342, found in 88.9% | SPL 0.230 |
+| Unknown home, first find (29 rows of 4 finds) | SPL 0.350 | SPL 0.331 |
+| Unknown home, finds 2 to 4, with notes from the earlier finds | SPL 0.608 | SPL 0.669 |
+| Model cost of one search, map known | 2.14 US cents, or 0.32 with one rating call | US$0 |
 
-Status: stages 1 to 3 are done, and stage 4 has started. The search agent runs on Strands Agents in two designs. In the loop design, the model chooses each drive. In the rated design, the model rates the furniture one time, and code chooses each drive. On 30 test tasks with 3 trials each, on 29 November 2026, Claude Haiku 4.5 got an SPL of 0.435 in the loop design and 0.434 in the rated design, and the nearest-room-first program got 0.362. With failures in the simulator, the loop design found the target in 88.9% of the trials, and the rated design in 72.2%. A second search round, measured again with the saved ratings, raised the rated design to 93.3%. A trial costs 2.14 US cents in the loop design and 0.32 in the rated design. Both designs can use a memory of an earlier search, and both check a detection and try a failed drive again. The car can also search a home that it does not know: it maps the home while it drives, the model names the rooms and chooses where to explore, and the map and the notes stay for the next find. On 99 rows of 4 finds in training houses, a program with no model that keeps a plain list got an SPL of 0.303 on the first find and 0.71 to 0.73 on the third and fourth. On 29 test rows, Claude Haiku 4.5 got 0.350 on the first find against 0.331 for that program, and on finds 2 to 4 its notes added 0.131 SPL over the same agent with no notes, but the program stayed 0.061 SPL better there. A local object detector, OWLv2 on the GPU, finds about a third of the small objects within 1.5 m in rendered houses. The house world can load a house, drive the car through it, and return what the car sees. An eval runner measures three search programs with no model on 597 tasks: the nearest-room-first program drives 4.4 times the path of a perfect searcher. ROS 2 and two simulators run on my PC. No hardware exists yet.
+SPL is success weighted by path length: 1 is a find by the shortest path, and 0 is no find. The houses are ProcTHOR test houses, and no change was tuned on them before these runs on 29 November 2026. The program with no model is "nearest room first" when the map is known and "nearest place first" in an unknown home. In an unknown home, the program still beats the agent on later finds; the [dev log](docs/devlog.md) has the cause.
 
-![A camera view inside a simulated house: a dining table with chairs, a refrigerator, and a waste bin](docs/images/ai2thor-first-frame.png)
-
-The first camera frame from the rendered 3D simulator on my PC, 21 November 2026. The agent will search houses like this one.
+room-rover is a small robot car for my home that takes a spoken request, such as "find my keys", and searches the rooms for it with an AI agent on Claude through Amazon Bedrock. I build and measure the agent in simulation first, with evals against programs that have no model, and the real car, the voice, and the shell follow.
 
 Start with the project map, [`docs/learn/project-map.html`](docs/learn/project-map.html). Open it in a browser. It shows the architecture and the order of the work on one short page.
+
+## Status
+
+Stages 1 to 3 are done, and stage 4 has started. The search agent runs on Strands Agents in two designs: in the loop design, the model chooses each drive, and in the rated design, the model rates the furniture one time and code chooses each drive. Both designs can use a memory of an earlier search, check a detection, and try a failed drive again. In a home that it does not know, the car maps the rooms with a simulated lidar while it drives, the model names the rooms and chooses where to explore, and the map and the notes stay for the next find. A local object detector, OWLv2 on the GPU, finds about a third of the small objects within 1.5 m in rendered houses. ROS 2, Gazebo, and Nav2 run on my PC. No hardware exists yet.
 
 ## How it will work
 
