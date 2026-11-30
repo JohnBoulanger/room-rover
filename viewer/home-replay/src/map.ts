@@ -23,6 +23,7 @@ const LABEL_HEIGHT_PX = 10;
 const TARGET_CHAR_PX = 5;
 const CHIP_GAP_PX = 16;
 const CHIP_HEIGHT_PX = 26;
+const CAR_PX = 10;
 
 interface Room {
   readonly left: number;
@@ -189,16 +190,18 @@ function markers(frame: Frame, view: View, labels: Labels): string {
       const x = view.x(thing.position[0]);
       const y = view.y(thing.position[1]);
       const name = kindWords(thing.kind);
-      labels.holdRoom({ left: x - 13, top: y - 18, right: x + 10 + name.length * TARGET_CHAR_PX, bottom: y + 13 });
+      labels.holdRoom({ left: x - 13, top: y - 21, right: x + 10 + name.length * TARGET_CHAR_PX, bottom: y + 13 });
       return `<circle class="pulse" cx="${x}" cy="${y}" r="13"/><circle class="target" cx="${x}" cy="${y}" r="6"/>` +
         `<text class="target-name" x="${round(x + 10)}" y="${round(y - 9)}">${escape(name)}</text>`;
     });
   const missed = frame.wasHere.map((thing) => {
     const x = view.x(thing.position[0]);
     const y = view.y(thing.position[1]);
+    const name = `${kindWords(thing.kind)} was here`;
+    labels.holdRoom({ left: x - 8, top: y - 8, right: x + 10 + name.length * TARGET_CHAR_PX, bottom: y + 8 });
     return `<circle class="was-here" cx="${x}" cy="${y}" r="7"/>` +
       `<path class="was-here-cross" d="M${x - 3.5} ${y - 3.5}l7 7m0 -7l-7 7"/>` +
-      `<text class="was-here-name" x="${round(x + 10)}" y="${round(y + 4)}">${escape(kindWords(thing.kind))} was here</text>`;
+      `<text class="was-here-name" x="${round(x + 10)}" y="${round(y + 4)}">${escape(name)}</text>`;
   });
   return targets.join("") + missed.join("");
 }
@@ -228,6 +231,7 @@ function chip(frame: Frame, view: View, size: Size, labels: Labels): string {
     return { x, y, covered: labels.covers({ left: x, top: y, right: x + width, bottom: y + CHIP_HEIGHT_PX }) };
   });
   const { x, y } = sides.reduce((best, side) => (side.covered < best.covered ? side : best));
+  labels.holdRoom({ left: x, top: y, right: x + width, bottom: y + CHIP_HEIGHT_PX });
   return `<g class="chip" transform="translate(${round(x)} ${round(y)})"><rect width="${width}" height="${CHIP_HEIGHT_PX}" rx="13"/>` +
     `<text x="12" y="17">${escape(frame.chip)}</text></g>`;
 }
@@ -236,13 +240,18 @@ export function renderMap(frame: Frame, size: Size): string {
   const view = viewOf(frame.camera, size);
   const labels = new Labels();
   const areaLabels = areas(frame, view, labels);
+  const targetMarks = markers(frame, view, labels);
+  const [carX, carY] = [view.x(frame.car[0]), view.y(frame.car[1])];
+  labels.holdRoom({ left: carX - CAR_PX, top: carY - CAR_PX, right: carX + CAR_PX, bottom: carY + CAR_PX });
+  const actionChip = chip(frame, view, size, labels);
+  const thingMarks = things(frame, view, labels);
   const empty = frame.cells.length === 0
     ? `<text class="empty" x="${size.width / 2}" y="${round(size.height * 0.75)}">Nothing is on the map yet. The first lidar scan comes next.</text>`
     : "";
   const looks = frame.looks.map((point) => `<circle class="look" cx="${view.x(point[0])}" cy="${view.y(point[1])}" r="4"/>`);
-  const car = `<circle class="car" cx="${view.x(frame.car[0])}" cy="${view.y(frame.car[1])}" r="7.5"/>`;
+  const car = `<circle class="car" cx="${carX}" cy="${carY}" r="7.5"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}" role="img" aria-label="The map of the car at ${frame.time.toFixed(1)} s">` +
     floor(frame, view) + ring(frame, view) + walls(frame.walls, view) + trail(frame.trail, view) + looks.join("") +
-    things(frame, view, labels) + frontiers(frame, view) + areaLabels + markers(frame, view, labels) + car + chip(frame, view, size, labels) +
+    thingMarks + frontiers(frame, view) + areaLabels + targetMarks + car + actionChip +
     empty + "</svg>";
 }

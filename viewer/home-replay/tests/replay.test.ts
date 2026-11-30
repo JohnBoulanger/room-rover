@@ -55,6 +55,33 @@ function chipAndAreaNames(svg: string): { chip: Box; names: Box[] } {
   return { chip: { left: x, top: y, right: x + width, bottom: y + height }, names };
 }
 
+function textBoxes(svg: string, kind: string, charPx: number, anchor: "middle" | "start"): Box[] {
+  const pattern = new RegExp(`<text class="${kind}" x="([-\\d.]+)" y="([-\\d.]+)">([^<]*)</text>`, "g");
+  return [...svg.matchAll(pattern)].map((match) => {
+    const width = (match[3] ?? "").length * charPx;
+    const [x, y] = [Number(match[1]), Number(match[2])];
+    const left = anchor === "middle" ? x - width / 2 : x;
+    return { left, top: y - 10, right: left + width, bottom: y + 2 };
+  });
+}
+
+function carBox(svg: string): Box {
+  const car = /<circle class="car" cx="([-\d.]+)" cy="([-\d.]+)" r="([\d.]+)"/.exec(svg);
+  if (car === null) throw new Error("The map has no car.");
+  const [x, y, radius] = car.slice(1).map(Number) as [number, number, number];
+  return { left: x - radius, top: y - radius, right: x + radius, bottom: y + radius };
+}
+
+function crowded(frame: Frame): Frame {
+  const around: Thing[] = [];
+  for (let dx = -1.5; dx <= 1.5; dx += 0.25) {
+    for (let dy = -0.75; dy <= 0.75; dy += 0.25) {
+      around.push({ kind: "Dresser", position: [frame.car[0] + dx, frame.car[1] + dy], furniture: true });
+    }
+  }
+  return { ...frame, things: [...frame.things, ...around] };
+}
+
 function frames(trial: Trial, source: Replay = replay, every = 0.1): Frame[] {
   const timeline = buildTimeline(source, trial);
   const count = Math.ceil(timeline.duration / every);
@@ -310,5 +337,14 @@ describe("the map", () => {
       return names.some((name) => overlaps(chip, name));
     });
     expect(covered.map((frame) => frame.time)).toEqual([]);
+  });
+  it("keeps each thing name clear of the action chip, the car, and the target name", () => {
+    const shown = [...frames(model, replay, 0.25), ...frames(plain, replay, 0.25)];
+    const clashes = [...shown, ...shown.map(crowded)].filter((frame) => {
+      const svg = renderMap(frame, MAP);
+      const taken = [chipAndAreaNames(svg).chip, carBox(svg), ...textBoxes(svg, "target-name", 5, "start")];
+      return textBoxes(svg, "thing-name", 4.4, "middle").some((name) => taken.some((box) => overlaps(name, box)));
+    });
+    expect(clashes.map((frame) => frame.time)).toEqual([]);
   });
 });

@@ -2,6 +2,18 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-30 Thing names give way to the chip, the car, and the target
+
+- Why: in the replay app, a furniture name could lie under the action chip, under the car, or against the name of the target. In training house 18, find 4, "Dresser" was under the car and next to "Fourth look", and "TV stand" touched "Key chain".
+- Cause: the map placed the thing names first and the target marker, the car, and the chip after them. The chip took the side that covered the fewest labels, but when each side covered one, it covered one.
+- Test first: a new Vitest test renders each frame of both demo trials every 0.25 s, and each frame again with 91 extra furniture pieces around the car. It fails when a thing name overlaps the chip, the car, or the target name. Before the fix it failed in 1,107 frames, 336 of them real frames of the demo row with no extra furniture.
+- Fix: `renderMap` now places the area names, the target markers, the car, and the chip first, and holds their space. A thing name shows only where it is free. The drawing order did not change. The space held for the target name was 1 pixel too short at the top, and the test found that too.
+- Check: 25 of 25 Vitest tests pass, with the test of the area names. The README GIF is recorded again with the fix.
+- Still open: in the footer, the label of the current find can cover the end of the label before it, for example "Spray bottle found" and "Key chain" in house 18.
+- No model was called. Cost: US$0.
+
+![House 18 at 150 s of the replay, before and after: the names Dresser and TV stand give way to the car, the chip, and the Key chain marker](images/replay-labels-give-way.png)
+
 ## 2026-11-30 The map of an unknown home comes from the scans only
 
 - Why: two parts of `MappingWorld` read the house file where a real car has no data. A frontier cell needed the house file to say that the car could step to its unseen neighbour, and the point of an area was the seen cell nearest the middle of the true room. Decision 0040 has the new rules.
