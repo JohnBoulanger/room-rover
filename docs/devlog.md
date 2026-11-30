@@ -2,6 +2,24 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-30 Where the plain list beats the model's notes
+
+- Why: on the test rows of 29 November, nearest place first is 0.061 SPL better than the model agent on finds 2 to 4. I read the result file of that run again, with no new model call.
+- Data: the 29 test rows, 87 later finds for each searcher.
+
+| | Nearest place first | Model agent | Model agent, no notes |
+|---|---|---|---|
+| Looks in find 1, mean | 9.8 | 7.0 | 6.1 |
+| Path in find 1, mean | 21.2 m | 26.4 m | 22.0 m |
+| Later finds with SPL 0.9 or more | 19 | 18 | 19 |
+| Later finds with SPL below 0.3 | 9 | 17 | 38 |
+| Extra path over the shortest path, later finds found | 3.5 m | 5.3 m | 14.8 m |
+
+- Result: when a later find is almost straight, the model and the list are level (18 and 19 finds). The gap is in the long finds: the model has 17 later finds below SPL 0.3, and nearest place first has 9.
+- In find 1, nearest place first looks 40% more often than the model on a path that is 5.2 m shorter. So its list can hold more things for the later finds. I did not count the things in each list, so this is not measured.
+- Hypothesis, not tested: when the target is not in its notes, the model guesses that the target is near places it has already seen, and a drive to the nearest unchecked place is better. A test: count, for each long later find, whether the model's first drive went to a place in its notes or to a frontier.
+- No picture: a table from a result file that already exists.
+
 ## 2026-11-29 The first model runs in an unknown home
 
 - Why: decision 0038 needs real model numbers against nearest place first. Model: Claude Haiku 4.5 (`global.anthropic.claude-haiku-4-5-20251001-v1:0`), 1 trial for each row.
