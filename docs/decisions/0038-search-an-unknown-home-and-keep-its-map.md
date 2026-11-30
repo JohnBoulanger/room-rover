@@ -86,6 +86,20 @@ On 99 rows of 4 finds in the training houses (`--houses 100 --tasks-per-house 1 
 
 A look and the grader must use one sight rule. In a row, the grader and the shortest path count a floor thing that a look shows through a door up to 6 m away (`is_in_row_view` in `car_evals/rows.py`).
 
+## What the model measured
+
+Claude Haiku 4.5, 1 trial for each row. On 20 training rows, three prompt rules came from the failures of the first prompt, one at a time. Look before the first drive, also when the notes show the object. Look again from the same place, and do not drive between the two looks. Before `give_up`, look next to each piece of furniture where the object can be. With the first prompt, 8 of 60 later finds had SPL 0, because the model drove to a target that was already in sight. With all three rules, none did, and 80 of 80 finds succeeded. The dev log of 29 November 2026 has each step.
+
+On 29 test rows with the final prompt (`--no-notes`, US$6.52):
+
+| Searcher | Find 1 | Find 2 | Find 3 | Find 4 |
+|---|---|---|---|---|
+| Nearest place first | 0.331 | 0.686 | 0.614 | 0.708 |
+| Model agent | 0.350 | 0.599 | 0.612 | 0.612 |
+| Model agent, no notes | 0.360 | 0.502 | 0.413 | 0.513 |
+
+The notes work: on finds 2 to 4 they add 0.131 SPL (95% interval 0.055 to 0.208), and on the 20 training rows they added 0.142 (0.050 to 0.234). The model does not beat the plain list. On find 1 it is level with nearest place first (+0.019, interval −0.091 to 0.129), and on finds 2 to 4 it is 0.061 SPL lower (interval 0.002 to 0.120). A plain list holds each thing at its exact position, so in this house world a guess adds little to it.
+
 ## What this costs
 
 - The house world gets a map, scans, and frontiers. The agent gets a second mode, and the evals get a new task kind.

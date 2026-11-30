@@ -2,6 +2,30 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-29 The first model runs in an unknown home
+
+- Why: decision 0038 needs real model numbers against nearest place first. Model: Claude Haiku 4.5 (`global.anthropic.claude-haiku-4-5-20251001-v1:0`), 1 trial for each row.
+- Train, 20 rows of 4 (`train.jsonl.gz --houses 20 --tasks-per-house 1 --row 4 --seed 1`). Nearest place first: SPL 0.300, 0.666, 0.685, and 0.744. The model with the first prompt: 0.359, 0.551, 0.599, and 0.521, US$1.95.
+- Failure: in 8 of the 60 later finds, the model drove 0.5 to 1.5 m to a target in its notes before its first look or between its two looks, but the target was already in sight. When the shortest path is 0 m, any drive gives SPL 0. Nearest place first always looks first.
+- Change 1, "look before the first drive": the later finds that start with a look went from 21 to 50 of 60. SPL 0.441, 0.456, 0.639, and 0.583, US$1.92. 7 finds still had SPL 0, because the model drove nearer between its two looks.
+- Change 2, "look again from the same place": 0 finds with SPL 0. SPL 0.382, 0.660, 0.583, and 0.625, US$1.96. But 5 finds failed: 2 reached the token limit of a find, and 3 gave up after looks from the middle of each area only.
+- Change 3, "before give_up, look next to each piece of furniture where the object can be": 80 of 80 found. SPL 0.392, 0.589, 0.675, and 0.644, US$1.93. The prompt stays at this version for the runs below.
+- Ablation on the same 20 rows (`--no-notes`, US$4.46): with notes 0.354, 0.700, 0.602, and 0.597; with no notes 0.395, 0.510, 0.453, and 0.511. On finds 2 to 4, the notes add 0.142 SPL for each row (95% interval 0.050 to 0.234).
+- Test, `test.jsonl.gz --houses 30 --tasks-per-house 1 --row 4 --seed 1 --no-notes`: 30 houses gave 29 rows. The run took 45 min and cost US$6.52.
+
+| Searcher | Find 1 | Find 2 | Find 3 | Find 4 | Found |
+|---|---|---|---|---|---|
+| Nearest place first | 0.331 | 0.686 | 0.614 | 0.708 | 113 of 116 |
+| Model agent | 0.350 | 0.599 | 0.612 | 0.612 | 112 of 116 |
+| Model agent, no notes | 0.360 | 0.502 | 0.413 | 0.513 | 111 of 116 |
+
+- Result: on finds 2 to 4, the notes add 0.131 SPL (95% interval 0.055 to 0.208). On find 1, the model and nearest place first are level: +0.019 (95% interval −0.091 to 0.129). On finds 2 to 4, nearest place first is 0.061 SPL better (95% interval 0.002 to 0.120). Its plain list holds each thing at its exact position.
+- Limit: the spread from run to run is large. The same prompt on the same 20 rows gave 0.589 and 0.700 for find 2.
+- Videos: `npm run record` made a good row (training house 18, SPL 0.09, 1.00, 1.00, 0.76) and a bad row (house 15, no room named, 136.6 m in find 4).
+- Cost: US$18.74 measured for 6 runs. One more run stopped in its first row before it printed a cost, because I started it before a prompt edit had succeeded.
+
+![The replay app at the end of training house 18: four targets found, the kitchen and the bedroom named, and the last messages of the model](images/unknown-home-model-row.png)
+
 ## 2026-11-29 A replay app that starts with an empty map
 
 - Why: the replay of an unknown home drew the true house under a fog, so it showed rooms and walls that the car had not seen. Decision 0039 has the design.

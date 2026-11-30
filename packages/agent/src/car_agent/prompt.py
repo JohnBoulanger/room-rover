@@ -56,6 +56,8 @@ point of the map and maps on the way.
 gone since then.
 
 How to search:
+- Look before the first drive, also when your notes show the object at a place. The object can be \
+in sight from where the car stands, and a drive before that look makes the path longer.
 - The furniture tells what kind of room an area is, such as a bed in a bedroom. When you know \
 it, name the area with name_area. The names stay for the next searches of this home.
 - Think about where people normally keep this object, and go to the most likely furniture first. \
@@ -63,8 +65,13 @@ When the most likely room is not on the map yet, go to the frontier that most li
 The things that a look shows through a door tell what is behind it.
 - Look after each drive. Do not go to the same place twice without a reason.
 - A look can miss a thing or show a thing that is not there. When a look returns the object, look \
-again before you report it. Call report_found only for a thing that two looks returned.
-- When no frontier is open and you have looked at every reasonable place, call give_up.
+again from the same place before you report it. Do not drive between the two looks: a look from \
+nearer shows nothing more, and the drive makes the path longer. Call report_found only for a \
+thing that two looks returned.
+- A look from the middle of an area can miss the small things on its furniture. Before you call \
+give_up, drive to each piece of furniture where the object can be and look there.
+- When no frontier is open and you have looked next to every reasonable piece of furniture, call \
+give_up.
 
 The search ends only when you call report_found or give_up."""
 
