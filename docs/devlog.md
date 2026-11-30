@@ -2,6 +2,28 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-30 The plain list is not better from the same state
+
+- Why: the entry below gives a hypothesis. On a long later find, the model drives first to a place in its notes, and a drive to the nearest unchecked place is better. I tested it with no new model call.
+- Method: a script feeds the saved tool calls of each model row back through the scripted model in a new `MappingWorld`. The replay gave the same trail and the same SPL for all 29 test rows and all 20 training rows. At the start of each later find, a copy of the world goes to nearest place first, with the things in the model's notes as its list. A thing that the model drove to by name counts as checked. With no thing checked, each result below changes by 0.012 SPL or less.
+- First drive on the 17 test finds with model SPL below 0.3: 11 to a thing in the notes, 2 to an area, 1 to the known target, and 3 to a frontier. In 14 of the 17, the target was not in the notes. So the first part of the hypothesis is true.
+- Second part, on the same 17 finds: nearest place first from the same state gets 0.366, and the model got 0.120. But these finds were picked because the model did badly on them. On the other 70 later finds, nearest place first is 0.059 worse (95% interval −0.101 to −0.021). On the 16 test finds where nearest place first gets below 0.3, the model gets 0.314 and the list 0.158. A pick by a bad result favours the other searcher in both directions.
+- Result on all later finds, with no pick by result:
+
+| Later finds | n | Model | Nearest place first, from the model's state | Difference (95% interval) |
+|---|---|---|---|---|
+| Test, all | 87 | 0.608 | 0.608 | +0.000 (−0.050 to +0.053) |
+| Test, target not in the notes | 32 | 0.405 | 0.343 | −0.062 (−0.164 to +0.040) |
+| Train, all | 60 | 0.636 | 0.666 | +0.030 (−0.035 to +0.101) |
+| Train, target not in the notes | 16 | 0.430 | 0.415 | −0.014 (−0.198 to +0.162) |
+
+- So the second part is false. From the same state, a drive to the nearest unchecked place is not better than the model's choice. When the target is not in the notes, the case of the hypothesis, the model is 0.062 better on test.
+- The gap comes from the state. On test, nearest place first gets 0.669 on later finds from its own state, and 0.608 from the model's state. At the start of a later find, its list holds the target in 65 of 87 finds, and the model's notes in 55 of 87. Its list holds 38.9 things and the notes 36.8, but the model has seen more floor: 1,189 cells against 1,078. On train: target known in 50 against 44 of 60, 62.2 things against 52.0. The model drives more and looks less, so it knows fewer targets when a later find starts.
+- The planned hybrid, where code keeps the plain list and the model only rates, is skipped for now: its reason was the false part of the hypothesis.
+- No model was called. Cost: US$0.
+
+![Nearest place first from the model's state minus the model, for each group of later finds, with 95% intervals](images/plain-list-from-model-state.png)
+
 ## 2026-11-30 Where the plain list beats the model's notes
 
 - Why: on the test rows of 29 November, nearest place first is 0.061 SPL better than the model agent on finds 2 to 4. I read the result file of that run again, with no new model call.
