@@ -3,9 +3,8 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
 <style>
-  /* Layout: one reading column, like the house world page. The map is ink on paper, with one
-     tint for each area, one accent for the cells of the current scan, and one warm colour for
-     the frontiers. */
+  /* Layout: one reading column, sized to copy by hand in 30 minutes. Ink on paper, one accent
+     for the new design, one muted tone for the old design. */
   :root {
     --paper: #fbfaf7;
     --sunken: #f2f0ea;
@@ -13,17 +12,7 @@
     --muted: #57544e;
     --rule: #d8d4cb;
     --accent: #1d5c86;
-    --tint: #e1ecf4;
-    --good: #2c6a3b;
-    --bad: #9a3324;
-    --opening: #b85c00;
-    --area-1: #e6dcc8;
-    --area-2: #d5e3d0;
-    --area-3: #dcd6e8;
-    --area-4: #e8d4d0;
-    --area-5: #d0e0e6;
-    --area-6: #e4e2c6;
-    --new: #9cc3e0;
+    --new-bg: #e1ecf4;
     --sans: "IBM Plex Sans", system-ui, sans-serif;
     --mono: "IBM Plex Mono", ui-monospace, monospace;
   }
@@ -35,17 +24,7 @@
       --muted: #a9a59c;
       --rule: #3a3834;
       --accent: #8cbfe6;
-      --tint: #1c2b37;
-      --good: #8fc79a;
-      --bad: #e7a092;
-      --opening: #f0a04b;
-      --area-1: #3b3528;
-      --area-2: #2c3a2a;
-      --area-3: #332f40;
-      --area-4: #3f2d2a;
-      --area-5: #26363c;
-      --area-6: #38372a;
-      --new: #2f5e80;
+      --new-bg: #1c2b37;
       color-scheme: dark;
     }
   }
@@ -56,22 +35,11 @@
     --muted: #a9a59c;
     --rule: #3a3834;
     --accent: #8cbfe6;
-    --tint: #1c2b37;
-    --good: #8fc79a;
-    --bad: #e7a092;
-    --opening: #f0a04b;
-    --area-1: #3b3528;
-    --area-2: #2c3a2a;
-    --area-3: #332f40;
-    --area-4: #3f2d2a;
-    --area-5: #26363c;
-    --area-6: #38372a;
-    --new: #2f5e80;
+    --new-bg: #1c2b37;
     color-scheme: dark;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
-  [hidden] { display: none !important; }
   body {
     background: var(--paper);
     color: var(--ink);
@@ -80,7 +48,7 @@
     line-height: 1.55;
   }
   .wrap {
-    max-width: 58rem;
+    max-width: 52rem;
     margin-inline: auto;
     padding-block: 2rem 3.5rem;
     padding-left: max(16px, env(safe-area-inset-left, 0px));
@@ -89,79 +57,52 @@
     flex-direction: column;
     gap: 2rem;
   }
-  h1, h2, h3, p, dl, dd, ol, pre, figure { margin: 0; padding: 0; }
+  h1, h2, h3, p, ol, pre, figure { margin: 0; padding: 0; }
+  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 0.6rem; }
   h1 { font-size: 1.85rem; line-height: 1.2; font-weight: 600; text-wrap: balance; }
   h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; text-wrap: balance; }
-  h3 { font-size: 1.02rem; line-height: 1.3; font-weight: 600; margin-top: 0.6rem; }
+  h3 { font-size: 1.02rem; line-height: 1.3; font-weight: 600; margin-top: 0.4rem; }
   code { font: 500 0.85em/1.5 var(--mono); }
-  input[type="range"] { width: 100%; max-width: 30rem; accent-color: var(--accent); }
-  input:focus-visible, summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-  .label {
-    font: 500 0.7rem/1.4 var(--mono);
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--muted);
-  }
+  .label { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
   .intro { display: flex; flex-direction: column; gap: 0.5rem; }
   .lede { font-size: 1.1rem; color: var(--muted); max-width: 40rem; }
   .note { color: var(--muted); }
   .section { display: flex; flex-direction: column; gap: 0.9rem; border-top: 1px solid var(--rule); padding-top: 1.5rem; min-width: 0; }
-  .section > p, .section > h3, .section > figure > figcaption { max-width: 42rem; }
+  .section > p, .section > h3 { max-width: 42rem; }
 
   .scroll { overflow-x: auto; }
-  table { border-collapse: collapse; width: 100%; max-width: 46rem; }
+  table { border-collapse: collapse; width: 100%; }
   th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.9rem 0.45rem 0; border-bottom: 1px solid var(--rule); }
   thead th { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-  tbody th { font-weight: 600; white-space: nowrap; }
+  tbody th { font-weight: 600; }
+  td.new { background: var(--new-bg); padding-left: 0.6rem; }
   td.num { font: 500 0.9rem/1.6 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-  pre {
-    background: var(--sunken);
-    border-radius: 6px;
-    padding: 0.8rem 1rem;
-    overflow-x: auto;
-    font: 500 0.82rem/1.6 var(--mono);
-  }
+  pre { background: var(--sunken); border-radius: 6px; padding: 0.8rem 1rem; overflow-x: auto; font: 500 0.82rem/1.6 var(--mono); }
   pre.cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
   pre .c { color: var(--muted); font-weight: 400; }
-  .sum { font: 500 0.95rem/1.7 var(--mono); font-variant-numeric: tabular-nums; }
-  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 0.6rem; }
   ol.tasks { padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.4rem; max-width: 42rem; }
 
-  .plan { border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); overflow: hidden; max-width: 46rem; }
-  .plan svg { display: block; width: 100%; height: auto; }
-  .seen { stroke: none; }
-  .seen.a0 { fill: var(--area-1); }
-  .seen.a1 { fill: var(--area-2); }
-  .seen.a2 { fill: var(--area-3); }
-  .seen.a3 { fill: var(--area-4); }
-  .seen.a4 { fill: var(--area-5); }
-  .seen.a5 { fill: var(--area-6); }
-  .seen.fresh { fill: var(--new); }
-  .wall { stroke: var(--ink); stroke-width: 5; stroke-linecap: round; }
-  .trail { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; opacity: 0.7; }
-  .range { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 10 8; }
-  .car { fill: var(--accent); stroke: var(--paper); stroke-width: 4; }
-  .frontier { fill: var(--opening); stroke: var(--paper); stroke-width: 3; }
-  .frontier-text { font: 500 24px var(--mono); fill: var(--opening); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; }
-
-  .legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.9rem; color: var(--muted); }
-  .legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-  .legend i { display: inline-block; width: 0.75rem; height: 0.75rem; }
-  .legend .k-new { background: var(--new); }
-  .legend .k-area { background: linear-gradient(90deg, var(--area-1) 33%, var(--area-2) 33% 66%, var(--area-3) 66%); }
-  .legend .k-frontier { background: var(--opening); border-radius: 50%; }
-  .legend .k-car { background: var(--accent); border-radius: 50%; }
-  .legend .k-range { border: 2px dashed var(--accent); border-radius: 50%; }
-
-  .readout { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem 1.5rem; }
-  .readout div { display: flex; flex-direction: column; }
-  .readout b { font: 500 1.35rem/1.3 var(--mono); font-variant-numeric: tabular-nums; }
-  .status { min-height: 1.5rem; }
+  .flow { border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; }
+  .flow svg { display: block; width: 100%; min-width: 50rem; height: auto; }
+  .flow .box { fill: var(--sunken); stroke: var(--ink); stroke-width: 1.5; }
+  .flow .ours { fill: var(--new-bg); stroke: var(--accent); stroke-width: 1.5; }
+  .flow .life { stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
+  .flow .call { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+  .flow .back { stroke: var(--ink); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .flow .head, .flow .dot { fill: var(--ink); }
+  .flow .band { stroke: var(--rule); stroke-width: 1; fill: none; }
+  .flow text { font: 500 11px var(--mono); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+  .flow text.title, .flow text.small { stroke: none; }
+  .flow text.small { font-size: 10px; fill: var(--muted); }
+  .flow text.phase { font: 600 10.5px var(--sans); letter-spacing: 0.08em; fill: var(--muted); }
+  .flow text.new { fill: var(--accent); font-weight: 600; }
+  .key { display: flex; flex-direction: column; gap: 0.7rem; max-width: 42rem; }
 
   .questions { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2rem; }
-  .question { display: flex; flex-direction: column; gap: 0.5rem; }
+  .question { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
   .question p { font-weight: 600; }
   details { color: var(--muted); }
   summary { cursor: pointer; color: var(--accent); font-weight: 600; }
@@ -170,428 +111,255 @@
 
 <main class="wrap">
   <header class="intro">
-    <p class="label">ai-car · stage 3 · lesson</p>
+    <p class="label">ai-car · stage 4 · lesson</p>
     <h1>The unknown home</h1>
-    <p class="lede">A short lesson on the search with no map: how a simulated lidar draws the map, how the model reads the rooms, and how the notes make the next find short.</p>
+    <p class="lede">The new search agent starts with no map. This page gives what it does, how it differs from the old agent, and what it measured.</p>
   </header>
 
   <section class="section" data-lecture="purpose" aria-labelledby="purpose-title">
     <h2 id="purpose-title">1. Purpose</h2>
-    <p>Up to now, the car got the rooms, the doors, and the furniture of the home before each search. With that map, code does most of the work, and the model agent adds little SPL over a program with no model. <b>SPL</b> is success weighted by path length: a miss scores 0, and a find scores the shortest path divided by the path that the car drove.</p>
-    <p>A real car in a new home has no map. It must explore, read what each room is, and remember it. That is work for a model. In this mode, the car starts with no map and finds a row of objects, one after the other. The map and the notes stay from one find to the next. The eval measures each find of the row, so it shows if the model explores well and if its notes make the later finds shorter.</p>
+    <p>The old agent got the rooms, the doors, and the furniture of the home before each search. With that map, code did most of the work. On 30 test tasks, the model got an SPL of 0.435, and a program with no model (nearest room first) got 0.362. <b>SPL</b> is success weighted by path length: a miss scores 0, and a find scores the shortest path divided by the path that the car drove.</p>
+    <p>A real car in a new home has no map. It must explore, find out what each room is, and remember it. That is work that only a model can do well, so the new agent does it.</p>
   </section>
 
   <section class="section" data-lecture="idea" aria-labelledby="idea-title">
-    <h2 id="idea-title">2. The idea</h2>
-    <p>When I visit a friend's home for the first time and need a glass, I look through the doors and guess: the room with the fridge is the kitchen. After the visit, I know the home, and the next request is fast. The car does the same. Code and the model share the work.</p>
+    <h2 id="idea-title">2. The idea: old agent against new agent</h2>
     <div class="scroll">
       <table>
-        <thead><tr><th>Part</th><th>Who does it</th><th>What it gives</th></tr></thead>
+        <thead><tr><th></th><th>Old: given map</th><th>New: unknown home</th></tr></thead>
         <tbody>
-          <tr><th>The map</th><td>Code: <code>MappingWorld</code></td><td>The seen floor cells, the areas, and the frontiers. The model never gets a range or a cell.</td></tr>
-          <tr><th>The meaning</th><td>The model</td><td>A room kind for each area, from its furniture, and the next place to drive to.</td></tr>
-          <tr><th>The notes</th><td>Code: <code>HomeNotes</code></td><td>The names, each thing that a look returned, and the room kinds. They start the next find.</td></tr>
+          <tr><th>At the start</th><td>All rooms, doors, and furniture</td><td class="new">Only what the first lidar scan sees</td></tr>
+          <tr><th>Map</th><td>The house record</td><td class="new">Code draws it from lidar scans while the car drives</td></tr>
+          <tr><th>Tools</th><td>go_to, look_around, report_found, give_up</td><td class="new">The same, plus name_area</td></tr>
+          <tr><th>go_to targets</th><td>A room or a thing</td><td class="new">A frontier, an area, or a thing</td></tr>
+          <tr><th>A look</th><td>Floor things of the room, small things within 1.5 m</td><td class="new">The same, plus floor things through doors up to 6 m</td></tr>
+          <tr><th>Drive</th><td>Anywhere in the house</td><td class="new">Only on cells that a scan saw</td></tr>
+          <tr><th>Memory</th><td>Optional: where the target was seen before</td><td class="new">Notes: every thing seen, and each room kind</td></tr>
+          <tr><th>Eval task</th><td>One find</td><td class="new">A row of 4 finds in one home</td></tr>
+          <tr><th>Program to beat</th><td>Nearest room first</td><td class="new">Nearest place first, with a plain list</td></tr>
         </tbody>
       </table>
     </div>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Word</th><th>Meaning</th></tr></thead>
-        <tbody>
-          <tr><th>Lidar</th><td>A sensor that turns a laser around and measures the distance to the nearest wall in each direction. Here it is simulated: 360 rays, one for each degree, up to 6 m.</td></tr>
-          <tr><th>Occupancy grid</th><td>A map cut into square cells, each free, blocked, or unknown. Here a cell is 0.25 m. The map keeps only the floor cells that a scan saw. All other cells are unknown.</td></tr>
-          <tr><th>Area</th><td>The seen cells of one room. The map names them Area_1, Area_2, and so on, in the order that a scan first saw them. The model does not get the kind of the room.</td></tr>
-          <tr><th>Frontier</th><td>A group of seen cells next to cells that the car can reach and has not seen. It is the edge of the map. A drive to a frontier explores.</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>The house world knows the exact position of the car. So this is a map with known positions, not SLAM (simultaneous localization and mapping, where the car must also find its own position on the map that it draws). Real SLAM comes with the real car.</p>
+    <p>Three new words. <b>Lidar</b> is a sensor that turns a laser and measures the distance to the nearest wall in each direction. An <b>area</b> is the seen part of one room, named Area_1, Area_2, and so on, with no room kind. A <b>frontier</b> is an edge of the map: seen floor next to floor that the car can reach but has not seen.</p>
+    <p>The split of work: code makes the map, the model reads its meaning, and code keeps the notes. The model never gets a range or a cell. The Strands loop, the two-look rule for <code>report_found</code>, and Claude Haiku 4.5 stay the same.</p>
   </section>
 
   <section class="section" data-lecture="how" aria-labelledby="how-title">
-    <h2 id="how-title">3. How it works: one row, step by step</h2>
-    <p>This is the scripted demo row of <code>scripts/make_demo_replay.py</code>, in house 2 of the sample file. <b>A script wrote the words and the tool calls of the model.</b> No model ran, and it cost nothing. The code made every other line. The row has three targets: DeskLamp, Toaster, and CreditCard.</p>
-    <p><b>Step 1, the start.</b> The car stands at (4.88, 8.62). Before the first message, the lidar scans one time. The scan sees 939 of the 1,951 floor cells of the house, in 4 areas, with 3 frontiers. The first message gives only that.</p>
-    <pre>Find: DeskLamp
+    <h2 id="how-title">3. One row, from the command to the next find</h2>
+    <p>Read it from the top down, as the flow of the old agent. Each column is one part, and each arrow is one call or one answer. The blue steps are new or changed. The example is find 1 of the demo row, shortened.</p>
+    <figure>
+      <div class="flow">
+        <svg viewBox="0 0 790 952" role="img" aria-label="One row as 28 steps between six parts: the eval command, explore, the Strands loop, the model, the five tools, and the car.">
+          <path class="life" d="M70 56 V944"></path>
+          <path class="life" d="M200 56 V944"></path>
+          <path class="life" d="M330 56 V944"></path>
+          <path class="life" d="M460 56 V944"></path>
+          <path class="life" d="M590 56 V944"></path>
+          <path class="life" d="M720 56 V944"></path>
+          <path class="band" d="M8 76 H782"></path>
+          <text class="phase" x="8" y="90">START</text>
+          <circle class="dot" cx="70" cy="116" r="3"></circle>
+          <text class="new" x="78" y="120">1 reads the houses, makes rows: a start and 4 targets. Cost bound of a row: US$8</text>
+          <path class="call" d="M70 146 H714"></path>
+          <path class="head" d="M720 146 l-8 -4 v8 z"></path>
+          <text class="new" x="78" y="140">2 MappingWorld(house, start): the first lidar scan sees 4 areas</text>
+          <circle class="dot" cx="70" cy="168" r="3"></circle>
+          <text class="new" x="78" y="172">3 ModelSearcher with empty HomeNotes. Shortest path to a DeskLamp</text>
+          <path class="call" d="M70 198 H194"></path>
+          <path class="head" d="M200 198 l-8 -4 v8 z"></path>
+          <text x="78" y="192">4 explore(car, &quot;DeskLamp&quot;, model, notes)</text>
+          <path class="call" d="M200 224 H324"></path>
+          <path class="head" d="M330 224 l-8 -4 v8 z"></path>
+          <text class="new" x="208" y="218">5 first message from notes + known_map(). Agent(5 tools), agent(message)</text>
+          <path class="band" d="M8 228 H782"></path>
+          <text class="phase" x="8" y="242">TURN: LOOK FIRST</text>
+          <path class="call" d="M330 272 H454"></path>
+          <path class="head" d="M460 272 l-8 -4 v8 z"></path>
+          <text x="338" y="266">6 request: system prompt + tool list + all messages</text>
+          <path class="back" d="M460 298 H336"></path>
+          <path class="head" d="M330 298 l8 -4 v8 z"></path>
+          <text x="452" y="292" text-anchor="end">7 toolUse: look_around()</text>
+          <path class="call" d="M330 324 H584"></path>
+          <path class="head" d="M590 324 l-8 -4 v8 z"></path>
+          <text x="338" y="318">8 runs look_around</text>
+          <path class="call" d="M590 350 H714"></path>
+          <path class="head" d="M720 350 l-8 -4 v8 z"></path>
+          <text x="598" y="344">9 car.look_around()</text>
+          <path class="back" d="M720 376 H596"></path>
+          <path class="head" d="M590 376 l8 -4 v8 z"></path>
+          <text class="new" x="712" y="370" text-anchor="end">10 room + through doors to 6 m + small to 1.5 m</text>
+          <path class="back" d="M590 402 H336"></path>
+          <path class="head" d="M330 402 l8 -4 v8 z"></path>
+          <text class="new" x="582" y="396" text-anchor="end">11 adds each to notes.seen. &quot;Sees 20 things: Fridge_1 in Area_1, ...&quot;</text>
+          <path class="band" d="M8 406 H782"></path>
+          <text class="phase" x="8" y="420">TURN: NAME A ROOM</text>
+          <path class="call" d="M330 450 H454"></path>
+          <path class="head" d="M460 450 l-8 -4 v8 z"></path>
+          <text x="338" y="444">12 request again, with the two new messages</text>
+          <path class="back" d="M460 476 H336"></path>
+          <path class="head" d="M330 476 l8 -4 v8 z"></path>
+          <text class="new" x="452" y="470" text-anchor="end">13 toolUse: name_area(&quot;Area_1&quot;, &quot;Kitchen&quot;)</text>
+          <path class="call" d="M330 502 H584"></path>
+          <path class="head" d="M590 502 l-8 -4 v8 z"></path>
+          <text class="new" x="338" y="496">14 notes.room_kinds[&quot;area_1&quot;] = &quot;Kitchen&quot;</text>
+          <path class="back" d="M590 528 H336"></path>
+          <path class="head" d="M330 528 l8 -4 v8 z"></path>
+          <text class="new" x="582" y="522" text-anchor="end">15 toolResult: &quot;Recorded: Area_1 is a Kitchen.&quot;</text>
+          <path class="band" d="M8 532 H782"></path>
+          <text class="phase" x="8" y="546">TURN: EXPLORE</text>
+          <path class="call" d="M330 576 H454"></path>
+          <path class="head" d="M460 576 l-8 -4 v8 z"></path>
+          <text x="338" y="570">16 request again</text>
+          <path class="back" d="M460 602 H336"></path>
+          <path class="head" d="M330 602 l8 -4 v8 z"></path>
+          <text class="new" x="452" y="596" text-anchor="end">17 toolUse: go_to(&quot;Frontier_2&quot;)</text>
+          <path class="call" d="M330 628 H584"></path>
+          <path class="head" d="M590 628 l-8 -4 v8 z"></path>
+          <text x="338" y="622">18 runs go_to: the name table gives the position</text>
+          <path class="call" d="M590 654 H714"></path>
+          <path class="head" d="M720 654 l-8 -4 v8 z"></path>
+          <text x="598" y="648">19 car.go_to(Pose2D(x, y))</text>
+          <path class="back" d="M720 680 H596"></path>
+          <path class="head" d="M590 680 l8 -4 v8 z"></path>
+          <text class="new" x="712" y="674" text-anchor="end">20 path on seen cells, scan each 0.5 m</text>
+          <path class="call" d="M590 706 H714"></path>
+          <path class="head" d="M720 706 l-8 -4 v8 z"></path>
+          <text class="new" x="598" y="700">21 car.known_map()</text>
+          <path class="back" d="M590 732 H336"></path>
+          <path class="head" d="M330 732 l8 -4 v8 z"></path>
+          <text class="new" x="582" y="726" text-anchor="end">22 &quot;Arrived at Frontier_2 ... Areas: ... Open frontiers: ...&quot;</text>
+          <path class="band" d="M8 736 H782"></path>
+          <text class="phase" x="8" y="750">TURNS: LOOK, LOOK, REPORT</text>
+          <circle class="dot" cx="330" cy="776" r="3"></circle>
+          <text x="338" y="780">23 two looks return DeskLamp_1, then report_found(&quot;DeskLamp_1&quot;)</text>
+          <circle class="dot" cx="330" cy="802" r="3"></circle>
+          <text x="338" y="806">24 our hook end_after_an_end_tool ends the loop</text>
+          <path class="band" d="M8 810 H782"></path>
+          <text class="phase" x="8" y="824">GRADE, THEN THE NEXT FIND</text>
+          <path class="back" d="M200 854 H76"></path>
+          <path class="head" d="M70 854 l8 -4 v8 z"></path>
+          <text x="78" y="848">25 SearchResult: found, stop, tokens. Report to the eval</text>
+          <circle class="dot" cx="70" cy="876" r="3"></circle>
+          <text x="78" y="880">26 grade(report): success. FindTrial: path, SPL, cost</text>
+          <path class="call" d="M70 906 H194"></path>
+          <path class="head" d="M200 906 l-8 -4 v8 z"></path>
+          <text class="new" x="78" y="900">27 same car, same notes: explore(car, &quot;Toaster&quot;, ...)</text>
+          <path class="call" d="M200 932 H324"></path>
+          <path class="head" d="M330 932 l-8 -4 v8 z"></path>
+          <text class="new" x="208" y="926">28 a new conversation: the first message lists 6 areas, 4 room kinds, 40 things</text>
+          <rect class="box" x="14" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="70" y="32" text-anchor="middle">Eval command</text>
+          <text class="small" x="70" y="47" text-anchor="middle">car_evals rows.py</text>
+          <rect class="ours" x="144" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="200" y="32" text-anchor="middle">explore()</text>
+          <text class="small" x="200" y="47" text-anchor="middle">explore.py</text>
+          <rect class="box" x="274" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="330" y="32" text-anchor="middle">Agent loop</text>
+          <text class="small" x="330" y="47" text-anchor="middle">Strands</text>
+          <rect class="box" x="404" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="460" y="32" text-anchor="middle">The model</text>
+          <text class="small" x="460" y="47" text-anchor="middle">Amazon Bedrock</text>
+          <rect class="ours" x="534" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="590" y="32" text-anchor="middle">Five tools</text>
+          <text class="small" x="590" y="47" text-anchor="middle">ExploreTools, notes</text>
+          <rect class="box" x="664" y="14" width="112" height="42" rx="5"></rect>
+          <text class="title" x="720" y="32" text-anchor="middle">The car</text>
+          <text class="small" x="720" y="47" text-anchor="middle">MappingWorld</text>
+        </svg>
+      </div>
+      <figcaption>A solid arrow is a call. A dashed arrow is what comes back. The blue columns are <code>packages/agent</code>.</figcaption>
+    </figure>
+  </section>
 
-The car is at (4.88, 8.62) in Area_1.
-
-What the car knows of this home, with positions in metres (x, y):
-Area_1
-  (the notes have no thing here)
-Area_2
-  (the notes have no thing here)
-Area_3
-  (the notes have no thing here)
-Area_4
-  (the notes have no thing here)
-
-Areas: Area_1, Area_2, Area_3, Area_4.
-Open frontiers:
-  Frontier_1 (0.88, 4.12) in Area_4, 2.25 m wide
-  Frontier_2 (9.62, 8.62) in Area_3, 2.25 m wide
-  Frontier_3 (9.62, 9.62) in Area_3, 2.25 m wide</pre>
-    <p><b>Step 2, a look.</b> The look sees the floor things of its room, the floor things of other rooms through a door up to 6 m, and the small things within 1.5 m.</p>
-    <pre><span class="c">model calls</span>   look_around()
-<span class="c">tool returns</span>  The car sees 20 things: DiningTable_1 in Area_1, Chair_1 in Area_1, ...,
-              Fridge_1 in Area_1, ..., TVStand_1 in Area_2, Sofa_1 in Area_2, ...</pre>
-    <p><b>Step 3, a name.</b> The model reads the furniture and names the area. The name can only be one of the four room kinds of ProcTHOR.</p>
-    <pre><span class="c">model says</span>    Area_1 has a fridge, a counter top, and a dining table, so it is a kitchen.
-<span class="c">model calls</span>   name_area(area="Area_1", room_kind="Kitchen")
-<span class="c">tool returns</span>  Recorded: Area_1 is a Kitchen.</pre>
-    <p><b>Step 4, a drive to a frontier.</b> The car drives 4.75 m and scans 10 more times on the way. Two new areas come into the map. Frontier_2 and Frontier_3 close, and two new frontiers open.</p>
-    <pre><span class="c">model calls</span>   go_to(place="Frontier_2")
-<span class="c">tool returns</span>  Arrived at Frontier_2. The car is at (9.62, 8.62) in Area_3. The drive took 16 s.
-              Areas: Area_1 (Kitchen), Area_2 (LivingRoom), Area_3, Area_4, Area_5, Area_6.
-              Open frontiers:
-                Frontier_1 (0.88, 4.12) in Area_4, 2.25 m wide
-                Frontier_4 (11.12, 2.88) in Area_6, 5.00 m wide
-                Frontier_5 (14.38, 7.38) in Area_5, 6.25 m wide</pre>
-    <p><b>Step 5, the find.</b> The script names Area_3 a bedroom, drives to Frontier_5, and looks. The look returns DeskLamp_1 in Area_5. The code accepts a report only after two looks of this find returned the thing, so the script looks again and then calls <code>report_found</code>.</p>
-    <p><b>Step 6, the next find.</b> Find 2 is a new conversation. Its first message comes from the notes: 6 areas, 4 room kinds, and 40 things. The script drives straight to the counter top, and two looks return the toaster.</p>
-    <pre>Find: Toaster
-
-The car is at (14.38, 7.38) in Area_5 (Bedroom).
-
-What the car knows of this home, with positions in metres (x, y):
-Area_1 (Kitchen)
-  DiningTable_1 (5.85, 6.75)
-  Chair_1 (4.96, 6.75)
-  <span class="c">... 11 more things of Area_1, CounterTop_1 (6.37, 10.03) among them, then Area_2 (LivingRoom)
-  to Area_6, with 40 things in all</span>
-
-Areas: Area_1 (Kitchen), Area_2 (LivingRoom), Area_3 (Bedroom), Area_4, Area_5 (Bedroom), Area_6.
-Open frontiers:
-  Frontier_1 (0.88, 4.12) in Area_4, 2.25 m wide
-  Frontier_6 (9.12, 3.12) in Area_6, 2.00 m wide
-  Frontier_7 (12.38, 3.12) in Area_6, 2.00 m wide</pre>
-    <p>A look of find 2 also returned CreditCard_1 on the kitchen counter. So in find 3 the notes already hold the target, and two looks find it with no drive.</p>
-    <h3>The map of find 1, scan by scan</h3>
-    <p>Move the slider over the 18 scans of find 1 that added cells. The blue cells are new in that scan. The orange dots are the open frontiers.</p>
-    <input type="range" id="scan" min="0" max="17" value="0" step="1" aria-label="Scan number">
-    <div class="plan">
-      <svg id="map" role="img" aria-label="The cells that the lidar of the car has seen after one scan, with the walls next to them, the path of the car, and the open frontiers."></svg>
-    </div>
-    <div class="legend" aria-hidden="true">
-      <span><i class="k-area"></i>seen cells, one tint for each area</span>
-      <span><i class="k-new"></i>new in this scan</span>
-      <span><i class="k-frontier"></i>open frontier</span>
-      <span><i class="k-car"></i>the car</span>
-      <span><i class="k-range"></i>scan range, 6 m</span>
-    </div>
-    <p class="status" id="scan-status" aria-live="polite"></p>
-    <div class="readout">
-      <div><span class="label">New cells</span><b id="out-new">0</b></div>
-      <div><span class="label">Seen cells</span><b id="out-total">0</b></div>
-      <div><span class="label">Areas</span><b id="out-areas">0</b></div>
-      <div><span class="label">Frontiers</span><b id="out-frontiers">0</b></div>
+  <section class="section" data-lecture="key-points" aria-labelledby="key-title">
+    <h2 id="key-title">4. What the flow shows</h2>
+    <div class="key">
+      <p><b>Code makes the map, and the model reads it.</b> The model gets names: Area_1, Frontier_2, Sofa_1. It never gets a range or a cell. As before, a name table changes each name to a position.</p>
+      <p><b>Only a drive changes the map.</b> The car scans at the start, after each 0.5 m of a drive, and at the end of each leg. So a <code>go_to</code> result ends with the areas and the open frontiers. A look does not scan, and its result gives only the things and their areas.</p>
+      <p><b>A drive uses only seen cells.</b> To reach a place past the edge of the map, the car drives to the nearest seen cell, scans, and plans again. It returns BLOCKED when no seen cell is nearer.</p>
+      <p><b>The memory is code, not the conversation.</b> The tools write each look and each room name into <code>HomeNotes</code>. Each find is a new conversation, and its first message comes from the notes. The eval keeps the same <code>MappingWorld</code> for the row, so the map stays too.</p>
+      <p><b>The port grows.</b> <code>ExplorerCar</code> is <code>Car</code> plus <code>Mapper</code>: <code>known_map()</code> and <code>area_at()</code>. Pyright checks in <code>uv run poe check</code> that <code>MappingWorld</code> has these methods with the right types. Python does not check it when the program runs. Later, the SLAM map of the real car gives the same port.</p>
+      <p><b>The grade is the same, for each find.</b> The shortest path starts where the find starts. The model still never sees the grade.</p>
     </div>
   </section>
 
   <section class="section" data-lecture="under-the-hood" aria-labelledby="hood-title">
-    <h2 id="hood-title">4. Under the hood: what the code does</h2>
-    <p>The map is in <code>packages/sim/src/car_sim/mapping_world.py</code>, the look rule in <code>sight.py</code>, the agent in <code>packages/agent/src/car_agent/explore.py</code>, and the eval in <code>packages/evals/src/car_evals/rows.py</code>. The code below is the real code, shortened, with comments for this page.</p>
-
-    <h3>The scan: rays over the grid</h3>
-    <pre>def scan(grid, eye, scan_range=6.0):
-    start = grid.cell_of(eye)
-    seen = {start}
-    ray_step = grid.cell_size / 2                 <span class="c"># 0.125 m: a ray cannot skip a cell</span>
-    for ray in range(360):                        <span class="c"># one ray for each degree</span>
-        angle = 2 * math.pi * ray / 360
-        cell = start
-        for step in range(1, floor(scan_range / ray_step) + 1):   <span class="c"># 48 steps to 6 m</span>
-            there = grid.cell_of(eye + step * ray_step * (cos(angle), sin(angle)))
-            if there == cell:
-                continue                          <span class="c"># still in the same cell</span>
-            passage = grid.passage(cell, there)   <span class="c"># may the car step from cell to there?</span>
-            if passage is None:
-                break                             <span class="c"># a wall: this ray stops</span>
-            seen.update(passage)                  <span class="c"># on a diagonal, the corner cell too</span>
-            cell = there
-    return seen</pre>
-    <p>The ray uses the same step test as the drive, so a ray stops at a wall and goes through a door. On a diagonal step, <code>passage</code> needs a corner cell that the car can pass, and it marks that corner as seen. Without the corner, a ray past a door corner left part of the map cut off from the car. A review found that bug, and a test now checks it.</p>
-
-    <h3>The seen map and the areas</h3>
-    <pre>class SeenMap:
-    def add(self, cells):
-        for cell in cells:
-            room = self._grid.room_of(cell)       <span class="c"># the room of the house record</span>
-            if room is not None and cell not in self._seen:
-                self._seen[cell] = self._areas.setdefault(room, f"area_{len(self._areas) + 1}")
-                <span class="c"># a new room gets the next area name: area_1, area_2, ...</span></pre>
-
-    <h3>Frontiers: the edge of the map</h3>
-    <pre>def frontier_groups(grid, seen):
-    edge = {cell for cell in seen
-            if any(next_to(cell, step) not in seen           <span class="c"># a neighbour is unknown</span>
-                   and grid.can_pass(cell, next_to(cell, step))  <span class="c"># and the car can step there</span>
-                   for step in STRAIGHT)}
-    <span class="c"># then join the edge cells that touch at a side or a corner into groups</span>
-    return [group for group in groups if len(group) &gt;= 2]  <span class="c"># one cell is too small</span>
-
-<span class="c"># SeenMap._frontier: one Frontier for each group</span>
-Frontier(centre_of_the_cell_nearest_the_mean, len(group) * 0.25, area_of_that_cell)
-<span class="c"># width_m: 9 cells x 0.25 m = 2.25 m wide</span></pre>
-
-    <h3>The drive: only on seen cells</h3>
-    <pre>def go_to(self, goal, *, timeout_s):
-    goal_cell = self._grid.snap_to_cell(goal)
-    while True:
-        distances, previous = self._grid.distances_within(here, self.map.cells)  <span class="c"># seen cells only</span>
-        best = min(distances, key=lambda cell: (
-            self._grid.room_of(cell) != goal_room,    <span class="c"># 1. a cell in the room of the goal</span>
-            distance(cell, goal),                     <span class="c"># 2. then the nearest to the goal</span>
-            distances[cell]))                         <span class="c"># 3. then the shortest drive</span>
-        if best == here:
-            break                                     <span class="c"># no seen cell is nearer: stop</span>
-        for cell in cells_between(here, best, previous):   <span class="c"># one leg</span>
-            self._position = centre(cell)
-            if since_scan &gt;= 0.5:
-                self._scan()                          <span class="c"># a scan each 0.5 m</span>
-        self._scan()                                  <span class="c"># a scan at the end of the leg, then plan again</span>
-    return ARRIVED if at goal_cell else BLOCKED</pre>
-    <p>Each scan can add cells, so the next leg can go further. The loop stops at the goal or when no seen cell is nearer to it.</p>
-
-    <h3>The look: one rule for the car and the replay</h3>
-    <pre>def items_in_a_look(house, eye, sight_range, door_range):
-    through_doors = (item for item in house.items
-                     if item.holder_id is None                  <span class="c"># a floor thing</span>
-                     and distance(eye, item) &lt;= door_range      <span class="c"># up to 6 m</span>
-                     and has_clear_line(house, eye, item.position))  <span class="c"># no wall on the line</span>
-    return unique(visible_items(house, eye, sight_range), through_doors)
-    <span class="c"># visible_items: the floor things of this room and the small things within 1.5 m</span></pre>
-
-    <h3>The agent: five tools and the notes</h3>
+    <h2 id="hood-title">5. Under the hood</h2>
+    <p>The new port, in <code>car_core/ports.py</code>:</p>
+    <pre>class Mapper(Protocol):
+    def known_map(self) -> KnownMap: ...        <span class="c"># the areas and the open frontiers</span>
+    def area_at(self, point) -> str | None: ...  <span class="c"># the area of a point, or None</span></pre>
+    <p>The agent is <code>car_agent/explore.py</code>. The tools write into the notes, and the notes start each find.</p>
     <pre>@dataclass
 class HomeNotes:
-    names: PlaceNames          <span class="c"># Frontier_2, Sofa_1, ...: the same name in each message</span>
-    seen: dict[Detection, None]  <span class="c"># each thing that a look returned, in order</span>
-    room_kinds: dict[str, str]   <span class="c"># area_1 -&gt; "Kitchen", from name_area</span>
+    names: PlaceNames             <span class="c"># Frontier_2, Sofa_1: one name in each message</span>
+    seen: dict[Detection, None]   <span class="c"># each thing that a look returned</span>
+    room_kinds: dict[str, str]    <span class="c"># area_1 -&gt; "Kitchen", from name_area</span>
 
 def explore(car, target_kind, model, *, notes, limits):
-    tools = ExploreTools(car, notes)                   <span class="c"># the tools write into the notes</span>
+    tools = ExploreTools(car, notes)
     return run_model(model,
         [tools.go_to, tools.look_around, tools.name_area, tools.report_found, tools.give_up],
         EXPLORE_PROMPT,
-        explore_message(car, target_kind, notes))      <span class="c"># a new conversation for each find</span></pre>
-    <p>A <code>go_to</code> result ends with <code>map_lines</code>: the areas and the open frontiers. A look does not scan, so its result gives only the things and their areas.</p>
-
-    <h3>The row eval</h3>
-    <pre>def run_find(world, house, searcher, number, target_kind):
-    viewpoint = nearest_viewpoint(house, world.grid, world.pose(), target_kind, is_in_row_view)
-    <span class="c"># the shortest path starts where the find before it ended, over the whole house</span>
-    report = searcher.find(world, target_kind)         <span class="c"># the same world: the map stays</span>
-    ...
-
-def spl(self):
-    if self.outcome is not Outcome.SUCCESS:
-        return 0.0
-    longest = max(self.shortest_path_m, self.path_m)
-    return 1.0 if longest == 0 else self.shortest_path_m / longest   <span class="c"># found with no drive: 1</span>
-
-class NearestPlaceFirst:                               <span class="c"># the program with no model</span>
-    def find(self, car, target_kind):
-        found = self._look(car, target_kind)           <span class="c"># look first</span>
-        while found is None:
-            place = a noted target, or else the nearest frontier or unchecked furniture
-            car.go_to(place)
-            found = self._look(car, target_kind)       <span class="c"># self._seen is its plain list</span>
-
-<span class="c"># --no-notes adds this entrant: a new searcher, with empty notes, for each find after the first</span>
-RowEntrant(NO_NOTES, make, new_for_each_find=True)</pre>
-    <p><code>--no-notes</code> is an <b>ablation</b>: an experiment that removes one part to measure what it adds. The world is the same object for the whole row, so the map stays. A real car keeps its SLAM map. So the ablation removes only the notes.</p>
+        explore_message(car, target_kind, notes))   <span class="c"># a new conversation for each find</span></pre>
+    <p>Why a new conversation for each find: one long conversation grows with each find, so each model call costs more. The notes keep each find short, and they let the eval test the notes alone.</p>
   </section>
 
   <section class="section" data-lecture="ways-to-run" aria-labelledby="run-title">
-    <h2 id="run-title">5. Ways to run it</h2>
-    <p>Run each command from the root of the repository. <code>train.jsonl.gz</code> is the training house file of ProcTHOR-10K. The sample file in the repository has 3 houses.</p>
-    <h3>The tests: no model, no cost</h3>
-    <pre class="cmd">uv run pytest packages/sim/tests/test_mapping_world.py packages/agent/tests/test_explore.py packages/evals/tests/test_rows.py tests/test_export_replay.py -q --no-cov</pre>
-    <p>These 87 tests took 86 s on this PC. The agent tests use a scripted model: a fake model that plays a fixed list of answers, as in part 3.</p>
-    <h3>The program with no model: no cost</h3>
+    <h2 id="run-title">6. Ways to run it</h2>
+    <p>The tests use a scripted model and cost nothing. The program with no model also costs nothing:</p>
     <pre class="cmd">uv run python -m car_evals train.jsonl.gz --houses 100 --tasks-per-house 1 --row 4 --seed 1</pre>
-    <p>This makes 99 rows of 4 targets and runs nearest place first on each. It took 111 s on this PC.</p>
-    <h3>The model agent: this costs money</h3>
-    <pre class="cmd">uv run python -m car_evals train.jsonl.gz --houses 20 --tasks-per-house 1 --row 4 --seed 1 --agent "global.anthropic.claude-haiku-4-5-20251001-v1:0" --max-cost 12 --out rows.json</pre>
-    <p>It calls Claude Haiku 4.5 on Amazon Bedrock and needs an AWS sign-in. The cost guard counts the worst case of one find: 400,000 tokens at US$5 for each million output tokens, so US$2. A row of 4 is US$8. The run stops before a row when the cost so far plus US$8 is above <code>--max-cost</code>.</p>
-    <h3>The ablation: this costs money</h3>
-    <pre class="cmd">uv run python -m car_evals train.jsonl.gz --houses 20 --tasks-per-house 1 --row 4 --seed 1 --agent "global.anthropic.claude-haiku-4-5-20251001-v1:0" --no-notes --max-cost 20 --out rows-no-notes.json</pre>
-    <p>Two model agents run, so the bound of a row is US$16, and <code>--max-cost</code> must be 16 or more.</p>
-    <h3>The replay app and the video</h3>
-    <pre class="cmd">uv run poe replay train.jsonl.gz rows.json rows-replay.json
-npm --prefix viewer/home-replay run dev
-npm --prefix viewer/home-replay run record -- --replay rows-replay.json --trial 1 --out row.mp4</pre>
-    <p>The first line turns the <code>--out</code> file into a replay file. The second serves the app, and you open the replay file in it. The third writes an MP4 frame by frame through headless Chrome or Edge and ffmpeg. The demo row of part 3 is the file <code>viewer/home-replay/tests/fixtures/demo-row.json</code>, and <code>uv run poe demo-replay</code> makes it again.</p>
+    <p>Add <code>--agent "global.anthropic.claude-haiku-4-5-20251001-v1:0"</code> to run the model. This costs money, and the cost guard needs <code>--max-cost</code> of at least US$8, the worst case of one row. Add <code>--no-notes</code> for the <b>ablation</b>: an experiment that removes one part to measure what it adds. That agent forgets its notes between finds but keeps the map, as a real car keeps its SLAM map. <code>npm --prefix viewer/home-replay run dev</code> opens the replay app, which shows only what the car knew at each time.</p>
   </section>
 
   <section class="section" data-lecture="examples" aria-labelledby="examples-title">
-    <h2 id="examples-title">6. Examples</h2>
-    <h3>The bar for the model: nearest place first on 99 rows</h3>
-    <p>Nearest place first looks, then drives to the nearest open frontier or piece of furniture that it did not drive to, and looks again. It keeps a plain list of each thing that it saw. These are the 99 training rows of the free command in part 5.</p>
-    <div class="scroll">
-      <table>
-        <thead><tr><th>Find</th><th>Found</th><th>SPL</th><th>Path</th><th>Shortest path</th><th>Looks</th></tr></thead>
-        <tbody>
-          <tr><th>1</th><td class="num">100%</td><td class="num">0.303</td><td class="num">24.0 m</td><td class="num">5.2 m</td><td class="num">10.2</td></tr>
-          <tr><th>2</th><td class="num">100%</td><td class="num">0.657</td><td class="num">10.1 m</td><td class="num">5.0 m</td><td class="num">3.9</td></tr>
-          <tr><th>3</th><td class="num">99.0%</td><td class="num">0.725</td><td class="num">8.1 m</td><td class="num">4.7 m</td><td class="num">2.7</td></tr>
-          <tr><th>4</th><td class="num">100%</td><td class="num">0.708</td><td class="num">10.4 m</td><td class="num">4.1 m</td><td class="num">3.4</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p>The first find has no map, so the program explores. The later finds are more than twice as good, because the map stays and the plain list can already hold the target. The model agent must beat these numbers with its room names and its guesses. The one miss is a bottle 1.55 m from the centre of a long counter top. A look at the centre sees only 1.5 m.</p>
-    <h3>SPL in the demo row</h3>
-    <p>Nearest place first also ran the demo row of part 3. In find 1 it drove 65.27 m with 27 looks. The shortest path to a cell that sees a desk lamp is 8.77 m.</p>
-    <p class="sum">SPL = 8.77 m / 65.27 m = 0.134</p>
-    <p>In find 2 it drove 9.10 m against a shortest path of 7.39 m, so the SPL is 0.812. In find 3 it saw the credit card from where it stood, with no drive, so the SPL is 1.</p>
-    <h3>The model on 29 test rows</h3>
-    <p>Claude Haiku 4.5 ran 29 rows of 4 finds in the test houses. "No notes" is the ablation: the same agent forgets its notes between finds. The run cost US$6.52.</p>
+    <h2 id="examples-title">7. Examples: what it measured</h2>
+    <p>Three prompt rules came from failures on 20 training rows. First, look before the first drive: in 8 of 60 later finds, the model drove to a target that was already in sight, and SPL was 0. Second, do not drive between the two looks. Third, before <code>give_up</code>, look next to each piece of furniture where the object can be. With all three rules, 80 of 80 finds succeeded.</p>
+    <p>Then the final prompt ran on 29 test rows of 4 finds, for US$6.52.</p>
     <div class="scroll">
       <table>
         <thead><tr><th>SPL</th><th>Find 1</th><th>Find 2</th><th>Find 3</th><th>Find 4</th></tr></thead>
         <tbody>
           <tr><th>Nearest place first</th><td class="num">0.331</td><td class="num">0.686</td><td class="num">0.614</td><td class="num">0.708</td></tr>
           <tr><th>Model agent</th><td class="num">0.350</td><td class="num">0.599</td><td class="num">0.612</td><td class="num">0.612</td></tr>
-          <tr><th>No notes</th><td class="num">0.360</td><td class="num">0.502</td><td class="num">0.413</td><td class="num">0.513</td></tr>
+          <tr><th>Model, no notes</th><td class="num">0.360</td><td class="num">0.502</td><td class="num">0.413</td><td class="num">0.513</td></tr>
         </tbody>
       </table>
     </div>
-    <p>On finds 2 to 4, the notes add 0.131 SPL (95% interval 0.055 to 0.208). But the plain list is still 0.061 SPL better there, because it holds each thing at its exact position.</p>
+    <p>The notes work: on finds 2 to 4 they add 0.131 SPL (95% interval 0.055 to 0.208). On find 1, the model and the program are level. On finds 2 to 4, the program is 0.061 SPL better, because its plain list holds each thing at its exact position. In this house world, a guess adds little to a full list. The spread from run to run is large: the same prompt on the same rows gave 0.589 and 0.700 for find 2.</p>
   </section>
 
   <section class="section" data-lecture="hands-on" aria-labelledby="try-title">
-    <h2 id="try-title">7. Hands-on</h2>
-    <p>Each task runs on this PC with no model and costs nothing. For each task, first write down what you expect. Then run it.</p>
+    <h2 id="try-title">8. Hands-on</h2>
+    <p>Both tasks cost nothing. First write down what you expect, then run it.</p>
     <ol class="tasks">
-      <li>Run the 3 sample rows: <code>uv run python -m car_evals packages/sim/tests/data/procthor_sample.jsonl --houses 3 --tasks-per-house 1 --row 3 --seed 1</code>. Why is the SPL of find 1 the lowest?</li>
-      <li>Save the script below as <code>try_drive.py</code> in the root of the repository and run it with <code>uv run python try_drive.py</code>. Count the scans and read the status. Do not commit the file.</li>
-      <li>Give <code>MappingWorld</code> the argument <code>scan_range=3.0</code>. How many cells does the first scan see now, and how many frontiers are open?</li>
-      <li>Run <code>npm --prefix viewer/home-replay run dev</code>, open <code>viewer/home-replay/tests/fixtures/demo-row.json</code> in the app, and choose the trial "model agent". Watch find 3 start with the whole map of finds 1 and 2.</li>
+      <li>Run <code>uv run python -m car_evals packages/sim/tests/data/procthor_sample.jsonl --houses 3 --tasks-per-house 1 --row 3 --seed 1</code>. Why is the SPL of find 1 the lowest?</li>
+      <li>Open <code>viewer/home-replay/tests/fixtures/demo-row.json</code> in the replay app and play the trial "model agent". Watch find 3 start with the map of finds 1 and 2.</li>
     </ol>
-    <pre>from pathlib import Path
-
-from car_core import Point2D, Pose2D
-from car_sim import MappingWorld, read_houses
-
-house = list(read_houses(Path("packages/sim/tests/data/procthor_sample.jsonl")))[2]
-car = MappingWorld(house, Point2D(4.875, 8.625))
-print(len(car.map.cells), "cells after the first scan")
-result = car.go_to(Pose2D(14.88, 8.25), timeout_s=600)
-print(result.status, result.final_pose, round(car.distance_driven, 2), "m")
-print(len(car.scans), "scans that added cells,", len(car.map.cells), "cells")
-for frontier in car.known_map().frontiers:
-    print(frontier)</pre>
-    <p class="note">Answers from a run on 29 November 2026. Task 1: SPL 0.351, 0.748, and 0.811, because find 1 must explore and later finds use the map and the list. Task 2: 939 cells first, then arrived at (14.875, 8.125) after 11.27 m, with 19 scans that added cells, the first scan among them, and 1,663 cells. Task 3: 445 cells, 2 areas, and 1 frontier.</p>
+    <p class="note">Answer to task 1, from a run on 29 November 2026: SPL 0.351, 0.748, and 0.811. Find 1 must explore, and the later finds use the map and the list.</p>
   </section>
 
   <section class="section" data-lecture="quiz" aria-labelledby="check-title">
-    <h2 id="check-title">8. Quiz</h2>
+    <h2 id="check-title">9. Quiz</h2>
     <div class="questions">
       <div class="question">
         <p>Why does the model get frontiers and not the 360 lidar ranges?</p>
         <details><summary>Answer</summary>A model is bad at arithmetic over many numbers. Code turns the ranges into a few named places, and the model reads their meaning.</details>
       </div>
       <div class="question">
-        <p>A frontier is 2.25 m wide. How many edge cells are in its group?</p>
-        <details><summary>Answer</summary>9 cells. The width is the number of cells times 0.25 m.</details>
-      </div>
-      <div class="question">
-        <p>The goal of a <code>go_to</code> is a fridge that a look showed through a door, past the end of the map. What does the drive do?</p>
-        <details><summary>Answer</summary>It drives to the seen cell nearest to the fridge, in the room of the fridge if it can, and scans on the way. Then it plans again over the new cells. It stops at the goal (arrived) or when no seen cell is nearer (blocked).</details>
-      </div>
-      <div class="question">
         <p>Find 2 starts. What does the model know of find 1?</p>
-        <details><summary>Answer</summary>Only the notes in the first message: the areas with their room kinds, the things that the looks returned, and the open frontiers. Find 2 is a new conversation, so the words of find 1 are gone.</details>
+        <details><summary>Answer</summary>Only the notes in the first message: the areas with their room kinds, the things that the looks returned, and the open frontiers. The words of find 1 are gone.</details>
       </div>
       <div class="question">
-        <p>With <code>--no-notes</code>, what stays from one find to the next, and why?</p>
-        <details><summary>Answer</summary>The map stays, because a real car keeps its SLAM map. The names, the things, and the room kinds go. So the ablation measures only what the notes add.</details>
+        <p>With <code>--no-notes</code>, why does the map stay?</p>
+        <details><summary>Answer</summary>A real car keeps its SLAM map. So the ablation removes only the notes and measures what they add.</details>
       </div>
       <div class="question">
-        <p>A program finds the target. The shortest path is 5 m, and it drove 20 m. What is its SPL?</p>
-        <details><summary>Answer</summary>0.25. On a success, SPL is the shortest path divided by the driven path: 5 m / 20 m.</details>
+        <p>Why did the program with no model beat the model on later finds?</p>
+        <details><summary>Answer</summary>Its plain list holds the exact position of each thing that it saw. A room name or a guess adds little to that list in this house world.</details>
       </div>
     </div>
   </section>
 
-  <p class="note">More detail: decision 0038 (the unknown home and the row eval) and decision 0039 (the replay app). The house is one of the ProcTHOR-10K houses, Allen Institute for AI, Apache License 2.0.</p>
+  <p class="note">The house world knows the exact position of the car, so this is a map with known positions, not SLAM. The houses are from ProcTHOR-10K, Allen Institute for AI, Apache License 2.0.</p>
 </main>
-
-<script>
-  const SCANS = {"cell":0.25,"areas":["area_1","area_2","area_3","area_4","area_5","area_6"],"cells":[[19,34,0,0],[18,34,0,0],[19,33,0,0],[19,35,0,0],[20,34,0,0],[18,33,0,0],[18,35,0,0],[20,33,0,0],[20,35,0,0],[17,34,0,0],[19,32,0,0],[19,36,0,0],[21,34,0,0],[17,33,0,0],[17,35,0,0],[18,32,0,0],[18,36,0,0],[20,32,0,0],[20,36,0,0],[21,33,0,0],[21,35,0,0],[17,32,0,0],[17,36,0,0],[21,32,0,0],[21,36,0,0],[16,34,1,0],[19,31,0,0],[19,37,0,0],[22,34,0,0],[16,33,1,0],[16,35,1,0],[18,31,0,0],[18,37,0,0],[20,31,0,0],[20,37,0,0],[22,33,0,0],[22,35,0,0],[16,32,1,0],[16,36,1,0],[17,31,0,0],[17,37,0,0],[21,31,0,0],[21,37,0,0],[22,32,0,0],[22,36,0,0],[15,34,1,0],[19,30,0,0],[19,38,0,0],[23,34,0,0],[15,33,1,0],[15,35,1,0],[18,30,0,0],[18,38,0,0],[20,30,0,0],[20,38,0,0],[23,33,0,0],[23,35,0,0],[16,31,1,0],[16,37,1,0],[22,31,0,0],[22,37,0,0],[15,32,1,0],[15,36,1,0],[17,30,0,0],[17,38,0,0],[21,30,0,0],[21,38,0,0],[23,32,0,0],[23,36,0,0],[14,34,1,0],[15,31,1,0],[15,37,1,0],[16,30,1,0],[16,38,1,0],[19,29,0,0],[19,39,0,0],[22,30,0,0],[22,38,0,0],[23,31,0,0],[23,37,0,0],[24,34,0,0],[14,33,1,0],[14,35,1,0],[18,29,0,0],[18,39,0,0],[20,29,0,0],[20,39,0,0],[24,33,0,0],[24,35,0,0],[14,32,1,0],[14,36,1,0],[17,29,0,0],[17,39,0,0],[21,29,0,0],[21,39,0,0],[24,32,0,0],[24,36,0,0],[15,30,1,0],[15,38,1,0],[23,30,0,0],[23,38,0,0],[14,31,1,0],[14,37,1,0],[16,29,1,0],[16,39,1,0],[22,29,0,0],[22,39,0,0],[24,31,0,0],[24,37,0,0],[13,34,1,0],[19,28,0,0],[19,40,0,0],[25,34,0,0],[13,33,1,0],[13,35,1,0],[18,28,0,0],[18,40,0,0],[20,28,0,0],[20,40,0,0],[25,33,0,0],[25,35,0,0],[13,32,1,0],[13,36,1,0],[17,28,0,0],[17,40,0,0],[21,28,0,0],[21,40,0,0],[25,32,0,0],[25,36,0,0],[14,30,1,0],[14,38,1,0],[15,29,1,0],[15,39,1,0],[23,29,0,0],[23,39,0,0],[24,30,0,0],[24,38,0,0],[13,31,1,0],[13,37,1,0],[16,28,1,0],[16,40,1,0],[22,28,0,0],[22,40,0,0],[25,31,0,0],[25,37,0,0],[12,34,1,0],[19,27,0,0],[19,41,0,0],[26,34,0,0],[12,33,1,0],[12,35,1,0],[14,29,1,0],[14,39,1,0],[18,27,0,0],[18,41,0,0],[20,27,0,0],[20,41,0,0],[24,29,0,0],[24,39,0,0],[26,33,0,0],[26,35,0,0],[13,30,1,0],[13,38,1,0],[15,28,1,0],[15,40,1,0],[23,28,0,0],[23,40,0,0],[25,30,0,0],[25,38,0,0],[12,32,1,0],[12,36,1,0],[17,27,0,0],[17,41,0,0],[21,27,0,0],[21,41,0,0],[26,32,0,0],[26,36,0,0],[12,31,1,0],[12,37,1,0],[16,27,1,0],[16,41,1,0],[22,27,0,0],[22,41,0,0],[26,31,0,0],[26,37,0,0],[13,29,1,0],[13,39,1,0],[14,28,1,0],[14,40,1,0],[24,28,0,0],[24,40,0,0],[25,29,0,0],[25,39,0,0],[11,34,1,0],[19,26,0,0],[19,42,0,0],[27,34,0,0],[11,33,1,0],[11,35,1,0],[12,30,1,0],[12,38,1,0],[15,27,1,0],[15,41,1,0],[18,26,0,0],[18,42,0,0],[20,26,0,0],[20,42,0,0],[23,27,0,0],[23,41,0,0],[26,30,0,0],[26,38,0,0],[27,33,0,0],[27,35,0,0],[11,32,1,0],[11,36,1,0],[17,26,0,0],[17,42,0,0],[21,26,0,0],[21,42,0,0],[27,32,0,0],[27,36,0,0],[13,28,1,0],[13,40,1,0],[25,28,0,0],[25,40,0,0],[11,31,1,0],[11,37,1,0],[16,26,1,0],[16,42,1,0],[22,26,0,0],[22,42,0,0],[27,31,0,0],[27,37,0,0],[12,29,1,0],[12,39,1,0],[14,27,1,0],[14,41,1,0],[24,27,0,0],[24,41,0,0],[26,29,0,0],[26,39,0,0],[11,30,1,0],[11,38,1,0],[15,26,1,0],[15,42,1,0],[23,26,0,0],[23,42,0,0],[27,30,0,0],[27,38,0,0],[10,34,1,0],[19,25,0,0],[28,34,0,0],[10,33,1,0],[10,35,1,0],[18,25,0,0],[20,25,0,0],[28,33,0,0],[28,35,0,0],[10,32,1,0],[10,36,1,0],[12,28,1,0],[12,40,1,0],[13,27,1,0],[13,41,1,0],[17,25,0,0],[21,25,0,0],[25,27,0,0],[25,41,0,0],[26,28,0,0],[26,40,0,0],[28,32,0,0],[28,36,0,0],[11,29,1,0],[11,39,1,0],[14,26,1,0],[14,42,1,0],[24,26,0,0],[24,42,0,0],[27,29,0,0],[27,39,0,0],[10,31,1,0],[10,37,1,0],[16,25,1,0],[22,25,0,0],[28,31,0,0],[28,37,0,0],[10,30,1,0],[10,38,1,0],[15,25,1,0],[23,25,0,0],[28,30,0,0],[28,38,0,0],[12,27,1,0],[12,41,1,0],[26,27,0,0],[26,41,0,0],[9,34,1,0],[11,28,1,0],[11,40,1,0],[13,26,1,0],[13,42,1,0],[19,24,0,0],[25,26,0,0],[25,42,0,0],[27,28,0,0],[27,40,0,0],[29,34,0,0],[9,33,1,0],[9,35,1,0],[18,24,0,0],[20,24,0,0],[29,33,0,0],[29,35,0,0],[9,32,1,0],[9,36,1,0],[17,24,0,0],[21,24,0,0],[29,32,0,0],[29,36,0,0],[10,29,1,0],[10,39,1,0],[14,25,1,0],[24,25,0,0],[28,29,0,0],[28,39,0,0],[9,31,1,0],[9,37,1,0],[16,24,1,0],[22,24,0,0],[29,31,0,0],[29,37,0,0],[11,27,1,0],[11,41,1,0],[12,26,1,0],[12,42,1,0],[26,26,0,0],[26,42,0,0],[27,27,0,0],[27,41,0,0],[9,30,1,0],[9,38,1,0],[15,24,1,0],[23,24,0,0],[29,30,0,0],[29,38,0,0],[10,28,1,0],[10,40,1,0],[13,25,1,0],[25,25,0,0],[28,28,0,0],[28,40,0,0],[8,34,1,0],[19,23,0,0],[30,34,0,0],[8,33,1,0],[8,35,1,0],[18,23,0,0],[20,23,0,0],[30,33,0,0],[30,35,0,0],[8,32,1,0],[8,36,1,0],[9,29,1,0],[9,39,1,0],[14,24,1,0],[17,23,0,0],[21,23,0,0],[24,24,0,0],[29,29,0,0],[29,39,0,0],[30,32,0,0],[30,36,0,0],[11,26,1,0],[11,42,1,0],[27,26,0,0],[27,42,0,0],[8,31,1,0],[8,37,1,0],[10,27,1,0],[10,41,1,0],[12,25,1,0],[16,23,1,0],[22,23,0,0],[26,25,0,0],[28,27,0,0],[28,41,0,0],[30,31,0,0],[30,37,0,0],[9,28,1,0],[9,40,1,0],[13,24,1,0],[25,24,0,0],[29,28,0,0],[29,40,0,0],[8,30,1,0],[8,38,1,0],[15,23,1,0],[23,23,0,0],[30,30,0,0],[30,38,0,0],[7,34,1,0],[19,22,0,0],[31,34,0,0],[7,33,1,0],[7,35,1,0],[10,26,1,0],[10,42,1,0],[11,25,1,0],[18,22,0,0],[20,22,0,0],[27,25,0,0],[28,26,0,0],[28,42,0,0],[31,33,0,0],[31,35,0,0],[8,29,1,0],[8,39,1,0],[14,23,1,0],[24,23,0,0],[30,29,0,0],[30,39,0,0],[7,32,1,0],[7,36,1,0],[17,22,0,0],[21,22,0,0],[31,32,0,0],[31,36,0,0],[9,27,1,0],[9,41,1,0],[12,24,1,0],[26,24,0,0],[29,27,0,0],[29,41,0,0],[7,31,1,0],[7,37,1,0],[16,22,1,0],[22,22,0,0],[31,31,0,0],[31,37,0,0],[8,28,1,0],[8,40,1,0],[13,23,1,0],[25,23,0,0],[30,28,0,0],[30,40,0,0],[7,30,1,0],[7,38,1,0],[15,22,1,0],[23,22,0,0],[31,30,0,0],[31,38,0,0],[10,25,1,0],[28,25,0,0],[9,26,1,0],[9,42,1,0],[11,24,1,0],[27,24,0,0],[29,26,0,0],[29,42,0,0],[6,34,1,0],[7,29,1,0],[7,39,1,0],[14,22,1,0],[19,21,0,0],[24,22,0,0],[31,29,0,0],[31,39,0,0],[32,34,0,0],[6,33,1,0],[6,35,1,0],[8,27,1,0],[8,41,1,0],[12,23,1,0],[18,21,0,0],[20,21,0,0],[26,23,0,0],[30,27,0,0],[30,41,0,0],[32,33,0,0],[32,35,0,0],[6,32,1,0],[6,36,1,0],[17,21,0,0],[21,21,0,0],[32,32,0,0],[32,36,0,0],[6,31,1,0],[6,37,1,0],[16,21,1,0],[22,21,0,0],[32,31,0,0],[32,37,0,0],[7,28,1,0],[7,40,1,0],[13,22,1,0],[25,22,0,0],[31,28,0,0],[31,40,0,0],[9,25,1,0],[10,24,1,0],[28,24,0,0],[29,25,0,0],[6,30,1,0],[6,38,1,0],[8,26,1,0],[8,42,1,0],[11,23,1,0],[15,21,1,0],[23,21,0,0],[27,23,0,0],[30,26,0,0],[30,42,0,0],[32,30,0,0],[32,38,0,0],[7,27,1,0],[7,41,1,0],[12,22,1,0],[26,22,0,0],[31,27,0,0],[31,41,0,0],[6,29,1,0],[6,39,1,0],[14,21,1,0],[24,21,0,0],[32,29,0,0],[32,39,0,0],[5,34,1,0],[19,20,0,0],[33,34,0,0],[5,33,1,0],[5,35,1,0],[18,20,0,0],[20,20,0,0],[33,33,0,0],[33,35,0,0],[5,32,1,0],[5,36,1,0],[9,24,1,0],[17,20,0,0],[21,20,0,0],[29,24,0,0],[33,32,0,0],[33,36,0,0],[8,25,1,0],[10,23,1,0],[28,23,0,0],[30,25,0,0],[5,31,1,0],[5,37,1,0],[6,28,1,0],[6,40,1,0],[13,21,1,0],[16,20,1,0],[22,20,0,0],[25,21,0,0],[32,28,0,0],[32,40,0,0],[33,31,0,0],[33,37,0,0],[7,26,1,0],[7,42,1,0],[11,22,1,0],[27,22,0,0],[31,26,0,0],[31,42,0,0],[5,30,1,0],[5,38,1,0],[15,20,1,0],[23,20,0,0],[33,30,0,0],[33,38,0,0],[6,27,1,0],[6,41,1,0],[12,21,1,0],[26,21,0,0],[32,27,0,0],[32,41,0,0],[5,29,1,0],[5,39,1,0],[8,24,1,0],[9,23,1,0],[14,20,1,0],[24,20,0,0],[29,23,0,0],[30,24,0,0],[33,29,0,0],[33,39,0,0],[4,34,1,0],[7,25,1,0],[10,22,1,0],[19,19,0,0],[28,22,0,0],[31,25,0,0],[34,34,2,0],[4,33,1,0],[4,35,1,0],[18,19,0,0],[20,19,0,0],[34,35,2,0],[4,32,1,0],[4,36,1,0],[17,19,0,0],[21,19,0,0],[34,36,2,0],[5,28,1,0],[5,40,1,0],[13,20,1,0],[25,20,0,0],[33,28,0,0],[33,40,0,0],[6,26,1,0],[6,42,1,0],[11,21,1,0],[27,21,0,0],[32,26,0,0],[32,42,0,0],[4,31,1,0],[4,37,1,0],[16,19,1,0],[22,19,0,0],[34,37,2,0],[4,30,1,0],[4,38,1,0],[15,19,1,0],[23,19,0,0],[8,23,1,0],[30,23,0,0],[7,24,1,0],[9,22,1,0],[29,22,0,0],[31,24,0,0],[5,27,1,0],[5,41,1,0],[12,20,1,0],[26,20,0,0],[33,27,0,0],[33,41,0,0],[4,29,1,0],[4,39,1,0],[6,25,1,0],[10,21,1,0],[14,19,1,0],[24,19,0,0],[28,21,0,0],[32,25,0,0],[3,34,1,0],[19,18,0,0],[35,34,2,0],[3,33,1,0],[3,35,1,0],[18,18,0,0],[20,18,0,0],[35,35,2,0],[3,32,1,0],[3,36,1,0],[5,26,1,0],[5,42,1,0],[11,20,1,0],[17,18,0,0],[21,18,0,0],[27,20,0,0],[33,26,0,0],[33,42,0,0],[35,36,2,0],[4,28,1,0],[4,40,1,0],[13,19,1,0],[25,19,0,0],[3,31,1,0],[3,37,1,0],[7,23,1,0],[8,22,1,0],[16,18,1,0],[22,18,0,0],[30,22,0,0],[31,23,0,0],[35,37,2,0],[6,24,1,0],[9,21,1,0],[29,21,0,0],[32,24,0,0],[3,30,1,0],[3,38,1,0],[15,18,1,0],[23,18,0,0],[35,38,2,0],[4,27,1,0],[4,41,1,0],[12,19,1,0],[26,19,0,0],[5,25,1,0],[10,20,1,0],[28,20,0,0],[33,25,0,0],[3,29,1,0],[3,39,1,0],[14,18,1,0],[24,18,0,0],[7,22,1,0],[31,22,0,0],[2,34,1,0],[4,26,1,0],[4,42,1,0],[11,19,1,0],[19,17,0,0],[27,19,0,0],[36,34,2,0],[2,33,1,0],[2,35,1,0],[6,23,1,0],[8,21,1,0],[18,17,0,0],[20,17,0,0],[30,21,0,0],[32,23,0,0],[36,35,2,0],[3,28,1,0],[3,40,1,0],[13,18,1,0],[25,18,0,0],[2,32,1,0],[2,36,1,0],[17,17,0,0],[21,17,0,0],[36,36,2,0],[5,24,1,0],[9,20,1,0],[29,20,0,0],[33,24,0,0],[2,31,1,0],[2,37,1,0],[16,17,1,0],[22,17,0,0],[36,37,2,0],[2,30,1,0],[2,38,1,0],[3,27,1,0],[3,41,1,0],[12,18,1,0],[15,17,1,0],[23,17,0,0],[26,18,0,0],[36,38,2,0],[4,25,1,0],[10,19,1,0],[28,19,0,0],[6,22,1,0],[7,21,1,0],[31,21,0,0],[32,22,0,0],[2,29,1,0],[2,39,1,0],[14,17,1,0],[24,17,0,0],[5,23,1,0],[8,20,1,0],[30,20,0,0],[33,23,0,0],[3,26,1,0],[3,42,1,0],[11,18,1,0],[27,18,0,0],[1,34,1,0],[37,34,2,0],[1,33,1,0],[1,35,1,0],[2,28,1,0],[2,40,1,0],[4,24,1,0],[9,19,1,0],[13,17,1,0],[25,17,0,0],[29,19,0,0],[37,35,2,0],[1,32,1,0],[1,36,1,0],[37,36,2,0],[1,31,1,0],[1,37,1,0],[37,37,2,0],[3,25,1,0],[10,18,1,0],[28,18,0,0],[2,27,1,0],[2,41,1,0],[6,21,1,0],[12,17,1,0],[26,17,0,0],[32,21,0,0],[1,30,1,0],[1,38,1,0],[5,22,1,0],[7,20,1,0],[31,20,0,0],[33,22,0,0],[37,38,2,0],[4,23,1,0],[8,19,1,0],[30,19,0,0],[1,29,1,0],[1,39,1,0],[2,26,1,0],[2,42,1,0],[11,17,1,0],[27,17,0,0],[3,24,1,0],[9,18,1,0],[29,18,0,0],[1,28,1,0],[1,40,1,0],[0,34,1,0],[38,34,2,0],[0,33,1,0],[0,35,1,0],[38,35,2,0],[0,32,1,0],[0,36,1,0],[5,21,1,0],[6,20,1,0],[32,20,0,0],[33,21,0,0],[38,36,2,0],[4,22,1,0],[7,19,1,0],[31,19,0,0],[0,31,1,0],[0,37,1,0],[2,25,1,0],[10,17,1,0],[28,17,0,0],[38,37,2,0],[1,27,1,0],[1,41,1,0],[0,30,1,0],[0,38,1,0],[3,23,1,0],[8,18,1,0],[30,18,0,0],[38,38,2,0],[0,29,1,0],[0,39,1,0],[1,26,1,0],[1,42,1,0],[2,24,1,0],[9,17,1,0],[29,17,0,0],[5,20,1,0],[33,20,0,0],[4,21,1,0],[6,19,1,0],[32,19,0,0],[0,28,1,0],[0,40,1,0],[3,22,1,0],[7,18,1,0],[31,18,0,0],[39,34,2,0],[39,35,2,0],[39,36,2,0],[1,25,1,0],[39,37,2,0],[0,27,1,0],[0,41,1,0],[2,23,1,0],[8,17,1,0],[30,17,0,0],[39,38,2,0],[4,20,1,0],[5,19,1,0],[33,19,0,0],[1,24,1,0],[0,26,1,0],[0,42,1,0],[3,21,1,0],[6,18,1,0],[32,18,0,0],[39,39,2,0],[2,22,1,0],[7,17,1,0],[31,17,0,0],[40,34,2,0],[0,25,1,0],[40,35,2,0],[1,23,1,0],[40,36,2,0],[4,19,1,0],[40,37,2,0],[3,20,1,0],[5,18,1,0],[33,18,0,0],[40,38,2,0],[2,21,1,0],[6,17,1,0],[32,17,0,0],[0,24,1,0],[40,39,2,0],[1,22,1,0],[7,16,3,0],[3,19,1,0],[4,18,1,0],[0,23,1,0],[41,34,2,0],[2,20,1,0],[5,17,1,0],[33,17,0,0],[41,35,2,0],[41,36,2,0],[1,21,1,0],[6,16,3,0],[41,37,2,0],[41,38,2,0],[0,22,1,0],[41,39,2,0],[3,18,1,0],[2,19,1,0],[4,17,1,0],[1,20,1,0],[5,16,3,0],[42,34,2,0],[0,21,1,0],[6,15,3,0],[42,35,2,0],[42,36,2,0],[42,37,2,0],[2,18,1,0],[3,17,1,0],[42,38,2,0],[1,19,1,0],[4,16,3,0],[42,39,2,0],[0,20,1,0],[5,15,3,0],[6,14,3,0],[2,17,1,0],[1,18,1,0],[3,16,3,0],[0,19,1,0],[4,15,3,0],[5,14,3,0],[35,33,2,1],[36,33,2,1],[37,33,2,1],[38,33,2,1],[38,39,2,1],[39,33,2,1],[40,33,2,1],[41,33,2,1],[42,33,2,1],[42,40,2,1],[43,33,2,1],[44,33,2,1],[7,15,3,1],[45,33,2,1],[34,38,2,2],[37,39,2,2],[40,40,2,2],[41,40,2,2],[46,33,2,2],[47,33,2,2],[39,40,2,3],[41,41,2,3],[42,41,2,3],[48,33,2,3],[49,33,2,3],[34,33,2,4],[35,39,2,4],[36,39,2,4],[37,40,2,4],[38,40,2,4],[39,41,2,4],[40,41,2,4],[41,42,2,4],[42,42,2,4],[49,32,2,4],[50,33,2,4],[50,32,2,4],[36,40,2,5],[37,41,2,5],[38,41,2,5],[38,42,2,5],[39,42,2,5],[40,42,2,5],[43,32,2,5],[44,32,2,5],[45,32,2,5],[46,32,2,5],[47,32,2,5],[48,32,2,5],[34,39,2,6],[35,40,2,6],[35,41,2,6],[39,32,2,6],[36,41,2,6],[40,32,2,6],[36,42,2,6],[37,42,2,6],[41,32,2,6],[42,32,2,6],[44,31,2,6],[45,31,2,6],[46,31,2,6],[47,31,2,6],[48,31,2,6],[49,31,2,6],[49,30,2,6],[50,31,2,6],[50,30,2,6],[51,30,4,6],[52,30,4,6],[53,30,4,6],[54,30,4,6],[55,30,4,6],[55,29,4,6],[34,32,2,7],[35,32,2,7],[35,31,2,7],[36,32,2,7],[36,31,2,7],[35,30,2,7],[37,32,2,7],[36,30,2,7],[37,31,2,7],[38,32,2,7],[37,30,2,7],[36,29,2,7],[38,31,2,7],[34,40,2,7],[37,29,2,7],[38,30,2,7],[36,28,2,7],[39,31,2,7],[34,41,2,7],[38,29,2,7],[37,28,2,7],[39,30,2,7],[40,31,2,7],[38,28,2,7],[39,29,2,7],[34,42,2,7],[37,27,2,7],[40,30,2,7],[35,42,2,7],[39,28,2,7],[41,31,2,7],[38,27,2,7],[40,29,2,7],[41,30,2,7],[39,27,2,7],[40,28,2,7],[38,26,2,7],[41,29,2,7],[42,31,2,7],[42,30,2,7],[40,27,2,7],[39,26,2,7],[41,28,2,7],[38,25,2,7],[42,29,2,7],[43,31,2,7],[40,26,2,7],[41,27,2,7],[43,30,2,7],[39,25,2,7],[42,28,2,7],[43,29,2,7],[41,26,2,7],[40,25,2,7],[42,27,2,7],[39,24,2,7],[43,28,2,7],[44,30,2,7],[41,25,2,7],[42,26,2,7],[44,29,2,7],[40,24,2,7],[43,27,2,7],[39,23,2,7],[44,28,2,7],[45,30,2,7],[42,25,2,7],[41,24,2,7],[43,26,2,7],[45,29,2,7],[40,23,2,7],[44,27,2,7],[45,28,2,7],[42,24,2,7],[43,25,2,7],[41,23,2,7],[44,26,2,7],[46,30,2,7],[40,22,2,7],[45,27,2,7],[46,29,2,7],[43,24,2,7],[42,23,2,7],[44,25,2,7],[46,28,2,7],[41,22,2,7],[45,26,2,7],[47,30,2,7],[40,21,2,7],[46,27,2,7],[43,23,2,7],[44,24,2,7],[47,29,2,7],[42,22,2,7],[45,25,2,7],[47,28,2,7],[41,21,2,7],[46,26,2,7],[48,30,2,7],[44,23,2,7],[43,22,2,7],[45,24,2,7],[47,27,2,7],[42,21,2,7],[46,25,2,7],[48,29,2,7],[41,20,2,7],[47,26,2,7],[48,28,2,7],[44,22,2,7],[45,23,2,7],[43,21,2,7],[46,24,2,7],[48,27,2,7],[42,20,2,7],[47,25,2,7],[49,29,2,7],[45,22,2,7],[48,26,2,7],[44,21,2,7],[46,23,2,7],[49,28,2,7],[43,20,2,7],[47,24,2,7],[49,27,2,7],[42,19,2,7],[48,25,2,7],[45,21,2,7],[46,22,2,7],[50,29,2,7],[44,20,2,7],[47,23,2,7],[49,26,2,7],[43,19,2,7],[48,24,2,7],[50,28,2,7],[42,18,2,7],[49,25,2,7],[46,21,2,7],[50,27,2,7],[45,20,2,7],[47,22,2,7],[44,19,2,7],[48,23,2,7],[51,29,4,7],[50,26,2,7],[43,18,2,7],[49,24,2,7],[51,28,4,7],[46,20,2,7],[47,21,2,7],[45,19,2,7],[48,22,2,7],[50,25,2,7],[51,27,4,7],[44,18,2,7],[49,23,2,7],[52,29,4,7],[51,26,4,7],[43,17,2,7],[50,24,2,7],[47,20,2,7],[46,19,2,7],[48,21,2,7],[52,28,4,7],[45,18,2,7],[49,22,2,7],[44,17,2,7],[50,23,2,7],[52,27,4,7],[47,19,2,7],[48,20,2,7],[43,16,5,7],[46,18,2,7],[49,21,2,7],[52,26,4,7],[53,29,4,7],[45,17,2,7],[50,22,2,7],[53,28,4,7],[44,16,5,7],[53,27,4,7],[48,19,2,7],[47,18,2,7],[49,20,2,7],[46,17,2,7],[50,21,2,7],[53,26,4,7],[54,29,4,7],[45,16,5,7],[54,28,4,7],[48,18,2,7],[49,19,2,7],[53,25,4,7],[44,15,5,7],[47,17,2,7],[50,20,2,7],[54,27,4,7],[46,16,5,7],[45,15,5,7],[54,26,4,7],[49,18,2,7],[48,17,2,7],[50,19,2,7],[47,16,5,7],[55,28,4,7],[54,25,4,7],[46,15,5,7],[55,27,4,7],[45,14,5,7],[49,17,2,7],[50,18,2,7],[55,26,4,7],[48,16,5,7],[56,29,4,7],[47,15,5,7],[55,25,4,7],[56,28,4,7],[46,14,5,7],[50,17,2,7],[56,27,4,7],[45,13,5,7],[48,15,5,7],[56,26,4,7],[47,14,5,7],[34,31,2,8],[34,30,2,8],[35,29,2,8],[34,29,2,8],[35,28,2,8],[34,28,2,8],[35,27,2,8],[34,27,2,8],[36,27,2,8],[35,26,2,8],[34,26,2,8],[36,26,2,8],[37,26,2,8],[35,25,2,8],[34,25,2,8],[36,25,2,8],[37,25,2,8],[35,24,2,8],[34,24,2,8],[36,24,2,8],[37,24,2,8],[38,24,2,8],[35,23,2,8],[34,23,2,8],[36,23,2,8],[37,23,2,8],[38,23,2,8],[35,22,2,8],[34,22,2,8],[36,22,2,8],[37,22,2,8],[38,22,2,8],[39,22,2,8],[35,21,2,8],[34,21,2,8],[36,21,2,8],[37,21,2,8],[38,21,2,8],[39,21,2,8],[35,20,2,8],[34,20,2,8],[36,20,2,8],[37,20,2,8],[38,20,2,8],[39,20,2,8],[40,20,2,8],[35,19,2,8],[34,19,2,8],[36,19,2,8],[37,19,2,8],[38,19,2,8],[39,19,2,8],[40,19,2,8],[35,18,2,8],[34,18,2,8],[36,18,2,8],[37,18,2,8],[41,19,2,8],[38,18,2,8],[39,18,2,8],[40,18,2,8],[35,17,2,8],[34,17,2,8],[36,17,2,8],[41,18,2,8],[37,17,2,8],[38,17,2,8],[39,17,2,8],[40,17,2,8],[41,17,2,8],[42,17,2,8],[40,16,5,8],[41,16,5,8],[42,16,5,8],[40,15,5,8],[41,15,5,8],[42,15,5,8],[40,14,5,8],[43,15,5,8],[41,14,5,8],[42,14,5,8],[43,14,5,8],[41,13,5,8],[44,14,5,8],[42,13,5,8],[55,24,4,8],[43,13,5,8],[57,29,4,8],[41,12,5,8],[57,28,4,8],[44,13,5,8],[56,25,4,8],[42,12,5,8],[57,27,4,8],[56,24,4,8],[43,12,5,8],[57,26,4,8],[58,29,4,8],[49,15,5,8],[46,13,5,8],[41,11,5,8],[44,12,5,8],[57,25,4,8],[58,28,4,8],[48,14,5,8],[42,11,5,8],[58,27,4,8],[45,12,5,8],[57,24,4,8],[47,13,5,8],[43,11,5,8],[58,26,4,8],[49,14,5,8],[46,12,5,8],[57,23,4,8],[54,24,4,9],[40,13,5,9],[56,23,4,9],[40,12,5,9],[59,28,4,9],[58,25,4,9],[59,27,4,9],[40,11,5,9],[58,24,4,9],[59,26,4,9],[48,13,5,9],[58,23,4,9],[59,25,4,9],[60,28,4,9],[44,11,5,9],[60,27,4,9],[47,12,5,9],[59,24,4,9],[40,10,5,9],[49,13,5,9],[58,22,4,9],[41,10,5,9],[45,11,5,9],[60,26,4,9],[42,10,5,9],[48,12,5,9],[59,23,4,9],[57,22,4,10],[60,25,4,10],[61,28,4,10],[61,27,4,10],[60,24,4,10],[59,22,4,10],[46,11,5,10],[61,26,4,10],[43,10,5,10],[49,12,5,10],[60,23,4,10],[52,25,4,11],[53,24,4,11],[55,23,4,11],[56,22,4,11],[57,21,4,11],[58,21,4,11],[61,25,4,11],[59,21,4,11],[62,27,4,11],[61,24,4,11],[60,22,4,11],[62,26,4,11],[59,20,4,11],[61,23,4,11],[62,25,4,11],[60,21,4,11],[47,11,5,11],[63,27,4,11],[62,24,4,11],[61,22,4,11],[44,10,5,11],[48,11,5,11],[63,26,4,11],[60,20,4,11],[45,10,5,11],[62,23,4,11],[54,23,4,12],[39,16,5,12],[39,15,5,12],[39,14,5,12],[39,13,5,12],[58,20,4,12],[39,12,5,12],[59,19,4,12],[39,11,5,12],[61,21,4,12],[63,25,4,12],[60,19,4,12],[64,27,4,12],[62,22,4,12],[63,24,4,12],[61,20,4,12],[49,11,5,12],[64,26,4,12],[39,10,5,12],[63,23,4,12],[62,21,4,12],[46,10,5,12],[64,25,4,12],[47,10,5,12],[61,19,4,12],[63,22,4,12],[48,10,5,12],[64,24,4,12],[62,20,4,12],[42,9,5,12],[41,9,5,12],[43,9,5,12],[49,10,5,12],[65,26,4,12],[40,9,5,12],[44,9,5,12],[64,23,4,12],[39,9,5,12],[45,9,5,12],[63,21,4,12],[61,18,4,12],[46,9,5,12],[65,25,4,12],[62,19,4,12],[47,9,5,12],[64,22,4,12],[56,30,4,13],[57,30,4,13],[58,30,4,13],[59,30,4,13],[59,29,4,13],[60,30,4,13],[60,29,4,13],[61,30,4,13],[61,29,4,13],[62,29,4,13],[62,28,4,13],[38,13,5,13],[63,29,4,13],[63,28,4,13],[38,12,5,13],[64,29,4,13],[64,28,4,13],[38,11,5,13],[65,29,4,13],[65,28,4,13],[65,27,4,13],[38,10,5,13],[63,20,4,13],[66,29,4,13],[37,10,5,13],[65,24,4,13],[62,18,4,13],[66,28,4,13],[48,9,5,13],[64,21,4,13],[66,27,4,13],[63,19,4,13],[65,23,4,13],[49,9,5,13],[66,26,4,13],[38,9,5,13],[66,25,4,13],[64,20,4,13],[65,22,4,13],[63,18,4,13],[37,9,5,13],[66,24,4,13],[67,29,4,13],[67,28,4,13],[65,21,4,13],[64,19,4,13],[67,27,4,13],[66,23,4,13],[67,26,4,13],[65,20,4,13],[66,22,4,13],[67,25,4,13],[64,18,4,13],[67,24,4,13],[66,21,4,13],[65,19,4,13],[67,23,4,13],[64,17,4,13],[66,20,4,13],[53,23,4,14],[54,22,4,14],[55,22,4,14],[55,21,4,14],[56,21,4,14],[56,20,4,14],[57,20,4,14],[57,19,4,14],[58,19,4,14],[58,18,4,14],[38,15,5,14],[59,18,4,14],[38,14,5,14],[59,17,4,14],[60,18,4,14],[60,17,4,14],[61,17,4,14],[37,12,5,14],[62,17,4,14],[37,11,5,14],[63,17,4,14],[67,22,4,14],[65,18,4,14],[36,10,5,14],[67,21,4,14],[66,19,4,14],[65,17,4,14],[67,20,4,14],[66,18,4,14],[36,9,5,14],[67,19,4,14],[66,17,4,14],[51,25,4,15],[52,24,4,15],[52,23,4,15],[53,22,4,15],[53,21,4,15],[54,21,4,15],[54,20,4,15],[55,20,4,15],[54,19,4,15],[55,19,4,15],[56,19,4,15],[55,18,4,15],[56,18,4,15],[55,17,4,15],[57,18,4,15],[56,17,4,15],[57,17,4,15],[58,17,4,15],[38,16,5,15],[37,14,5,15],[37,13,5,15],[36,12,5,15],[67,18,4,15],[36,11,5,15],[67,17,4,15],[51,31,4,16],[51,32,4,16],[52,31,4,16],[52,32,4,16],[53,31,4,16],[52,33,4,16],[53,32,4,16],[54,31,4,16],[53,33,4,16],[54,32,4,16],[54,33,4,16],[55,31,4,16],[55,32,4,16],[55,33,4,16],[51,24,4,16],[56,31,4,16],[56,32,4,16],[56,33,4,16],[51,23,4,16],[57,31,4,16],[57,32,4,16],[57,33,4,16],[51,22,4,16],[58,31,4,16],[52,22,4,16],[58,32,4,16],[58,33,4,16],[51,21,4,16],[59,31,4,16],[52,21,4,16],[59,32,4,16],[59,33,4,16],[51,20,4,16],[60,31,4,16],[52,20,4,16],[60,32,4,16],[53,20,4,16],[60,33,4,16],[61,31,4,16],[52,19,4,16],[61,32,4,16],[53,19,4,16],[61,33,4,16],[62,30,4,16],[62,31,4,16],[52,18,4,16],[62,32,4,16],[53,18,4,16],[62,33,4,16],[54,18,4,16],[63,30,4,16],[63,31,4,16],[52,17,4,16],[63,32,4,16],[53,17,4,16],[63,33,4,16],[54,17,4,16],[64,30,4,16],[64,31,4,16],[64,32,4,16],[64,33,4,16],[65,30,4,16],[65,31,4,16],[65,32,4,16],[65,33,4,16],[66,30,4,16],[66,31,4,16],[66,32,4,16],[66,33,4,16],[67,30,4,16],[67,31,4,16],[67,32,4,16],[67,33,4,16],[36,13,5,16],[35,11,5,16],[51,33,4,17],[51,19,4,17],[51,18,4,17],[51,17,4,17],[37,15,5,17],[36,14,5,17]],"scans":[{"car":[4.875,8.625],"trail":0,"new":939,"total":939,"areas":4,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.625,8.625,2.25,"area_3"],[9.625,9.625,2.25,"area_3"]]},{"car":[5.375,8.625],"trail":2,"new":14,"total":953,"areas":4,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.875,8.375,3.0,"area_3"],[9.625,9.875,2.25,"area_3"]]},{"car":[5.875,8.625],"trail":4,"new":6,"total":959,"areas":4,"frontiers":[[0.875,4.125,2.25,"area_4"],[10.125,8.375,3.5,"area_3"],[9.625,9.875,2.25,"area_3"]]},{"car":[6.375,8.625],"trail":6,"new":5,"total":964,"areas":4,"frontiers":[[0.875,4.125,2.25,"area_4"],[10.375,8.375,4.0,"area_3"],[9.625,9.875,2.25,"area_3"]]},{"car":[6.875,8.625],"trail":8,"new":12,"total":976,"areas":4,"frontiers":[[0.875,4.125,2.25,"area_4"],[10.625,8.375,4.25,"area_3"],[9.375,10.125,2.0,"area_3"]]},{"car":[7.375,8.625],"trail":10,"new":12,"total":988,"areas":4,"frontiers":[[0.875,4.125,2.25,"area_4"],[10.625,8.375,4.25,"area_3"],[9.125,10.125,1.25,"area_3"]]},{"car":[7.875,8.625],"trail":12,"new":25,"total":1013,"areas":5,"frontiers":[[0.875,4.125,2.25,"area_4"],[11.375,7.875,5.75,"area_3"],[8.875,10.125,1.0,"area_3"]]},{"car":[8.375,8.625],"trail":14,"new":225,"total":1238,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[10.125,5.375,6.0,"area_3"],[14.125,7.125,3.5,"area_5"]]},{"car":[8.875,8.625],"trail":16,"new":115,"total":1353,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[11.125,3.125,4.0,"area_6"],[14.125,7.375,5.0,"area_5"]]},{"car":[9.375,8.625],"trail":18,"new":27,"total":1380,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[11.125,2.875,4.75,"area_6"],[14.125,7.375,5.75,"area_5"]]},{"car":[9.625,8.625],"trail":19,"new":11,"total":1391,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[11.125,2.875,5.0,"area_6"],[14.375,7.375,6.25,"area_5"]]},{"car":[10.125,8.625],"trail":21,"new":26,"total":1417,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[11.125,2.625,5.0,"area_6"],[14.875,7.125,7.25,"area_5"]]},{"car":[10.625,8.375],"trail":23,"new":46,"total":1463,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.875,3.125,2.0,"area_6"],[12.375,3.125,2.25,"area_6"],[14.875,7.125,8.25,"area_5"]]},{"car":[11.125,7.875],"trail":25,"new":59,"total":1522,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.625,3.125,2.0,"area_6"],[12.375,3.125,2.0,"area_6"],[15.125,4.875,5.0,"area_5"],[14.875,7.625,4.25,"area_5"]]},{"car":[11.625,7.875],"trail":27,"new":32,"total":1554,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.375,3.125,2.0,"area_6"],[12.375,3.125,2.0,"area_6"],[13.875,5.375,2.5,"area_5"],[14.875,7.625,4.25,"area_5"],[16.625,4.625,0.75,"area_5"]]},{"car":[12.125,7.875],"trail":29,"new":25,"total":1579,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.375,3.375,2.0,"area_6"],[12.375,3.125,2.0,"area_6"],[13.375,5.375,2.25,"area_5"],[14.875,7.625,4.25,"area_5"]]},{"car":[12.625,7.625],"trail":31,"new":75,"total":1654,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.125,3.125,2.0,"area_6"],[12.375,3.125,2.0,"area_6"],[13.125,4.625,1.0,"area_5"],[12.875,8.125,0.5,"area_5"]]},{"car":[13.125,7.625],"trail":33,"new":6,"total":1660,"areas":6,"frontiers":[[0.875,4.125,2.25,"area_4"],[9.125,3.125,2.0,"area_6"],[12.375,3.125,2.0,"area_6"]]}],"walls":[[0.0,10.68,0.25,10.68,0],[0.25,10.68,0.5,10.68,0],[0.5,10.68,0.75,10.68,0],[0.75,10.68,1.0,10.68,0],[1.0,10.68,1.25,10.68,0],[1.25,10.68,1.5,10.68,0],[1.5,10.68,1.75,10.68,0],[1.75,10.68,2.0,10.68,0],[2.0,10.68,2.25,10.68,0],[2.25,10.68,2.5,10.68,0],[2.5,10.68,2.75,10.68,0],[2.75,10.68,3.0,10.68,0],[3.0,10.68,3.25,10.68,0],[3.25,10.68,3.5,10.68,0],[3.5,10.68,3.75,10.68,0],[3.75,10.68,4.0,10.68,0],[4.0,10.68,4.25,10.68,0],[4.25,10.68,4.272,10.68,0],[4.272,10.68,4.5,10.68,0],[4.5,10.68,4.75,10.68,0],[4.75,10.68,5.0,10.68,0],[5.0,10.68,5.25,10.68,0],[5.25,10.68,5.5,10.68,0],[5.5,10.68,5.75,10.68,0],[5.75,10.68,6.0,10.68,0],[6.0,10.68,6.25,10.68,0],[6.25,10.68,6.5,10.68,0],[6.5,10.68,6.75,10.68,0],[6.75,10.68,7.0,10.68,0],[7.0,10.68,7.25,10.68,0],[7.25,10.68,7.5,10.68,0],[7.5,10.68,7.75,10.68,0],[7.75,10.68,8.0,10.68,0],[8.0,10.68,8.25,10.68,0],[8.25,10.68,8.5,10.68,0],[8.5,10.68,8.544,10.68,0],[8.544,4.272,8.544,4.5,0],[8.544,4.5,8.544,4.75,0],[8.544,4.75,8.544,5.0,0],[8.544,5.0,8.544,5.25,0],[8.544,5.25,8.544,5.5,0],[8.544,5.5,8.544,5.75,0],[8.544,5.75,8.544,6.0,0],[8.544,6.0,8.544,6.25,0],[8.544,6.25,8.544,6.5,0],[8.544,6.5,8.544,6.75,0],[8.544,6.75,8.544,7.0,0],[8.544,7.0,8.544,7.25,0],[8.544,7.25,8.544,7.5,0],[8.544,7.5,8.544,7.75,0],[8.544,7.75,8.544,8.0,0],[8.544,8.0,8.544,8.25,0],[8.544,8.25,8.544,8.5,0],[8.544,8.5,8.544,8.586,0],[8.544,9.622,8.544,9.75,0],[8.544,9.75,8.544,10.0,0],[8.544,10.0,8.544,10.25,0],[8.544,10.25,8.544,10.5,0],[8.544,10.5,8.544,10.68,0],[0.25,4.272,0.5,4.272,0],[0.5,4.272,0.75,4.272,0],[0.75,4.272,0.799,4.272,0],[1.88,4.272,2.0,4.272,0],[2.0,4.272,2.25,4.272,0],[2.25,4.272,2.5,4.272,0],[2.5,4.272,2.75,4.272,0],[2.75,4.272,3.0,4.272,0],[3.0,4.272,3.25,4.272,0],[3.25,4.272,3.5,4.272,0],[3.5,4.272,3.75,4.272,0],[3.75,4.272,4.0,4.272,0],[4.0,4.272,4.25,4.272,0],[4.25,4.272,4.272,4.272,0],[4.272,4.272,4.5,4.272,0],[4.5,4.272,4.75,4.272,0],[4.75,4.272,5.0,4.272,0],[5.0,4.272,5.25,4.272,0],[5.25,4.272,5.5,4.272,0],[5.5,4.272,5.75,4.272,0],[5.75,4.272,6.0,4.272,0],[6.0,4.272,6.25,4.272,0],[6.25,4.272,6.408,4.272,0],[6.408,4.272,6.5,4.272,0],[6.5,4.272,6.75,4.272,0],[6.75,4.272,7.0,4.272,0],[7.0,4.272,7.25,4.272,0],[7.25,4.272,7.5,4.272,0],[7.5,4.272,7.75,4.272,0],[7.75,4.272,8.0,4.272,0],[8.0,4.272,8.25,4.272,0],[8.25,4.272,8.5,4.272,0],[8.5,4.272,8.544,4.272,0],[0.0,4.5,0.0,4.75,0],[0.0,4.75,0.0,5.0,0],[0.0,5.0,0.0,5.25,0],[0.0,5.25,0.0,5.5,0],[0.0,5.5,0.0,5.75,0],[0.0,5.75,0.0,6.0,0],[0.0,6.0,0.0,6.25,0],[0.0,6.25,0.0,6.5,0],[0.0,6.5,0.0,6.75,0],[0.0,6.75,0.0,7.0,0],[0.0,7.0,0.0,7.25,0],[0.0,7.25,0.0,7.5,0],[0.0,7.5,0.0,7.75,0],[0.0,7.75,0.0,8.0,0],[0.0,8.0,0.0,8.25,0],[0.0,8.25,0.0,8.5,0],[0.0,8.5,0.0,8.75,0],[0.0,8.75,0.0,9.0,0],[0.0,9.0,0.0,9.25,0],[0.0,9.25,0.0,9.5,0],[0.0,9.5,0.0,9.75,0],[0.0,9.75,0.0,10.0,0],[0.0,10.0,0.0,10.25,0],[0.0,10.25,0.0,10.5,0],[0.0,10.5,0.0,10.68,0],[10.68,8.544,10.68,8.75,0],[10.68,8.75,10.68,9.0,0],[10.68,9.0,10.68,9.25,0],[10.68,9.25,10.68,9.5,0],[10.68,9.5,10.68,9.75,0],[10.68,9.75,10.68,10.0,0],[10.68,10.0,10.68,10.25,0],[10.68,8.544,10.75,8.544,0],[10.75,8.544,11.0,8.544,0],[10.68,10.25,10.68,10.5,1],[11.0,8.544,11.25,8.544,1],[11.25,8.544,11.5,8.544,1],[11.5,8.544,11.75,8.544,1],[11.75,8.544,12.0,8.544,2],[12.0,8.544,12.25,8.544,2],[10.68,10.5,10.68,10.68,3],[12.25,8.544,12.5,8.544,3],[12.5,8.544,12.75,8.544,3],[10.0,10.68,10.25,10.68,4],[10.25,10.68,10.5,10.68,4],[10.5,10.68,10.68,10.68,4],[12.75,8.544,12.816,8.544,4],[12.816,7.75,12.816,8.0,4],[12.816,8.0,12.816,8.25,4],[12.816,8.25,12.816,8.5,4],[12.816,8.5,12.816,8.544,4],[9.25,10.68,9.5,10.68,5],[9.5,10.68,9.75,10.68,5],[9.75,10.68,10.0,10.68,5],[8.75,10.68,9.0,10.68,6],[9.0,10.68,9.25,10.68,6],[12.816,7.71,12.816,7.75,6],[8.544,10.68,8.75,10.68,7],[12.011,4.272,12.25,4.272,7],[12.25,4.272,12.5,4.272,7],[12.5,4.272,12.75,4.272,7],[12.75,4.272,12.816,4.272,7],[12.816,4.272,12.816,4.5,7],[12.816,4.5,12.816,4.75,7],[12.816,4.75,12.816,5.0,7],[12.816,5.0,12.816,5.25,7],[12.816,5.25,12.816,5.5,7],[12.816,5.5,12.816,5.75,7],[12.816,5.75,12.816,6.0,7],[12.816,6.0,12.816,6.25,7],[12.816,6.25,12.816,6.5,7],[12.816,6.5,12.816,6.685,7],[8.544,4.272,8.75,4.272,8],[8.75,4.272,9.0,4.272,8],[9.0,4.272,9.25,4.272,8],[9.25,4.272,9.5,4.272,8],[9.5,4.272,9.75,4.272,8],[9.75,4.272,10.0,4.272,8],[10.0,4.272,10.069,4.272,8],[9.75,2.136,10.0,2.136,12],[10.0,2.136,10.25,2.136,12],[10.25,2.136,10.5,2.136,12],[10.5,2.136,10.75,2.136,12],[10.75,2.136,11.0,2.136,12],[11.0,2.136,11.25,2.136,12],[11.25,2.136,11.5,2.136,12],[11.5,2.136,11.75,2.136,12],[11.75,2.136,12.0,2.136,12],[15.75,4.272,16.0,4.272,13],[16.0,4.272,16.25,4.272,13],[16.25,4.272,16.5,4.272,13],[9.25,2.136,9.5,2.136,13],[9.5,2.136,9.75,2.136,13],[12.0,2.136,12.25,2.136,13],[12.25,2.136,12.5,2.136,13],[17.088,5.5,17.088,5.75,13],[17.088,5.75,17.088,6.0,13],[17.088,6.0,17.088,6.25,13],[17.088,6.25,17.088,6.5,13],[17.088,6.5,17.088,6.75,13],[17.088,6.75,17.088,7.0,13],[17.088,7.0,17.088,7.25,13],[17.088,7.25,17.088,7.5,13],[17.088,7.5,17.088,7.75,13],[14.5,4.272,14.75,4.272,14],[14.75,4.272,15.0,4.272,14],[15.0,4.272,15.25,4.272,14],[15.25,4.272,15.5,4.272,14],[15.5,4.272,15.75,4.272,14],[16.5,4.272,16.75,4.272,14],[16.75,4.272,17.0,4.272,14],[9.0,2.136,9.25,2.136,14],[17.088,4.5,17.088,4.75,14],[17.088,4.75,17.088,5.0,14],[17.088,5.0,17.088,5.25,14],[17.088,5.25,17.088,5.5,14],[13.5,4.272,13.75,4.272,15],[13.75,4.272,14.0,4.272,15],[14.0,4.272,14.25,4.272,15],[14.25,4.272,14.5,4.272,15],[17.0,4.272,17.088,4.272,15],[17.088,4.272,17.088,4.5,15],[12.816,4.272,13.0,4.272,16],[13.0,4.272,13.25,4.272,16],[13.25,4.272,13.5,4.272,16],[12.816,8.544,13.0,8.544,16],[13.0,8.544,13.25,8.544,16],[13.25,8.544,13.5,8.544,16],[13.5,8.544,13.75,8.544,16],[13.75,8.544,14.0,8.544,16],[14.0,8.544,14.25,8.544,16],[14.25,8.544,14.5,8.544,16],[14.5,8.544,14.75,8.544,16],[14.75,8.544,15.0,8.544,16],[15.0,8.544,15.25,8.544,16],[15.25,8.544,15.5,8.544,16],[15.5,8.544,15.75,8.544,16],[15.75,8.544,16.0,8.544,16],[16.0,8.544,16.25,8.544,16],[16.25,8.544,16.5,8.544,16],[16.5,8.544,16.75,8.544,16],[16.75,8.544,17.0,8.544,16],[17.0,8.544,17.088,8.544,16],[17.088,7.75,17.088,8.0,16],[17.088,8.0,17.088,8.25,16],[17.088,8.25,17.088,8.5,16],[17.088,8.5,17.088,8.544,16]],"trail":[[4.875,8.625],[5.125,8.625],[5.375,8.625],[5.625,8.625],[5.875,8.625],[6.125,8.625],[6.375,8.625],[6.625,8.625],[6.875,8.625],[7.125,8.625],[7.375,8.625],[7.625,8.625],[7.875,8.625],[8.125,8.625],[8.375,8.625],[8.625,8.625],[8.875,8.625],[9.125,8.625],[9.375,8.625],[9.625,8.625],[9.875,8.625],[10.125,8.625],[10.375,8.625],[10.625,8.375],[10.875,8.125],[11.125,7.875],[11.375,7.875],[11.625,7.875],[11.875,7.875],[12.125,7.875],[12.375,7.875],[12.625,7.625],[12.875,7.625],[13.125,7.625],[13.375,7.625],[13.625,7.625],[13.875,7.625],[14.125,7.375],[14.375,7.375]],"looks":[0,19,38,38]};
-
-  const SVG_NS = "http://www.w3.org/2000/svg";
-  const UNITS_PER_METRE = 40;
-  const MARGIN_M = 0.6;
-  const SCAN_RANGE_M = 6;
-  const byId = (id) => document.getElementById(id);
-  const size = SCANS.cell;
-  const last = SCANS.scans.length - 1;
-  const xs = SCANS.cells.map((cell) => cell[0]);
-  const ys = SCANS.cells.map((cell) => cell[1]);
-  const bounds = {
-    minX: Math.min(...xs) * size - MARGIN_M,
-    maxX: (Math.max(...xs) + 1) * size + MARGIN_M,
-    minY: Math.min(...ys) * size - MARGIN_M,
-    maxY: (Math.max(...ys) + 1) * size + MARGIN_M,
-  };
-  const drawX = (x) => (x - bounds.minX) * UNITS_PER_METRE;
-  const drawY = (y) => (bounds.maxY - y) * UNITS_PER_METRE;
-  const map = byId("map");
-  map.setAttribute("viewBox", `0 0 ${drawX(bounds.maxX)} ${drawY(bounds.minY)}`);
-
-  function shape(tag, attributes, className) {
-    const node = document.createElementNS(SVG_NS, tag);
-    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-    if (className) node.setAttribute("class", className);
-    return node;
-  }
-
-  function phase(scan) {
-    if (scan.trail === 0) return "the start";
-    return scan.trail <= SCANS.looks[1] ? "the drive to Frontier_2" : "the drive to Frontier_5";
-  }
-
-  function draw(index) {
-    const scan = SCANS.scans[index];
-    map.replaceChildren();
-    const cells = shape("g", {});
-    const side = size * UNITS_PER_METRE;
-    for (const [column, row, area, first] of SCANS.cells) {
-      if (first > index) continue;
-      const fresh = first === index ? " fresh" : "";
-      cells.append(shape("rect", { x: drawX(column * size), y: drawY((row + 1) * size), width: side + 0.5, height: side + 0.5 }, `seen a${area}${fresh}`));
-    }
-    const walls = shape("g", {});
-    for (const [x1, y1, x2, y2, first] of SCANS.walls) {
-      if (first > index) continue;
-      walls.append(shape("line", { x1: drawX(x1), y1: drawY(y1), x2: drawX(x2), y2: drawY(y2) }, "wall"));
-    }
-    const path = SCANS.trail.slice(0, scan.trail + 1).map(([x, y]) => `${drawX(x)},${drawY(y)}`).join(" ");
-    const [carX, carY] = scan.car;
-    map.append(
-      cells,
-      walls,
-      shape("polyline", { points: path }, "trail"),
-      shape("circle", { cx: drawX(carX), cy: drawY(carY), r: SCAN_RANGE_M * UNITS_PER_METRE }, "range"),
-    );
-    for (const [x, y, width] of scan.frontiers) {
-      map.append(shape("circle", { cx: drawX(x), cy: drawY(y), r: 9 }, "frontier"));
-      const label = shape("text", { x: drawX(x) + 13, y: drawY(y) - 10 }, "frontier-text");
-      label.textContent = `${width.toFixed(2)} m`;
-      map.append(label);
-    }
-    map.append(shape("circle", { cx: drawX(carX), cy: drawY(carY), r: 12 }, "car"));
-    byId("out-new").textContent = scan.new.toLocaleString("en-US");
-    byId("out-total").textContent = `${scan.total.toLocaleString("en-US")} of 1,951`;
-    byId("out-areas").textContent = String(scan.areas);
-    byId("out-frontiers").textContent = String(scan.frontiers.length);
-    byId("scan-status").textContent = `Scan ${index + 1} of ${last + 1}, in ${phase(scan)}. The car is at (${carX.toFixed(3)}, ${carY.toFixed(3)}).`;
-  }
-
-  const slider = byId("scan");
-  slider.max = String(last);
-  slider.addEventListener("input", () => draw(Number(slider.value)));
-  draw(0);
-</script>

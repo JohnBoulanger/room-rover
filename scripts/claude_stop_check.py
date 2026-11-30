@@ -1,4 +1,5 @@
 import hashlib
+import json
 import subprocess
 import sys
 from functools import cache
@@ -35,24 +36,43 @@ def working_tree_fingerprint() -> str:
     return digest.hexdigest()
 
 
+def git_file(name: str) -> Path:
+    return repo_root() / git("rev-parse", "--git-path", name).decode().strip()
+
+
 def pass_file() -> Path:
-    return repo_root() / git("rev-parse", "--git-path", "claude-stop-check-pass").decode().strip()
+    return git_file("claude-stop-check-pass")
 
 
-def last_passing_fingerprint() -> str | None:
-    path = pass_file()
+def turn_start_file(session_id: str) -> Path:
+    safe_id = "".join(c for c in session_id if c.isalnum() or c == "-")
+    return git_file(f"claude-turn-start-{safe_id}")
+
+
+def read_fingerprint(path: Path) -> str | None:
     if not path.exists():
         return None
     return path.read_text(encoding="utf-8").strip()
 
 
+def record_turn_start(session_id: str) -> int:
+    turn_start_file(session_id).write_text(working_tree_fingerprint() + "\n", encoding="utf-8")
+    return ALLOW_STOP
+
+
 def main() -> int:
-    sys.stdin.read()
+    session_id = str(json.loads(sys.stdin.read() or "{}").get("session_id", ""))
+    if sys.argv[1:] == ["turn-start"]:
+        return record_turn_start(session_id)
+
     if not git("status", "--porcelain"):
         return ALLOW_STOP
 
     fingerprint = working_tree_fingerprint()
-    if fingerprint == last_passing_fingerprint():
+    if fingerprint in (
+        read_fingerprint(pass_file()),
+        read_fingerprint(turn_start_file(session_id)),
+    ):
         return ALLOW_STOP
 
     check = subprocess.run(
