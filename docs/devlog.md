@@ -2,6 +2,26 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-11-30 A Claude image check against OWLv2, in rendered houses
+
+- Why: stage 4 needs a measured answer before the agent gets a Claude image check. Decision 0041 has the details and is only proposed.
+- Frames: the 4,800 rendered frames of 29 November in 50 training houses. No new frame was rendered. Model: Claude Haiku 4.5 on Amazon Bedrock, one yes or no question for each pair of a frame and an object kind, temperature 0.
+- Checks: 210 pairs with the object in the frame (30 in each distance band, half at each camera height), 90 pairs with no object, and 60 false detections of OWLv2. 360 calls cost US$0.4567, with a median of 0.77 s for each call. Each answer was yes or no.
+
+| Says yes | Claude Haiku 4.5 | OWLv2, threshold of 29 November | OWLv2, threshold matched to Claude | The same, with a box on the object |
+|---|---|---|---|---|
+| Object in the frame (210) | 65.2% | 41.9% | 80.0% | 71.9% |
+| No object | 13.3% of 90 | 0.9% of 95,703 | 13.4% of 95,703 | |
+
+- Result: the matched threshold makes OWLv2 say yes as often as Claude in frames with no object. Then OWLv2 puts a box on the object 6.7 points more often than Claude says yes, but the 95% interval runs from −0.5 to +13.8 points, and from −6.2 to +14.3 when the threshold is set again in each draw. So the two are level as detectors. Claude beats OWLv2 at the threshold of 29 November only because it says yes much more often, also when nothing is there.
+- Failure first: my first report compared Claude with any OWLv2 box of the kind in the frame, also boxes not on the object, and gave +14.8 points. A fresh reviewer found it, and the report now gives the box on the object too.
+- As a second check after OWLv2, the plan of decision 0006, Claude said yes for 76 of 88 true detections and for 36 of 61 false ones. So it would remove about 4 of 10 false detections and lose about 1 of 7 true ones. 10 of the 36 were "television", and in one of them the thing is a framed picture.
+- By eye, 9 of the 12 frames where Claude said yes with no object show no such thing, and 3 show a thing that could be one. The masks also miss some things: one "no object" frame for "faucet" shows a bathtub faucet, and both models said yes.
+- Proposal: no Claude image check in the agent for now. The owner decides.
+- Limit: rendered frames, not photos of my home. 30 pairs in each distance band give intervals of about ±17 points.
+
+![The share of yes answers by distance for Claude Haiku 4.5, OWLv2 at its threshold, and OWLv2 at the false-yes rate of Claude with a box on the object](images/claude-image-check.png)
+
 ## 2026-11-30 Thing names give way to the chip, the car, and the target
 
 - Why: in the replay app, a furniture name could lie under the action chip, under the car, or against the name of the target. In training house 18, find 4, "Dresser" was under the car and next to "Fourth look", and "TV stand" touched "Key chain".

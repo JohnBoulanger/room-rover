@@ -32,6 +32,9 @@ why = "Lints the shell scripts, such as the ROS 2 setup script that runs as root
 [perception.ai2thor]
 why = "Renders the ProcTHOR houses in 3D with a camera and gives an instance mask for each frame. The masks are the ground truth for the objects in view. Decision 0012 chose it."
 
+[perception.boto3]
+why = "Sends each frame with a yes or no question to Claude Haiku 4.5 on Amazon Bedrock for the image check of decision 0041. It reads the AWS credentials from the environment that WSL gets from Windows."
+
 [perception.clip]
 why = "The text encoder that YOLO-World needs to turn the object names into class embeddings. Ultralytics loads it from this repository and does not list it as a dependency."
 

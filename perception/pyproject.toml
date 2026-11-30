@@ -4,6 +4,7 @@ version = "0.0.0"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "ai2thor==5.0.0",
+    "boto3>=1.40",
     "car-core",
     "car-sim",
     "clip",
