@@ -23,4 +23,11 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
+      # The check task type-checks and tests the replay app, so its packages must be installed.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: viewer/home-replay/package-lock.json
+      - run: npm --prefix viewer/home-replay ci
       - run: uv run poe check
