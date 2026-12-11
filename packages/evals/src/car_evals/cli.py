@@ -8,12 +8,13 @@ from itertools import islice
 from pathlib import Path
 
 from car_agent import DEFAULT_LIMITS, MAX_TOTAL_TOKENS, bedrock_model
-from car_core import House
+from car_core import House, Item
 from car_sim import P_BLOCK, P_MISS, P_PHANTOM, P_TIMEOUT, Fault, read_houses
 from strands.models import BedrockModel, Model
 from strands.types.content import Message
 
 from car_evals.cost import TOKENS_PER_PRICE_UNIT, Price, price_of
+from car_evals.dog import make_dog_tasks
 from car_evals.find_again import MOVE_PROBABILITY, find_again_task
 from car_evals.grader import ModelUse
 from car_evals.rows import (
@@ -220,11 +221,23 @@ def find_record(find: FindTrial) -> dict[str, object]:
     }
 
 
+def added_record(item: Item) -> dict[str, object]:
+    return {
+        "id": item.id,
+        "kind": item.kind,
+        "position": [item.position.x, item.position.y],
+        "height": item.height,
+        "room_id": item.room_id,
+        "holder_id": item.holder_id,
+    }
+
+
 def row_record(trial: RowTrial) -> dict[str, object]:
     return {
         "house_index": trial.task.house_index,
         "start": [trial.task.start.x, trial.task.start.y],
         "targets": list(trial.task.targets),
+        "added": [added_record(item) for item in trial.task.added],
         "seed": trial.task.seed,
         "searcher": trial.searcher,
         "repeat": trial.repeat,
@@ -255,12 +268,12 @@ def run_row_mode(
     houses: Sequence[House],
     make_model: Callable[[str], Model],
 ) -> None:
-    tasks = list(
-        islice(
-            make_row_tasks(houses, options.tasks_per_house, options.seed, options.row),
-            options.max_tasks,
-        )
+    made = (
+        make_dog_tasks(houses, options.seed)
+        if options.dog
+        else make_row_tasks(houses, options.tasks_per_house, options.seed, options.row)
     )
+    tasks = list(islice(made, options.max_tasks))
     sys.stdout.write(
         f"Unknown home: each task is a row of {options.row} targets, one after the other, in a "
         "home that the searchers do not know at the start. The car keeps its map between the "
@@ -514,6 +527,14 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--dog",
+        action="store_true",
+        help=(
+            "hide a dog under a table in another room than the start, and make each task a row "
+            "of 1 in a home that the searchers do not know: find the dog (default: off)"
+        ),
+    )
+    parser.add_argument(
         "--no-notes",
         action="store_true",
         help=(
@@ -550,6 +571,10 @@ def parse_options(
         parser.error("--moved needs --find-again: only a find-again task has an earlier search")
     if options.no_notes and (options.row is None or options.agent is None):
         parser.error("--no-notes needs --row and --agent: only the model agent keeps notes")
+    if options.dog:
+        if options.row not in {None, 1}:
+            parser.error("--dog makes each task a row of 1: leave out --row or give --row 1")
+        options.row = 1
     if options.row is not None:
         others = {
             "--condition rooms": options.condition is Condition.ROOMS,

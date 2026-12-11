@@ -14,7 +14,7 @@ from car_agent import ROOM_KINDS, PlaceNames
 from car_agent.names import name_key
 from car_agent.prompt import first_message, room_names
 from car_agent.search import HARNESS_END
-from car_core import FURNITURE_KINDS, House, Point2D
+from car_core import FURNITURE_KINDS, House, Item, Point2D
 from car_evals import MODEL_AGENT, NO_NOTES, known_part
 from car_evals.show import message_lines
 from car_sim import (
@@ -537,6 +537,21 @@ def row_trial(record: Record, house: House) -> Record:
     }
 
 
+def with_added(record: Record, house: House) -> House:
+    added = tuple(
+        Item(
+            id=str(raw["id"]),
+            kind=str(raw["kind"]),
+            position=Point2D(float(raw["position"][0]), float(raw["position"][1])),
+            height=float(raw["height"]),
+            room_id=str(raw["room_id"]),
+            holder_id=None if raw["holder_id"] is None else str(raw["holder_id"]),
+        )
+        for raw in record.get("added", [])
+    )
+    return House(house.rooms, house.openings, (*house.items, *added))
+
+
 def replay_rows(results: Record, houses: Sequence[House]) -> Record:
     first = int(results["rows"][0]["house_index"])
     return {
@@ -549,7 +564,8 @@ def replay_rows(results: Record, houses: Sequence[House]) -> Record:
         "no_notes": results["no_notes"],
         "summaries": results["summaries"],
         "trials": [
-            row_trial(record, houses[int(record["house_index"])]) for record in results["rows"]
+            row_trial(record, with_added(record, houses[int(record["house_index"])]))
+            for record in results["rows"]
         ],
     }
 

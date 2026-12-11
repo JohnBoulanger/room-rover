@@ -41,6 +41,11 @@ class RowTask:
     start: Point2D
     targets: tuple[str, ...]
     seed: int
+    added: tuple[Item, ...] = ()
+
+
+def house_of_task(task: RowTask, house: House) -> House:
+    return House(house.rooms, house.openings, (*house.items, *task.added))
 
 
 def make_row_task(house: House, house_index: int, seed: int, length: int) -> RowTask | None:
@@ -295,7 +300,7 @@ def run_rows(
 ) -> tuple[RowTrial, ...]:
     ran: list[RowTrial] = []
     for task in tasks:
-        ran.extend(run_row(task, houses[task.house_index], entrants, trials))
+        ran.extend(run_row(task, house_of_task(task, houses[task.house_index]), entrants, trials))
         if stop_before(ran):
             break
     return tuple(ran)
