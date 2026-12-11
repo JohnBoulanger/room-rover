@@ -25,6 +25,7 @@ SCAN_RANGE_M: Metres = 6.0
 RAYS = 360
 SCAN_EVERY_M: Metres = 0.5
 MIN_FRONTIER_CELLS = 2
+STANDOFF_SLACK_M: Metres = 0.5
 STRAIGHT: tuple[Cell, ...] = ((1, 0), (-1, 0), (0, 1), (0, -1))
 AROUND: tuple[Cell, ...] = (*STRAIGHT, (1, 1), (1, -1), (-1, 1), (-1, -1))
 
@@ -197,17 +198,30 @@ class MappingWorld(HouseWorld):
     def distances_on_map(self, points: Sequence[Point2D]) -> tuple[Metres | None, ...]:
         here = self._grid.cell_of(self._position)
         distances, _ = self._grid.distances_within(here, self.map.cells)
-        goals = (self._grid.snap_to_cell(point) for point in points)
+        goals = (self._stop_on_map(point, distances) for point in points)
         return tuple(None if goal is None else distances.get(goal) for goal in goals)
+
+    def _stop_on_map(self, goal: Point2D, distances: Mapping[Cell, Metres]) -> Cell | None:
+        goal_cell = self._grid.snap_to_cell(goal)
+        if goal_cell is None or not self._grid.is_blocked(goal):
+            return goal_cell
+        room = self._grid.room_of(goal_cell)
+        return min(
+            (cell for cell in distances if self._grid.room_of(cell) == room),
+            key=lambda cell: (self._grid.centre(cell).distance_to(goal), cell),
+            default=goal_cell,
+        )
 
     def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult:
         if timeout_s <= 0:
             msg = f"Timeout must be greater than 0, got {timeout_s} s."
             raise ValueError(msg)
-        goal_cell = self._grid.snap_to_cell(Point2D(goal.x, goal.y))
+        target = Point2D(goal.x, goal.y)
+        goal_cell = self._grid.snap_to_cell(target)
         if goal_cell is None:
             return NavResult(NavStatus.BLOCKED, self.pose(), 0.0)
-        aim = self._grid.centre(goal_cell)
+        inside = self._grid.is_blocked(target)
+        aim = target if inside else self._grid.centre(goal_cell)
         goal_room = self._grid.room_of(goal_cell)
         driven = since_scan = 0.0
         while True:
@@ -239,9 +253,15 @@ class MappingWorld(HouseWorld):
                     self._scan()
                     since_scan = 0.0
             self._scan()
-        arrived = self._grid.cell_of(self._position) == goal_cell
+        here = self._grid.cell_of(self._position)
+        standoff = self._grid.centre(goal_cell).distance_to(target) + STANDOFF_SLACK_M
+        arrived = here == goal_cell or (
+            inside
+            and self._grid.room_of(here) == goal_room
+            and self._position.distance_to(target) <= standoff
+        )
         if arrived:
-            self._yaw = goal.yaw
+            self._yaw = self._arrival_yaw(goal)
         duration_s = driven / self._speed_mps
         self._finish_drive(driven, duration_s)
         return NavResult(

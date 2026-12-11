@@ -105,9 +105,15 @@ class HouseWorld:
 
         duration_s = driven / self._speed_mps
         if status is NavStatus.ARRIVED:
-            self._yaw = goal.yaw
+            self._yaw = self._arrival_yaw(goal)
         self._finish_drive(driven, duration_s)
         return NavResult(status, self.pose(), duration_s)
+
+    def _arrival_yaw(self, goal: Pose2D) -> float:
+        target = Point2D(goal.x, goal.y)
+        if not self._grid.is_blocked(target) or self._position == target:
+            return goal.yaw
+        return math.atan2(target.y - self._position.y, target.x - self._position.x)
 
     def look_around(self) -> tuple[Detection, ...]:
         self.clock.advance(self._look_duration_s)

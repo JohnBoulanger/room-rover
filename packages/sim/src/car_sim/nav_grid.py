@@ -2,7 +2,9 @@ import heapq
 import math
 from collections.abc import Collection, Iterator
 
-from car_core import House, Metres, Point2D
+from car_core import House, Item, Metres, Point2D
+
+from car_sim.footprints import CAR_CLEARANCE_M, distance_to_footprint
 
 type Cell = tuple[int, int]
 
@@ -30,6 +32,27 @@ class NavGrid:
                     cell = (column, row)
                     if cell not in self._room_of and room.contains(self.centre(cell)):
                         self._room_of[cell] = room.id
+        self._blocked: dict[Cell, str] = {}
+        for item in house.items:
+            if item.footprint:
+                self._block_cells_under(item)
+        self._cells_of_room: dict[str, list[Cell]] = {}
+        for cell, room_id in sorted(self._room_of.items()):
+            self._cells_of_room.setdefault(room_id, []).append(cell)
+
+    def _block_cells_under(self, item: Item) -> None:
+        reach = CAR_CLEARANCE_M + self._cell_size
+        columns = [corner.x / self._cell_size for corner in item.footprint]
+        rows = [corner.y / self._cell_size for corner in item.footprint]
+        margin = math.ceil(reach / self._cell_size)
+        for column in range(math.floor(min(columns)) - margin, math.ceil(max(columns)) + margin):
+            for row in range(math.floor(min(rows)) - margin, math.ceil(max(rows)) + margin):
+                cell = (column, row)
+                room = self._room_of.get(cell)
+                near = distance_to_footprint(self.centre(cell), item.footprint) < CAR_CLEARANCE_M
+                if room is not None and near:
+                    self._blocked[cell] = room
+                    del self._room_of[cell]
 
     @property
     def cell_size(self) -> Metres:
@@ -40,6 +63,12 @@ class NavGrid:
 
     def room_of(self, cell: Cell) -> str | None:
         return self._room_of.get(cell)
+
+    def is_blocked(self, point: Point2D) -> bool:
+        return self.cell_of(point) in self._blocked
+
+    def blocked_cells(self) -> frozenset[Cell]:
+        return frozenset(self._blocked)
 
     def can_pass(self, cell: Cell, neighbour: Cell) -> bool:
         return self.passage(cell, neighbour) is not None
@@ -74,21 +103,37 @@ class NavGrid:
             for cell in ((column + d_column, row + d_row) for d_column in reach for d_row in reach)
             if cell in self._room_of and (room is None or self._room_of[cell] == room.id)
         ]
+        if not nearby and room is not None:
+            nearby = self._cells_of_room.get(room.id, [])
         if not nearby:
             return None
         return min(nearby, key=lambda cell: self.centre(cell).distance_to(point))
 
+    def stop_cell(self, first: Cell, goal: Point2D) -> Cell | None:
+        last = self.snap_to_cell(goal)
+        if last is None:
+            return None
+        reachable = self._distances_from(first)
+        if last in reachable or not self.is_blocked(goal):
+            return last if last in reachable else None
+        room = self._room_of[last]
+        return min(
+            (cell for cell in self._cells_of_room[room] if cell in reachable),
+            key=lambda cell: (self.centre(cell).distance_to(goal), cell),
+            default=None,
+        )
+
     def path_length(self, start: Point2D, goal: Point2D) -> Metres | None:
         first = self.snap_to_cell(start)
-        last = self.snap_to_cell(goal)
-        if first is None or last is None:
+        if first is None:
             return None
-        return self._distances_from(first).get(last)
+        last = self.stop_cell(first, goal)
+        return None if last is None else self._distances_from(first)[last]
 
     def path(self, start: Point2D, goal: Point2D) -> tuple[Point2D, ...] | None:
         first = self.snap_to_cell(start)
-        last = self.snap_to_cell(goal)
-        if first is None or last is None or last not in self._distances_from(first):
+        last = None if first is None else self.stop_cell(first, goal)
+        if first is None or last is None:
             return None
         previous = self._previous[first]
         cells = [last]

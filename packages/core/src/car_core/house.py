@@ -86,6 +86,7 @@ class Item:
     height: Metres
     room_id: str
     holder_id: str | None = None
+    footprint: tuple[Point2D, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

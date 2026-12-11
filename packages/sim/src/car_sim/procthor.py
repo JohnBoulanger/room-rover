@@ -7,6 +7,8 @@ from typing import NotRequired, TextIO, TypedDict, cast
 
 from car_core import House, Item, Opening, Point2D, Room
 
+from car_sim.footprints import footprint_of
+
 SEGMENT_KEY_DECIMALS = 3
 
 
@@ -45,6 +47,8 @@ class RawChild(TypedDict):
 class RawObject(TypedDict):
     id: str
     position: RawPoint
+    assetId: NotRequired[str]
+    rotation: NotRequired[RawPoint]
     children: NotRequired[list[RawChild]]
 
 
@@ -125,12 +129,17 @@ def _items(objects: Sequence[RawObject], rooms: Sequence[Room]) -> Iterator[Item
         if room is None:
             msg = f"The object {raw['id']!r} is outside every room."
             raise ValueError(msg)
+        asset_id = raw.get("assetId")
+        turn = raw.get("rotation", {"x": 0.0, "y": 0.0, "z": 0.0})["y"]
         yield Item(
             id=raw["id"],
             kind=_kind(raw["id"]),
             position=position,
             height=raw["position"]["y"],
             room_id=room.id,
+            footprint=()
+            if asset_id is None
+            else footprint_of(asset_id, position, raw["position"]["y"], turn),
         )
         for child in raw.get("children", []):
             yield Item(

@@ -23,6 +23,14 @@ from car_sim.faults import (
     Fault,
     Faults,
 )
+from car_sim.footprints import (
+    CAR_CLEARANCE_M,
+    CAR_TOP_M,
+    asset_sizes,
+    box_footprint,
+    distance_to_footprint,
+    footprint_of,
+)
 from car_sim.house_world import DEFAULT_SIGHT_RANGE, HouseWorld
 from car_sim.mapping_world import (
     SCAN_RANGE_M,
@@ -51,6 +59,8 @@ from car_sim.world import FakeWorld, SimClock, SimLocalizer, SimNavigator, SimSp
 __all__ = [
     "CAMERA_FOV_DEG",
     "CAR_CAMERA_HEIGHT_M",
+    "CAR_CLEARANCE_M",
+    "CAR_TOP_M",
     "CHASE_FOV_DEG",
     "CHASE_HEIGHT_M",
     "CLOSED_HOLDER_KINDS",
@@ -82,6 +92,10 @@ __all__ = [
     "TrialViews",
     "ViewsFile",
     "Wall",
+    "asset_sizes",
+    "box_footprint",
+    "distance_to_footprint",
+    "footprint_of",
     "frontier_groups",
     "has_clear_line",
     "is_in_sight",
