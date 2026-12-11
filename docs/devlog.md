@@ -10,7 +10,7 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 - Baseline, `test.jsonl.gz --dog --houses 100 --tasks-per-house 1`: 61 of the 100 houses gave a dog row, and nearest place first found the dog in 61 of 61, SPL 0.256, mean path 41.8 m against a mean shortest path of 8.3 m. Of all 1,000 test houses, 742 have such a table and 669 give a dog row with seed 1.
 - Demo house: test house 603 has 10 rooms, and no eval used it before. The car starts in a bedroom, and the dog is under the dining table of the living room, 14.2 m away by the shortest path. Nearest place first found it with 77.4 m and 21 looks, SPL 0.184. The picture is its last frame.
 - Replay app: an original cartoon Cavalier King Charles Spaniel in SVG shows at the dog once a look returns it, above the car. The app writes "dog" for `Dog` and `Dog_1` on the screen. The model still reads `Dog_1`.
-- Recorder: `--max-length 59 --hold 2` plays the replay at the lowest whole speed that fits in 59 s with a 2 s hold on the last frame, and shows a label such as "2×". The replay of the baseline is 84.0 s long, so it plays at 2× and the video is RECORD_LENGTH.
+- Recorder: `--max-length 59 --hold 2` plays the replay at the lowest whole speed that fits in 59 s with a 2 s hold on the last frame, and shows a label such as "2×". The replay of the baseline is 84.0 s long, so these options choose 2×: 42 s of replay and 2 s of hold. I did not record the video in this container.
 - Failure first: in the first frame of the found dog, the car dot covered the dog. The map now draws the targets above the car, and a test holds it.
 - Not done: the real run with Claude Haiku 4.5. It is a paid run, and I run it on my PC.
 
