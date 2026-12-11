@@ -19,6 +19,7 @@ SCRIPT = REPO_ROOT / "scripts" / "export_replay.py"
 SAMPLE_FILE = REPO_ROOT / "packages" / "sim" / "tests" / "data" / "procthor_sample.jsonl"
 DEMO_SCRIPT = REPO_ROOT / "scripts" / "make_demo_replay.py"
 DEMO_FIXTURE = REPO_ROOT / "viewer" / "home-replay" / "tests" / "fixtures" / "demo-row.json"
+DEMO_VIEWS_FIXTURE = DEMO_FIXTURE.with_name("demo-views.json")
 CELL = 0.25
 HOUSES = 3
 LOOK = ToolCall("look_around", {})
@@ -647,6 +648,9 @@ def test_the_fixture_of_the_home_replay_app_is_the_export_of_the_demo_row(
 
     assert written == DEMO_FIXTURE.read_text(encoding="utf-8"), (
         "The fixture is old. Run: uv run poe demo-replay"
+    )
+    assert demo.demo_views(written) == DEMO_VIEWS_FIXTURE.read_text(encoding="utf-8"), (
+        "The views fixture is old. Run: uv run poe demo-replay"
     )
     replay = json.loads(written)
     model = next(trial for trial in replay["trials"] if trial["searcher"] == "model agent")

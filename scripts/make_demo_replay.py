@@ -15,11 +15,20 @@ from car_evals import (
 )
 from car_evals.cli import row_record
 from car_evals.cost import price_of
-from car_sim import read_houses
+from car_sim import (
+    CAR_CAMERA_HEIGHT_M,
+    DRIVE_SPACING_M,
+    read_houses,
+    shots_of_replay_trial,
+    views_file,
+    views_of_trial,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SAMPLE_FILE = REPO_ROOT / "packages" / "sim" / "tests" / "data" / "procthor_sample.jsonl"
 FIXTURE = REPO_ROOT / "viewer" / "home-replay" / "tests" / "fixtures" / "demo-row.json"
+VIEWS_FIXTURE = FIXTURE.with_name("demo-views.json")
+VIEW_SIZE = (640, 360)
 HOUSE_INDEX = 2
 ROW = 3
 SEED = 1
@@ -123,11 +132,32 @@ def demo_replay() -> str:
     return json.dumps(export_replay.replay_rows(demo_results(), houses)) + "\n"
 
 
+def demo_views(replay_text: str) -> str:
+    house = list(read_houses(SAMPLE_FILE))[HOUSE_INDEX]
+    replay = json.loads(replay_text)
+    trials = [
+        views_of_trial(
+            number,
+            trial["house_index"],
+            len(trial["trail"]),
+            shots_of_replay_trial(house, trial),
+            DRIVE_SPACING_M,
+        )
+        for number, trial in enumerate(replay["trials"])
+    ]
+    return json.dumps(views_file(trials, *VIEW_SIZE, CAR_CAMERA_HEIGHT_M)) + "\n"
+
+
 def main(arguments: Sequence[str] | None = None) -> None:
     target = Path(arguments[0]) if arguments else FIXTURE
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(demo_replay(), encoding="utf-8", newline="\n")
-    sys.stdout.write(f"Wrote the replay of the scripted demo row to {target}.\n")
+    replay = demo_replay()
+    target.write_text(replay, encoding="utf-8", newline="\n")
+    views = target.with_name(VIEWS_FIXTURE.name)
+    views.write_text(demo_views(replay), encoding="utf-8", newline="\n")
+    sys.stdout.write(
+        f"Wrote the replay of the scripted demo row to {target}, and its shots to {views}.\n"
+    )
 
 
 if __name__ == "__main__":

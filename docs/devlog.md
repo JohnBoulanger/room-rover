@@ -2,6 +2,20 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-11 The car drives in a rendered house
+
+- Why: stage 4 needs the rendered level of decision 0012, and I wanted to watch a run as a car in a 3D house. Decision 0042 has the design.
+- New: `perception/drive_views.py` drives the trail of a replay file again in AI2-THOR. Each 0.1 m and each 15 degrees of a look, it saves a view from a car camera at 0.3 m and a view from a chase camera behind the car, with a drawn box car. `car_sim/camera_path.py` places the shots. The replay app shows both views next to the map, and the recorder takes `--views <folder>`. No model is called, so the cost is US$0.
+- Result in a stand-in house, in a cloud container with no GPU: the model row of the demo, 289 shots, rendered in 460 s (0.66 shots each second), 7.4 MB. The recorder made an MP4 of 2,794 frames with the views in 278 s. The stand-in has the rooms, walls, and doors of sample house 2 and no furniture, because the full house files were not available there. The speed on the RTX 4070 is not measured.
+- Failure: the LoCoBot agent of AI2-THOR 5.0.0 did not load a ProcTHOR house, so the car body is a drawing.
+- Failure: a chase camera at 1.0 m stood inside a counter top in the first test. At 1.5 m the car was 30 to 40 pixels wide. Then near a wall the camera moved in but kept its aim, and the car left the frame. The camera now stands at 1.3 m, 0.8 m back, and its aim moves in with it. A test holds the last case.
+- Known gap: the house world ignores furniture, so a replayed trail can drive through a counter or a bed. The script counts the chase frames where the car is mostly hidden. In the stand-in, with no furniture, the count is 0 of 289. The count in real houses is not measured yet.
+- Also: the Stop hook of Claude Code now runs `uv run poe check-quick`, the lint and the type checks with no test, in 7 s. The full check took about 24 minutes and passed the hook limit of 10 minutes. CI and the commit hook still run the full check (decision 0008).
+- Failure: a fresh reviewer found three defects. The faces of the drawn car used another corner order than the corners, so the top and the back of the car were never drawn. The local server of the recorder served `/views/..%2f..%2fetc%2fpasswd` from outside the views folder. After a change to a row with no views, the images of the row before stayed. Each is corrected, and the corner order was checked by a script.
+- Tests: 13 Python tests of the camera path and 5 Vitest tests of the views. The quick check passes.
+
+![The replay app at 44 s of the demo row: the chase view and the car camera in the stand-in house, the map, and the conversation](images/rendered-drive.png)
+
 ## 2026-11-30 A Claude image check against OWLv2, in rendered houses
 
 - Why: stage 4 needs a measured answer before the agent gets a Claude image check. Decision 0041 has the details and is only proposed.

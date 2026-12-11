@@ -20,17 +20,18 @@ const BROWSERS = [
   "/usr/bin/chromium",
   "/usr/bin/microsoft-edge",
 ];
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".jpg": "image/jpeg" };
 const GIF = { fps: "12", speed: "4", size: "960x540" };
 const BROWSER_EXIT_MS = 5000;
 const USAGE =
   "npm run record -- --replay <file> --trial <n> --out <file.mp4|file.gif|file.png> " +
-  "[--fps 30] [--size 1280x720] [--speed 1] [--at <seconds>] [--gif] [--browser <path>]";
+  "[--views <folder>] [--fps 30] [--size 1280x720] [--speed 1] [--at <seconds>] [--gif] [--browser <path>]";
 
 function options() {
   const { values } = parseArgs({
     options: {
       replay: { type: "string" },
+      views: { type: "string" },
       trial: { type: "string", default: "0" },
       out: { type: "string" },
       fps: { type: "string" },
@@ -49,6 +50,7 @@ function options() {
   if (browser === undefined) throw new Error("No Chrome or Edge found. Give its path with --browser.");
   return {
     replay: resolve(CALLED_FROM, values.replay),
+    views: values.views === undefined ? null : resolve(CALLED_FROM, values.views),
     trial: Number(values.trial),
     out: resolve(CALLED_FROM, values.out),
     kind,
@@ -61,10 +63,13 @@ function options() {
   };
 }
 
-function serve(replay) {
+const inside = (folder, path) => join(folder, normalize(`/${decodeURIComponent(path)}`).replace(/^([/\\])+/, ""));
+
+function serve(replay, views) {
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    const file = path === "/replay.json" ? replay : join(APP, normalize(decodeURIComponent(path)).replace(/^([/\\])+/, ""));
+    const file =
+      path === "/replay.json" ? replay : views !== null && path.startsWith("/views/") ? inside(views, path.slice(7)) : inside(APP, path);
     try {
       const body = await readFile(file);
       response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
@@ -208,13 +213,13 @@ async function render(chosen, page) {
 
 async function record() {
   const chosen = options();
-  const server = await serve(chosen.replay);
+  const server = await serve(chosen.replay, chosen.views);
   const profile = await mkdtemp(join(tmpdir(), "home-replay-"));
   const { browser, exited } = startBrowser(chosen.browser, profile);
   let connection = null;
   try {
     connection = await connect(await devtoolsAddress(chosen.browser, profile));
-    const url = `http://127.0.0.1:${server.address().port}/index.html?record&replay=/replay.json&trial=${chosen.trial}`;
+    const url = `http://127.0.0.1:${server.address().port}/index.html?record&replay=/replay.json&trial=${chosen.trial}${chosen.views === null ? "" : "&views=/views/views.json"}`;
     await render(chosen, await openPage(connection.send, url, chosen.width, chosen.height));
   } finally {
     await stopBrowser(browser, exited, connection?.send);

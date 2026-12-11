@@ -3,6 +3,7 @@ import { type Frame, frameAt } from "./frame.ts";
 import { renderMap } from "./map.ts";
 import { parse, type Replay, ReplayError, type Trial } from "./replay.ts";
 import { buildTimeline, type Timeline } from "./timeline.ts";
+import { parseViews, shotAt, type TrialViews, type Views, viewsOfTrial } from "./views.ts";
 import { escape, kindWords, outcomeWords } from "./words.ts";
 
 const SPEEDS = [0.5, 1, 2, 4];
@@ -18,7 +19,12 @@ interface Shown {
 interface RecordHandle {
   readonly ready: Promise<void>;
   duration(): number;
-  renderAt(seconds: number): void;
+  renderAt(seconds: number): Promise<void>;
+}
+
+interface CameraViews {
+  readonly views: Views;
+  readonly address: (image: string) => string;
 }
 
 declare global {
@@ -27,7 +33,16 @@ declare global {
   }
 }
 
-const state = { shown: null as Shown | null, time: 0, playing: false, speed: 1, clock: 0, chat: "" };
+const state = {
+  shown: null as Shown | null,
+  time: 0,
+  playing: false,
+  speed: 1,
+  clock: 0,
+  chat: "",
+  camera: null as CameraViews | null,
+  trialViews: null as TrialViews | null,
+};
 
 function element<T extends HTMLElement>(id: string): T {
   const found = document.getElementById(id);
@@ -42,6 +57,13 @@ const page = {
   rowsButton: element<HTMLButtonElement>("rows-button"),
   openButton: element<HTMLButtonElement>("open-button"),
   file: element<HTMLInputElement>("file"),
+  viewsButton: element<HTMLButtonElement>("views-button"),
+  viewsFolder: element<HTMLInputElement>("views-folder"),
+  camera: element("camera"),
+  chaseView: element<HTMLImageElement>("chase-view"),
+  carView: element<HTMLImageElement>("car-view"),
+  carCaption: element("car-caption"),
+  cameraStatus: element("camera-status"),
   stats: element("stats"),
   map: element("map"),
   chat: element("chat"),
@@ -119,9 +141,25 @@ function drawBar(frame: Frame): void {
   page.playIcon.setAttribute("d", state.playing ? "M2 1.5h3.5v13H2zM8.5 1.5H12v13H8.5z" : "M3 1.5L13 8L3 14.5Z");
 }
 
+function setImage(image: HTMLImageElement, address: string): void {
+  if (image.getAttribute("src") !== address) image.src = address;
+}
+
+function drawCamera(shown: Shown): void {
+  const camera = state.camera;
+  const own = state.trialViews;
+  if (camera === null || own === null) return;
+  const shot = shotAt(own, shown.trial, shown.timeline, state.time);
+  setImage(page.chaseView, camera.address(`${shot.image}.chase.jpg`));
+  setImage(page.carView, camera.address(`${shot.image}.car.jpg`));
+  const height = `${(camera.views.carCameraHeightM * 100).toFixed(0)} cm`;
+  page.carCaption.textContent = shot.turnDeg === null ? `Car camera, ${height}` : `Car camera, ${height}, turning ${shot.turnDeg}°`;
+}
+
 function draw(): void {
   const shown = state.shown;
   if (shown === null) return;
+  drawCamera(shown);
   const frame = frameAt(shown.replay, shown.trial, shown.timeline, state.time);
   page.map.innerHTML = renderMap(frame, { width: page.map.clientWidth, height: page.map.clientHeight });
   const chat = renderChat(frame, shown.trial.searcher);
@@ -159,7 +197,72 @@ function choose(replay: Replay, index: number): void {
   page.rowsButton.hidden = replay.trials.length < 2;
   buildTabs(trial);
   drawRows(replay, index);
+  chooseViews();
   draw();
+}
+
+function chooseViews(): void {
+  const shown = state.shown;
+  state.trialViews = null;
+  page.cameraStatus.textContent = "";
+  if (shown === null || state.camera === null) {
+    page.camera.hidden = true;
+    document.body.classList.remove("with-views");
+    return;
+  }
+  page.chaseView.removeAttribute("src");
+  page.carView.removeAttribute("src");
+  try {
+    state.trialViews = viewsOfTrial(state.camera.views, shown.index, shown.trial);
+    if (state.trialViews === null) page.cameraStatus.textContent = `The camera views have no row ${shown.index + 1}.`;
+  } catch (error) {
+    if (!(error instanceof ReplayError)) throw error;
+    page.cameraStatus.textContent = error.message;
+  }
+  page.camera.hidden = false;
+  document.body.classList.add("with-views");
+}
+
+function openViews(text: string, address: (image: string) => string): void {
+  try {
+    state.camera = { views: parseViews(text), address };
+  } catch (error) {
+    if (!(error instanceof ReplayError)) throw error;
+    state.camera = null;
+    page.status.textContent = error.message;
+  }
+  chooseViews();
+  draw();
+}
+
+async function openViewsFolder(files: FileList): Promise<void> {
+  const byPath = new Map([...files].map((file) => [file.webkitRelativePath.split("/").slice(1).join("/"), file]));
+  const manifest = byPath.get("views.json");
+  if (manifest === undefined) {
+    state.camera = null;
+    chooseViews();
+    page.cameraStatus.textContent = "The folder has no views.json. Choose the --out folder of perception/drive_views.py.";
+    page.camera.hidden = false;
+    return;
+  }
+  const made = new Map<string, string>();
+  openViews(await manifest.text(), (image) => {
+    const known = made.get(image);
+    if (known !== undefined) return known;
+    const file = byPath.get(image);
+    const address = file === undefined ? "" : URL.createObjectURL(file);
+    made.set(image, address);
+    return address;
+  });
+}
+
+async function imageReady(image: HTMLImageElement): Promise<void> {
+  if (page.camera.hidden || !image.getAttribute("src")) return;
+  try {
+    await image.decode();
+  } catch {
+    throw new ReplayError(`The camera image ${image.getAttribute("src") ?? ""} did not load.`);
+  }
 }
 
 function firstModelRow(replay: Replay): number {
@@ -170,6 +273,7 @@ function open(text: string, trial: number | null): ReplayError | null {
   try {
     const replay = parse(text);
     page.landing.hidden = true;
+    page.viewsButton.hidden = false;
     page.status.textContent = "";
     choose(replay, trial ?? firstModelRow(replay));
     return null;
@@ -248,6 +352,11 @@ function wire(): void {
     }
   });
   for (const button of [page.openButton, page.landingOpen]) button.addEventListener("click", () => page.file.click());
+  page.viewsButton.addEventListener("click", () => page.viewsFolder.click());
+  page.viewsFolder.addEventListener("change", () => {
+    const files = page.viewsFolder.files;
+    if (files !== null && files.length > 0) void openViewsFolder(files);
+  });
   page.file.addEventListener("change", () => {
     const file = page.file.files?.[0];
     if (file !== undefined) void openFile(file);
@@ -287,8 +396,18 @@ async function fromAddress(): Promise<void> {
   const response = await fetch(address);
   if (!response.ok) throw new ReplayError(`${address} gave ${response.status} ${response.statusText}.`);
   const problem = open(await response.text(), trial === null ? null : Number(trial));
+  const views = query.get("views");
+  if (views !== null) {
+    const manifest = new URL(views, location.href);
+    const answer = await fetch(manifest);
+    if (!answer.ok) throw new ReplayError(`${views} gave ${answer.status} ${answer.statusText}.`);
+    openViews(await answer.text(), (image) => new URL(image, manifest).href);
+  }
   if (query.has("record")) {
     if (problem !== null) throw problem;
+    if (views !== null && state.trialViews === null) {
+      throw new ReplayError(page.cameraStatus.textContent || "The views do not match the replay.");
+    }
     await document.fonts.ready;
   }
 }
@@ -300,7 +419,10 @@ if (new URLSearchParams(location.search).has("record")) {
   window.replay = {
     ready: loading,
     duration: () => state.shown?.timeline.duration ?? 0,
-    renderAt: (seconds) => seek(seconds),
+    renderAt: async (seconds) => {
+      seek(seconds);
+      await Promise.all([imageReady(page.chaseView), imageReady(page.carView)]);
+    },
   };
 } else {
   loading.catch((error: unknown) => {

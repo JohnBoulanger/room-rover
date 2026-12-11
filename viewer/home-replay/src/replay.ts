@@ -103,25 +103,25 @@ const OUTCOMES: readonly Outcome[] = ["success", "false_find", "not_found"];
 
 type Fields = Readonly<Record<string, unknown>>;
 
-function fail(path: string, wanted: string): never {
+export function fail(path: string, wanted: string): never {
   throw new ReplayError(`${path} must be ${wanted}.`);
 }
 
-function fields(value: unknown, path: string): Fields {
+export function fields(value: unknown, path: string): Fields {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Fields)
     : fail(path, "an object");
 }
 
-function list<T>(value: unknown, path: string, item: (value: unknown, path: string) => T): T[] {
+export function list<T>(value: unknown, path: string, item: (value: unknown, path: string) => T): T[] {
   return Array.isArray(value) ? value.map((entry, index) => item(entry, `${path}[${index}]`)) : fail(path, "a list");
 }
 
-function number(value: unknown, path: string): number {
+export function number(value: unknown, path: string): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fail(path, "a number");
 }
 
-function text(value: unknown, path: string): string {
+export function text(value: unknown, path: string): string {
   return typeof value === "string" ? value : fail(path, "a text");
 }
 

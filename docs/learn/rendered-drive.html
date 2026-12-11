@@ -1,0 +1,278 @@
+<meta charset="utf-8">
+<title>AI Car Rendered Drive</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column, sized to copy by hand in 30 minutes. Ink on paper, one accent
+     for the new design, one muted tone for the old design. */
+  :root {
+    --paper: #fbfaf7;
+    --sunken: #f2f0ea;
+    --ink: #1c1b19;
+    --muted: #57544e;
+    --rule: #d8d4cb;
+    --accent: #1d5c86;
+    --new-bg: #e1ecf4;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #161513;
+      --sunken: #1f1e1b;
+      --ink: #e8e5de;
+      --muted: #a9a59c;
+      --rule: #3a3834;
+      --accent: #8cbfe6;
+      --new-bg: #1c2b37;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #161513;
+    --sunken: #1f1e1b;
+    --ink: #e8e5de;
+    --muted: #a9a59c;
+    --rule: #3a3834;
+    --accent: #8cbfe6;
+    --new-bg: #1c2b37;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 52rem;
+    margin-inline: auto;
+    padding-block: 2rem 3.5rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+  h1, h2, h3, p, ol, pre, figure { margin: 0; padding: 0; }
+  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 0.6rem; }
+  h1 { font-size: 1.85rem; line-height: 1.2; font-weight: 600; text-wrap: balance; }
+  h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+  h3 { font-size: 1.02rem; line-height: 1.3; font-weight: 600; margin-top: 0.4rem; }
+  code { font: 500 0.85em/1.5 var(--mono); }
+  summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .label { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .intro { display: flex; flex-direction: column; gap: 0.5rem; }
+  .lede { font-size: 1.1rem; color: var(--muted); max-width: 40rem; }
+  .note { color: var(--muted); }
+  .section { display: flex; flex-direction: column; gap: 0.9rem; border-top: 1px solid var(--rule); padding-top: 1.5rem; min-width: 0; }
+  .section > p, .section > h3 { max-width: 42rem; }
+
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.9rem 0.45rem 0; border-bottom: 1px solid var(--rule); }
+  thead th { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  tbody th { font-weight: 600; }
+  td.new { background: var(--new-bg); padding-left: 0.6rem; }
+  td.num { font: 500 0.9rem/1.6 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  pre { background: var(--sunken); border-radius: 6px; padding: 0.8rem 1rem; overflow-x: auto; font: 500 0.82rem/1.6 var(--mono); }
+  pre.cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre .c { color: var(--muted); font-weight: 400; }
+  ol.tasks { padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.4rem; max-width: 42rem; }
+
+  .flow { border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; }
+  .flow svg { display: block; width: 100%; min-width: 50rem; height: auto; }
+  .flow .box { fill: var(--sunken); stroke: var(--ink); stroke-width: 1.5; }
+  .flow .ours { fill: var(--new-bg); stroke: var(--accent); stroke-width: 1.5; }
+  .flow .life { stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
+  .flow .call { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+  .flow .back { stroke: var(--ink); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .flow .head, .flow .dot { fill: var(--ink); }
+  .flow .band { stroke: var(--rule); stroke-width: 1; fill: none; }
+  .flow text { font: 500 11px var(--mono); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+  .flow text.title, .flow text.small { stroke: none; }
+  .flow text.small { font-size: 10px; fill: var(--muted); }
+  .flow text.phase { font: 600 10.5px var(--sans); letter-spacing: 0.08em; fill: var(--muted); }
+  .flow text.new { fill: var(--accent); font-weight: 600; }
+  .flow svg.loops { min-width: 44rem; }
+  .flow .frame { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+  .say { background: var(--sunken); border-radius: 6px; padding: 0.9rem 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; max-width: 42rem; }
+  table.trace td { min-width: 12rem; }
+  table.trace tbody th { font: 500 0.9rem/1.6 var(--mono); }
+  details.calls { color: var(--ink); display: flex; flex-direction: column; gap: 0.8rem; }
+  .key { display: flex; flex-direction: column; gap: 0.7rem; max-width: 42rem; }
+
+  .questions { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2rem; }
+  .question { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+  .question p { font-weight: 600; }
+  details { color: var(--muted); }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  details[open] summary { margin-bottom: 0.3rem; }
+  .lab { display: flex; flex-direction: column; gap: 0.7rem; }
+  .lab svg { width: 100%; max-width: 46rem; height: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--sunken); }
+  .lab label { display: flex; gap: 0.8rem; align-items: center; font: 500 0.85rem/1.4 var(--mono); flex-wrap: wrap; }
+  .lab input[type="range"] { flex: 1; min-width: 12rem; }
+  .lab .room { fill: var(--paper); stroke: var(--ink); stroke-width: 0.06; }
+  .lab .trail { fill: none; stroke: var(--muted); stroke-width: 0.05; stroke-dasharray: 0.12 0.08; }
+  .lab .chord { stroke: var(--accent); stroke-width: 0.05; }
+  .lab .ends { fill: var(--accent); }
+  .lab .car { fill: var(--accent); }
+  .lab .chase { fill: none; stroke: var(--ink); stroke-width: 0.05; }
+  .lab .ray { stroke: var(--ink); stroke-width: 0.03; stroke-dasharray: 0.06 0.06; }
+  .lab .readout { font: 500 0.85rem/1.6 var(--mono); color: var(--muted); }
+  figure img { width: 100%; max-width: 46rem; height: auto; border-radius: 6px; }
+</style>
+
+<main class="wrap">
+  <header class="intro">
+    <p class="label">ai-car · stage 4 · lesson</p>
+    <h1>The rendered drive</h1>
+    <p class="lede">A run of the house world, driven again in a 3D house, with a camera on the car and a camera behind it. This page gives how the photos are placed and how the replay app picks one.</p>
+  </header>
+
+  <section class="section" data-lecture="purpose" aria-labelledby="purpose-title">
+    <h2 id="purpose-title">1. Purpose</h2>
+    <p>Each eval run so far happened on a floor plan. The plan has no images, so a replay showed only dots and lines. Stage 4 brings the same houses into AI2-THOR, a simulator that draws them in 3D. The first step is to see a run there: the car drives through the rooms, and the camera on the car shows what a real camera would see.</p>
+    <p>This step calls no model, so it costs nothing. It does not change any eval number. It shows what the house world leaves out, for example that its paths can cross furniture.</p>
+  </section>
+
+  <section class="section" data-lecture="idea" aria-labelledby="idea-title">
+    <h2 id="idea-title">2. The idea: drive the path again and take photos</h2>
+    <p>The replay file already holds the path of the car, as a list of grid points, and the place of each look. A script loads the same house in AI2-THOR and walks the path again. Each 10 cm it puts two cameras in the house and takes a photo with each. At each look it takes 24 photos while the car turns one circle.</p>
+    <p>The replay app knows, for each moment of the replay, how far the car has driven. So it does not need a clock of its own for the photos. It shows the photo that was taken nearest to that distance. The photos are keyed by distance, and the replay keeps its times.</p>
+    <p>AI2-THOR has no model of my car. The script draws a simple blue box with a camera mast into the photo from behind, and it uses the depth image of that camera, so a wall in front of the car hides the box.</p>
+  </section>
+
+  <section class="section" data-lecture="how" aria-labelledby="how-title">
+    <h2 id="how-title">3. How a shot is placed</h2>
+    <p>The path has positions but no headings. The car faces along a chord: from the point 0.3 m behind it on the path to the point 0.3 m ahead. At a corner the chord turns a little at each step, so the view turns smoothly. The chase camera stands 0.8 m behind the car. When a wall is closer, it moves in until the line from the car to a point 0.15 m behind the camera crosses no wall. Drag the slider to move the car along the path.</p>
+    <div class="lab">
+      <svg id="plan" viewBox="-0.3 -0.3 6.6 3.6" role="img" aria-label="A floor plan of one room with a path. The car is a blue box, the chord is a blue line, and the chase camera is a circle behind the car."></svg>
+      <label for="along">Distance along the path <input id="along" type="range" min="0" max="1" step="0.01" value="0.05" /></label>
+      <p id="readout" class="readout"></p>
+    </div>
+  </section>
+
+  <section class="section" data-lecture="under-the-hood" aria-labelledby="hood-title">
+    <h2 id="hood-title">4. Under the hood</h2>
+    <p>The heading and the chase camera, shortened from <code>packages/sim/src/car_sim/camera_path.py</code>. <code>point_at</code> walks the path to a distance. <code>has_clear_line</code> is the wall check of the house world.</p>
+    <pre>def yaw_at(trail, along, distance):
+    half = HEADING_CHORD_M / 2
+    behind = point_at(trail, along, distance - half)
+    here = point_at(trail, along, distance)
+    ahead = point_at(trail, along, distance + half)
+    for start, end in ((behind, ahead), (here, ahead), (behind, here)):
+        yaw = direction(start, end)
+        if yaw is not None:
+            return yaw
+    return 0.0
+
+def chase_camera(house, car):
+    back = CHASE_BACK_M
+    while back &gt; 0:
+        beyond = the point back + 0.15 m behind the car
+        if has_clear_line(house, car, beyond):
+            break
+        back = back - 0.05
+    ahead = 0.6 * back / 0.8
+    pitch = degrees(atan2(1.3 - 0.15, back + ahead)), at most 80</pre>
+    <p>The choice in the app, shortened from <code>viewer/home-replay/src/views.ts</code>. During a look it turns; at any other time it follows the distance.</p>
+    <pre>if (step.action === "look" &amp;&amp; during the action) {
+  const turn = 360 * (now - actionStart) / (actionEnd - actionStart);
+  return the look shot with the turn nearest to turn;
+}
+return the drive shot with along_m nearest to drivenM;</pre>
+  </section>
+
+  <section class="section" data-lecture="ways-to-run" aria-labelledby="run-title">
+    <h2 id="run-title">5. Ways to run it</h2>
+    <p>Three steps, all on the PC. The first makes the replay file from the <code>--out</code> file of a <code>--row</code> eval run, as before. The second renders the photos in WSL2 with the GPU. The third opens or records the replay with the photos.</p>
+    <pre class="cmd">uv run poe replay val.jsonl.gz rows.json replay.json
+bash perception/run.sh drive_views.py val.jsonl.gz replay.json --out views --trial 1
+npm --prefix viewer/home-replay run record -- --replay replay.json --trial 1 --views views --out drive.mp4</pre>
+    <p>In the app, open the replay file, then press "Open camera views" and choose the <code>views</code> folder. <code>--max-shots 30</code> renders only the first 30 shots for a quick test. The tests of <code>camera_path.py</code> run in CI, and the tests of <code>views.ts</code> run with Vitest on a list of shots made from the scripted demo row, with no images.</p>
+  </section>
+
+  <section class="section" data-lecture="examples" aria-labelledby="examples-title">
+    <h2 id="examples-title">6. Example</h2>
+    <figure>
+      <img src="../images/rendered-drive.png" alt="The replay app with the chase view, the car camera, the map, and the conversation" />
+      <figcaption>The scripted demo row in a stand-in house: the walls and doors of sample house 2, with no furniture, rendered on the CPU in a cloud container. Decision 0042 has the numbers.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section" data-lecture="hands-on" aria-labelledby="try-title">
+    <h2 id="try-title">7. Hands-on</h2>
+    <ol class="tasks">
+      <li>Drag the slider to the corner. Count how many centimetres the turn takes, and say why it is the chord length.</li>
+      <li>Drag the car to the left wall. Watch the chase camera move in, and say what would go wrong without that rule.</li>
+      <li>Render 30 shots of one of your rows with <code>--max-shots 30</code>, and find a frame where the car drives through furniture.</li>
+    </ol>
+  </section>
+
+  <section class="section" data-lecture="quiz" aria-labelledby="check-title">
+    <h2 id="check-title">8. Quiz</h2>
+    <div class="questions">
+      <div class="question">
+        <p>Why are the photos keyed by distance and not by time?</p>
+        <details><summary>Answer</summary>The times of the replay live in the TypeScript app. The distance comes from the trail, which Python and TypeScript both read. So there is one clock, and the photos cannot drift from it.</details>
+      </div>
+      <div class="question">
+        <p>Does the agent see these images?</p>
+        <details><summary>Answer</summary>No. The run already happened in the house world. The images show it again. The agent sees images only when the detector runs in the loop, later in stage 4.</details>
+      </div>
+      <div class="question">
+        <p>Why can the car be hidden in the photo from behind?</p>
+        <details><summary>Answer</summary>The grid of the house world ignores furniture, so the path can cross a counter or a bed. The depth image puts the counter in front of the drawn car.</details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const ROOM = { w: 6, h: 3 };
+  const TRAIL = [[0.25, 0.6], [3.5, 0.6], [3.5, 2.6]];
+  const CHORD = 0.6, BACK = 0.8, MARGIN = 0.15, STEP = 0.05;
+  const plan = document.getElementById("plan");
+  const slider = document.getElementById("along");
+  const readout = document.getElementById("readout");
+  const lengths = TRAIL.slice(1).map((p, i) => Math.hypot(p[0] - TRAIL[i][0], p[1] - TRAIL[i][1]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  function pointAt(s) {
+    let d = Math.min(Math.max(s, 0), total);
+    for (let i = 0; i < lengths.length; i += 1) {
+      if (d <= lengths[i] || i === lengths.length - 1) {
+        const share = lengths[i] ? Math.min(1, d / lengths[i]) : 0;
+        return [TRAIL[i][0] + (TRAIL[i + 1][0] - TRAIL[i][0]) * share, TRAIL[i][1] + (TRAIL[i + 1][1] - TRAIL[i][1]) * share];
+      }
+      d -= lengths[i];
+    }
+    return TRAIL[0];
+  }
+  const inside = (p) => p[0] >= 0 && p[0] <= ROOM.w && p[1] >= 0 && p[1] <= ROOM.h;
+  function draw() {
+    const s = Number(slider.value) * total;
+    const behind = pointAt(s - CHORD / 2), ahead = pointAt(s + CHORD / 2), car = pointAt(s);
+    const yaw = Math.atan2(ahead[1] - behind[1], ahead[0] - behind[0]);
+    let back = BACK;
+    while (back > 0 && !inside([car[0] - (back + MARGIN) * Math.cos(yaw), car[1] - (back + MARGIN) * Math.sin(yaw)])) back = Math.round((back - STEP) * 100) / 100;
+    const cam = [car[0] - back * Math.cos(yaw), car[1] - back * Math.sin(yaw)];
+    const deg = (yaw * 180) / Math.PI;
+    plan.innerHTML =
+      `<rect class="room" x="0" y="0" width="${ROOM.w}" height="${ROOM.h}"/>` +
+      `<polyline class="trail" points="${TRAIL.map((p) => p.join(",")).join(" ")}"/>` +
+      `<line class="chord" x1="${behind[0]}" y1="${behind[1]}" x2="${ahead[0]}" y2="${ahead[1]}"/>` +
+      `<circle class="ends" cx="${behind[0]}" cy="${behind[1]}" r="0.05"/><circle class="ends" cx="${ahead[0]}" cy="${ahead[1]}" r="0.05"/>` +
+      `<line class="ray" x1="${car[0]}" y1="${car[1]}" x2="${cam[0]}" y2="${cam[1]}"/>` +
+      `<g transform="translate(${car[0]} ${car[1]}) rotate(${deg})"><rect class="car" x="-0.17" y="-0.13" width="0.34" height="0.26"/></g>` +
+      `<circle class="chase" cx="${cam[0]}" cy="${cam[1]}" r="0.1"/>`;
+    readout.textContent = `driven ${s.toFixed(2)} m · heading ${((deg + 360) % 360).toFixed(0)}° on the plan · chase camera ${back.toFixed(2)} m behind`;
+  }
+  slider.addEventListener("input", draw);
+  draw();
+</script>

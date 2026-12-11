@@ -16,12 +16,19 @@
         <span id="searcher" class="pill" hidden></span>
         <button id="rows-button" type="button" class="quiet" hidden>Rows</button>
         <button id="open-button" type="button" class="quiet">Open a file</button>
+        <button id="views-button" type="button" class="quiet" hidden>Open camera views</button>
         <input id="file" type="file" accept=".json,application/json" hidden />
+        <input id="views-folder" type="file" webkitdirectory hidden />
       </div>
     </header>
     <section class="card map-card" aria-label="The car's map">
       <div id="stats" class="stats"></div>
       <div id="map" class="map"></div>
+    </section>
+    <section id="camera" class="card camera" aria-label="The car in the rendered house" hidden>
+      <figure><img id="chase-view" alt="The car seen from behind and above, in AI2-THOR" /><figcaption>Behind the car</figcaption></figure>
+      <figure><img id="car-view" alt="What the camera of the car sees, in AI2-THOR" /><figcaption id="car-caption">Car camera</figcaption></figure>
+      <p id="camera-status" class="camera-status" role="status"></p>
     </section>
     <aside id="chat" class="card chat" aria-label="Conversation with the model"></aside>
     <footer class="card bar">
