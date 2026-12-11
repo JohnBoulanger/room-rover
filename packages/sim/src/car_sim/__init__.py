@@ -14,6 +14,7 @@ from car_sim.camera_path import (
     views_file,
     views_of_trial,
 )
+from car_sim.dog_model import CAVALIER, Face, Part, dog_faces, dog_size
 from car_sim.faults import (
     P_BLOCK,
     P_MISS,
@@ -61,6 +62,7 @@ __all__ = [
     "CAR_CAMERA_HEIGHT_M",
     "CAR_CLEARANCE_M",
     "CAR_TOP_M",
+    "CAVALIER",
     "CHASE_FOV_DEG",
     "CHASE_HEIGHT_M",
     "CLOSED_HOLDER_KINDS",
@@ -75,6 +77,7 @@ __all__ = [
     "SCAN_RANGE_M",
     "Cell",
     "ChaseCamera",
+    "Face",
     "FakeWorld",
     "Fault",
     "Faults",
@@ -82,6 +85,7 @@ __all__ = [
     "MapScan",
     "MappingWorld",
     "NavGrid",
+    "Part",
     "Scan",
     "SeenMap",
     "Shot",
@@ -95,6 +99,8 @@ __all__ = [
     "asset_sizes",
     "box_footprint",
     "distance_to_footprint",
+    "dog_faces",
+    "dog_size",
     "footprint_of",
     "frontier_groups",
     "has_clear_line",

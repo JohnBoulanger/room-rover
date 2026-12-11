@@ -5,24 +5,37 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, TypedDict
 
-from car_core import House, Metres, Point2D, Pose2D
+from car_core import House, Item, Metres, Point2D, Pose2D
 
+from car_sim.footprints import distance_to_footprint
 from car_sim.sight import has_clear_line
 
 VIEWS_FORMAT = 1
 CAR_CAMERA_HEIGHT_M: Metres = 0.3
 CAMERA_FOV_DEG = 67.0
-CHASE_FOV_DEG = 50.0
+CHASE_FOV_DEG = 42.0
+CHASE_ASPECT = 16 / 9
 DRIVE_SPACING_M: Metres = 0.1
 LOOK_TURN_DEG = 15
 HEADING_CHORD_M: Metres = 0.6
-CHASE_BACK_M: Metres = 0.8
-CHASE_HEIGHT_M: Metres = 1.3
-CHASE_PULL_IN_M: Metres = 0.05
+CHASE_BACK_M: Metres = 1.0
+CHASE_HEIGHT_M: Metres = 0.75
+CHASE_BACKS_M: tuple[Metres, ...] = (1.0, 0.8, 0.6, 0.4)
+CHASE_HEIGHTS_M: tuple[Metres, ...] = (0.75, 1.0, 1.3)
+CHASE_SWINGS_DEG: tuple[float, ...] = (0.0, 30.0, -30.0, 60.0, -60.0)
 CHASE_WALL_MARGIN_M: Metres = 0.15
 CHASE_AIM_HEIGHT_M: Metres = 0.15
 CHASE_AIM_AHEAD_M: Metres = 0.6
 CHASE_MAX_PITCH_DEG = 80.0
+CHASE_LAG = 0.3
+CHASE_MAX_TURN_DEG = 20.0
+CHASE_EASE_M: Metres = 0.05
+CHASE_EASE_SWING_DEG = 6.0
+CAR_BODY_HEIGHT_M: Metres = 0.15
+SIGHT_STEP_M: Metres = 0.05
+SIGHT_SKIP_M: Metres = 0.1
+TOP_MARGIN_M: Metres = 0.05
+NEAR_ITEMS_M: Metres = 2.5
 
 
 class DriveView(TypedDict):
@@ -63,7 +76,34 @@ class ViewsFile(TypedDict):
 @dataclass(frozen=True, slots=True)
 class ChaseCamera:
     position: Point2D
+    height: Metres
+    yaw: float
     pitch_deg: float
+
+
+@dataclass(frozen=True, slots=True)
+class ChasePlace:
+    back: Metres
+    height: Metres
+    swing_deg: float
+
+
+DEFAULT_PLACE = ChasePlace(CHASE_BACK_M, CHASE_HEIGHT_M, 0.0)
+ABOVE_THE_CAR = ChasePlace(0.0, CHASE_HEIGHTS_M[-1], 0.0)
+PLACES = tuple(
+    ChasePlace(back, height, swing)
+    for swing in CHASE_SWINGS_DEG
+    for back in CHASE_BACKS_M
+    for height in CHASE_HEIGHTS_M
+)
+
+
+@dataclass(frozen=True, slots=True)
+class Obstacle:
+    footprint: tuple[Point2D, ...]
+    top: Metres
+    centre: Point2D
+    reach: Metres
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,21 +150,104 @@ def yaw_at(trail: Sequence[Point2D], along: Sequence[Metres], distance: Metres) 
     return 0.0
 
 
-def chase_camera(house: House, car: Pose2D) -> ChaseCamera:
+def wrap(angle: float) -> float:
+    return math.atan2(math.sin(angle), math.cos(angle))
+
+
+def chase_camera(car: Pose2D, heading: float, place: ChasePlace = DEFAULT_PLACE) -> ChaseCamera:
+    view = wrap(heading + math.radians(place.swing_deg))
+    position = Point2D(car.x - place.back * math.cos(view), car.y - place.back * math.sin(view))
+    ahead = CHASE_AIM_AHEAD_M * place.back / CHASE_BACK_M
+    drop = place.height - CHASE_AIM_HEIGHT_M
+    pitch = min(math.degrees(math.atan2(drop, place.back + ahead)), CHASE_MAX_PITCH_DEG)
+    return ChaseCamera(position, place.height, view, pitch)
+
+
+def obstacles_of(house: House) -> list[Obstacle]:
+    def obstacle(item: Item) -> Obstacle:
+        reach = max(item.position.distance_to(corner) for corner in item.footprint)
+        return Obstacle(item.footprint, 2 * item.height, item.position, reach)
+
+    return [obstacle(item) for item in house.items if item.footprint]
+
+
+def sees_the_car(camera: ChaseCamera, car: Pose2D, obstacles: Sequence[Obstacle]) -> bool:
     centre = Point2D(car.x, car.y)
-    back = CHASE_BACK_M
-    while back > 0:
-        reach = back + CHASE_WALL_MARGIN_M
-        beyond = Point2D(car.x - reach * math.cos(car.yaw), car.y - reach * math.sin(car.yaw))
-        if has_clear_line(house, centre, beyond):
+    run = camera.position.distance_to(centre)
+    steps = max(1, math.ceil(run / SIGHT_STEP_M))
+    for step in range(steps + 1):
+        share = step / steps
+        point = Point2D(
+            camera.position.x + (car.x - camera.position.x) * share,
+            camera.position.y + (car.y - camera.position.y) * share,
+        )
+        if point.distance_to(centre) < SIGHT_SKIP_M:
             break
-        back = round(back - CHASE_PULL_IN_M, 6)
-    back = max(back, 0.0)
-    position = Point2D(car.x - back * math.cos(car.yaw), car.y - back * math.sin(car.yaw))
-    drop = CHASE_HEIGHT_M - CHASE_AIM_HEIGHT_M
-    ahead = CHASE_AIM_AHEAD_M * back / CHASE_BACK_M
-    pitch = math.degrees(math.atan2(drop, back + ahead))
-    return ChaseCamera(position, min(pitch, CHASE_MAX_PITCH_DEG))
+        height = camera.height + (CAR_BODY_HEIGHT_M - camera.height) * share
+        for obstacle in obstacles:
+            above = height >= obstacle.top + TOP_MARGIN_M
+            if not above and distance_to_footprint(point, obstacle.footprint) == 0:
+                return False
+    return True
+
+
+def is_clear(
+    house: House, car: Pose2D, camera: ChaseCamera, place: ChasePlace, obstacles: Sequence[Obstacle]
+) -> bool:
+    if place.back > 0:
+        reach = place.back + CHASE_WALL_MARGIN_M
+        beyond = Point2D(car.x - reach * math.cos(camera.yaw), car.y - reach * math.sin(camera.yaw))
+        if not has_clear_line(house, Point2D(car.x, car.y), beyond):
+            return False
+    return sees_the_car(camera, car, obstacles)
+
+
+def near(car: Pose2D, obstacles: Sequence[Obstacle]) -> list[Obstacle]:
+    here = Point2D(car.x, car.y)
+    return [o for o in obstacles if here.distance_to(o.centre) - o.reach < NEAR_ITEMS_M]
+
+
+def best_place(
+    house: House, car: Pose2D, heading: float, obstacles: Sequence[Obstacle]
+) -> ChasePlace:
+    return next(
+        (
+            place
+            for place in PLACES
+            if is_clear(house, car, chase_camera(car, heading, place), place, obstacles)
+        ),
+        ABOVE_THE_CAR,
+    )
+
+
+def toward(now: float, goal: float, most: float) -> float:
+    return now + max(-most, min(most, goal - now))
+
+
+def chase_cameras(house: House, cars: Sequence[Pose2D]) -> list[ChaseCamera]:
+    obstacles = obstacles_of(house)
+    cameras: list[ChaseCamera] = []
+    heading = cars[0].yaw if cars else 0.0
+    place = DEFAULT_PLACE
+    for car in cars:
+        gap = wrap(car.yaw - heading)
+        most = math.radians(CHASE_MAX_TURN_DEG)
+        heading = wrap(heading + max(-most, min(most, gap * CHASE_LAG)))
+        close = near(car, obstacles)
+        goal = best_place(house, car, heading, close)
+        eased = ChasePlace(
+            toward(place.back, goal.back, CHASE_EASE_M),
+            toward(place.height, goal.height, CHASE_EASE_M),
+            toward(place.swing_deg, goal.swing_deg, CHASE_EASE_SWING_DEG),
+        )
+        camera = chase_camera(car, heading, eased)
+        if is_clear(house, car, camera, eased, close):
+            place = eased
+        else:
+            place = goal
+            camera = chase_camera(car, heading, goal)
+        cameras.append(camera)
+    return cameras
 
 
 def drive_distances(total: Metres, spacing: Metres) -> list[Metres]:
@@ -141,22 +264,31 @@ def shots_of_trail(
 ) -> list[Shot]:
     along = distances_along(trail)
 
-    def shot(name: str, distance: Metres, index: int | None, turn: int) -> Shot:
+    def pose(distance: Metres, index: int | None, turn: int) -> Pose2D:
         place = point_at(trail, along, distance) if index is None else trail[index]
         yaw = yaw_at(trail, along, distance) + math.radians(turn)
-        car = Pose2D(place.x, place.y, math.atan2(math.sin(yaw), math.cos(yaw)))
-        return Shot(name, car, chase_camera(house, car), distance, index, turn)
+        return Pose2D(place.x, place.y, wrap(yaw))
 
-    drives = [
-        shot(f"d{number:05d}", distance, None, 0)
+    plan: list[tuple[Metres, int, str, int | None, int]] = [
+        (distance, 0, f"d{number:05d}", None, 0)
         for number, distance in enumerate(drive_distances(along[-1], spacing))
     ]
-    looks = [
-        shot(f"l{index:05d}-{turn:03d}", along[index], index, turn)
+    plan += [
+        (along[index], 1, f"l{index:05d}-{turn:03d}", index, turn)
         for index in sorted(set(look_indices))
         for turn in range(0, 360, turn_deg)
     ]
-    return drives + looks
+    plan.sort(key=lambda entry: (entry[0], entry[1], entry[3] or 0, entry[4]))
+    cars = [pose(distance, index, turn) for distance, _, _, index, turn in plan]
+    shots = [
+        Shot(name, car, camera, distance, index, turn)
+        for (distance, _, name, index, turn), car, camera in zip(
+            plan, cars, chase_cameras(house, cars), strict=True
+        )
+    ]
+    return [shot for shot in shots if shot.trail_index is None] + [
+        shot for shot in shots if shot.trail_index is not None
+    ]
 
 
 def views_of_trial(
