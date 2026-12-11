@@ -1,0 +1,309 @@
+<meta charset="utf-8">
+<title>AI Car Furniture Grid</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+  /* Layout: one reading column, sized to copy by hand in 30 minutes. Ink on paper, one accent
+     for the new design, one muted tone for the old design. */
+  :root {
+    --paper: #fbfaf7;
+    --sunken: #f2f0ea;
+    --ink: #1c1b19;
+    --muted: #57544e;
+    --rule: #d8d4cb;
+    --accent: #1d5c86;
+    --new-bg: #e1ecf4;
+    --sans: "IBM Plex Sans", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #161513;
+      --sunken: #1f1e1b;
+      --ink: #e8e5de;
+      --muted: #a9a59c;
+      --rule: #3a3834;
+      --accent: #8cbfe6;
+      --new-bg: #1c2b37;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #161513;
+    --sunken: #1f1e1b;
+    --ink: #e8e5de;
+    --muted: #a9a59c;
+    --rule: #3a3834;
+    --accent: #8cbfe6;
+    --new-bg: #1c2b37;
+    color-scheme: dark;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .wrap {
+    max-width: 52rem;
+    margin-inline: auto;
+    padding-block: 2rem 3.5rem;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+  }
+  h1, h2, h3, p, ol, pre, figure { margin: 0; padding: 0; }
+  figcaption { color: var(--muted); font-size: 0.92rem; margin-top: 0.6rem; }
+  h1 { font-size: 1.85rem; line-height: 1.2; font-weight: 600; text-wrap: balance; }
+  h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 600; text-wrap: balance; }
+  h3 { font-size: 1.02rem; line-height: 1.3; font-weight: 600; margin-top: 0.4rem; }
+  code { font: 500 0.85em/1.5 var(--mono); }
+  summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+
+  .label { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .intro { display: flex; flex-direction: column; gap: 0.5rem; }
+  .lede { font-size: 1.1rem; color: var(--muted); max-width: 40rem; }
+  .note { color: var(--muted); }
+  .section { display: flex; flex-direction: column; gap: 0.9rem; border-top: 1px solid var(--rule); padding-top: 1.5rem; min-width: 0; }
+  .section > p, .section > h3 { max-width: 42rem; }
+
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: 0.45rem 0.9rem 0.45rem 0; border-bottom: 1px solid var(--rule); }
+  thead th { font: 500 0.7rem/1.4 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  tbody th { font-weight: 600; }
+  td.new { background: var(--new-bg); padding-left: 0.6rem; }
+  td.num { font: 500 0.9rem/1.6 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  pre { background: var(--sunken); border-radius: 6px; padding: 0.8rem 1rem; overflow-x: auto; font: 500 0.82rem/1.6 var(--mono); }
+  pre.cmd { white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre .c { color: var(--muted); font-weight: 400; }
+  ol.tasks { padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.4rem; max-width: 42rem; }
+
+  .flow { border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; }
+  .flow svg { display: block; width: 100%; min-width: 50rem; height: auto; }
+  .flow .box { fill: var(--sunken); stroke: var(--ink); stroke-width: 1.5; }
+  .flow .ours { fill: var(--new-bg); stroke: var(--accent); stroke-width: 1.5; }
+  .flow .life { stroke: var(--rule); stroke-width: 1.5; stroke-dasharray: 3 4; fill: none; }
+  .flow .call { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+  .flow .back { stroke: var(--ink); stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+  .flow .head, .flow .dot { fill: var(--ink); }
+  .flow .band { stroke: var(--rule); stroke-width: 1; fill: none; }
+  .flow text { font: 500 11px var(--mono); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+  .flow text.title, .flow text.small { stroke: none; }
+  .flow text.small { font-size: 10px; fill: var(--muted); }
+  .flow text.phase { font: 600 10.5px var(--sans); letter-spacing: 0.08em; fill: var(--muted); }
+  .flow text.new { fill: var(--accent); font-weight: 600; }
+  .flow svg.loops { min-width: 44rem; }
+  .flow .frame { fill: none; stroke: var(--muted); stroke-width: 1.2; }
+  .say { background: var(--sunken); border-radius: 6px; padding: 0.9rem 1.1rem; display: flex; flex-direction: column; gap: 0.5rem; max-width: 42rem; }
+  table.trace td { min-width: 12rem; }
+  table.trace tbody th { font: 500 0.9rem/1.6 var(--mono); }
+  details.calls { color: var(--ink); display: flex; flex-direction: column; gap: 0.8rem; }
+  .key { display: flex; flex-direction: column; gap: 0.7rem; max-width: 42rem; }
+
+  .questions { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2rem; }
+  .question { display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+  .question p { font-weight: 600; }
+  details { color: var(--muted); }
+  summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  details[open] summary { margin-bottom: 0.3rem; }
+  .lab { display: flex; flex-direction: column; gap: 0.7rem; }
+  .lab svg { width: 100%; max-width: 46rem; height: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--sunken); }
+  .lab label { display: flex; gap: 0.8rem; align-items: center; font: 500 0.85rem/1.4 var(--mono); flex-wrap: wrap; }
+  .lab input[type="range"] { flex: 1; min-width: 12rem; }
+  .lab .room { fill: var(--paper); stroke: var(--ink); stroke-width: 0.06; }
+  .lab .trail { fill: none; stroke: var(--muted); stroke-width: 0.05; stroke-dasharray: 0.12 0.08; }
+  .lab .chord { stroke: var(--accent); stroke-width: 0.05; }
+  .lab .ends { fill: var(--accent); }
+  .lab .car { fill: var(--accent); }
+  .lab .chase { fill: none; stroke: var(--ink); stroke-width: 0.05; }
+  .lab .ray { stroke: var(--ink); stroke-width: 0.03; stroke-dasharray: 0.06 0.06; }
+  .lab .readout { font: 500 0.85rem/1.6 var(--mono); color: var(--muted); }
+  figure img { width: 100%; max-width: 46rem; height: auto; border-radius: 6px; }
+  .lab .free { fill: var(--paper); stroke: var(--rule); stroke-width: 0.01; }
+  .lab .blocked { fill: var(--rule); }
+  .lab .thing { fill: none; pointer-events: all; stroke: var(--ink); stroke-width: 0.03; cursor: pointer; }
+  .lab .thing.goal { stroke: var(--accent); stroke-width: 0.05; }
+  .lab .stop { fill: var(--accent); }
+  .lab .range { fill: none; stroke: var(--accent); stroke-width: 0.03; stroke-dasharray: 0.08 0.06; }
+  .lab .seen { fill: var(--accent); }
+  .lab .unseen { fill: var(--paper); stroke: var(--ink); stroke-width: 0.03; }
+  .lab .tag { font: 500 0.16px var(--mono); fill: var(--muted); pointer-events: none; }
+</style>
+
+<main class="wrap">
+  <header class="intro">
+    <p class="label">ai-car · stage 4 · lesson</p>
+    <h1>Furniture in the grid</h1>
+    <p class="lede">The floor plan now marks furniture as solid, with a margin for the car. When the agent names a piece of furniture, code picks the open floor beside it. This page shows how the stop is chosen and what a look from there can see.</p>
+  </header>
+
+  <section class="section" data-lecture="purpose" aria-labelledby="purpose-title">
+    <h2 id="purpose-title">1. Purpose</h2>
+    <p>The grid of the house world used to have no furniture. A search drove to the centre point of a bed or a counter and looked from inside it. The rendered replay showed it: in two real houses, the car was mostly hidden in 48% and 67% of the frames from behind. A real car would have hit the furniture first.</p>
+    <p>The fix had to keep the split of the agent design. The model chooses where to go, by name. Code chooses how to get there. So the model still says "go to the dining table", and code finds the floor beside the table.</p>
+  </section>
+
+  <section class="section" data-lecture="idea" aria-labelledby="idea-title">
+    <h2 id="idea-title">2. The idea: block the cells, then stop at the nearest open one</h2>
+    <p>Each piece of furniture gets a footprint: a box of its measured size, turned to its angle in the house. A grid cell is blocked when its centre is less than 0.15 m from a footprint, about half the width of the car. A box that starts above the car, such as a picture on a wall, blocks nothing.</p>
+    <p>When the goal of a drive lies on a blocked cell, the car drives to the reachable open cell of the same room that is nearest to the goal, and turns to face it. The look from there uses the same sight rule as before: a small object counts as seen within 1.5 m of its centre with no wall in the line.</p>
+    <p>So a side table works well: its stop is close to every object on it. A long counter does not: the stop is beside its middle, and a fork at one end can be more than 1.5 m away. Three misses of the program with no model came from this.</p>
+  </section>
+
+  <section class="section" data-lecture="how" aria-labelledby="how-title">
+    <h2 id="how-title">3. Try it</h2>
+    <p>A room of 5 m by 4 m with 0.25 m cells. Click a piece of furniture to make it the goal. The blue dot is the stop, the dashed circle is the 1.5 m range, and a filled dot is an object in range. Move the slider to change the clearance. The dog lies under the dining table.</p>
+    <div class="lab">
+      <svg id="room" viewBox="-0.1 -0.1 5.2 4.2" role="img" aria-label="A room with a counter, a dining table, a sofa, and a side table. Grey cells are blocked. A blue dot is the stop, and a dashed circle is the sight range."></svg>
+      <label for="clear">Clearance <input id="clear" type="range" min="0" max="0.4" step="0.05" value="0.15" /></label>
+      <p id="readout" class="readout"></p>
+    </div>
+  </section>
+
+  <section class="section" data-lecture="under-the-hood" aria-labelledby="hood-title">
+    <h2 id="hood-title">4. Under the hood</h2>
+    <p>The blocked cells and the stop, shortened from <code>packages/sim/src/car_sim/nav_grid.py</code>. <code>distance_to_footprint</code> is 0 inside the box.</p>
+    <pre>def _block_cells_under(self, item):
+    for cell in the cells near the footprint of item:
+        if distance_to_footprint(self.centre(cell), item.footprint) &lt; CAR_CLEARANCE_M:
+            self._blocked[cell] = self._room_of.pop(cell)
+
+def stop_cell(self, first, goal):
+    last = self.snap_to_cell(goal)
+    reachable = self._distances_from(first)
+    if last in reachable or not self.is_blocked(goal):
+        return last if last in reachable else None
+    room = self._room_of[last]
+    return min(
+        (cell for cell in self._cells_of_room[room] if cell in reachable),
+        key=lambda cell: self.centre(cell).distance_to(goal),
+    )</pre>
+    <p>In a home that the car does not know, <code>MappingWorld</code> plans the same stop on the cells that the lidar has seen. A lidar ray stops at a blocked cell, so the sides of the furniture enter the map as walls only where a scan saw them.</p>
+  </section>
+
+  <section class="section" data-lecture="ways-to-run" aria-labelledby="run-title">
+    <h2 id="run-title">5. Ways to run it</h2>
+    <p>Every eval uses the new grid; there is no switch. The tests in <code>packages/sim/tests/test_footprints.py</code> check the turned boxes, the blocked cells, and the stop. <code>--dog</code> hides a dog under a table and runs one find in each house.</p>
+    <pre class="cmd">uv run python -m car_evals val.jsonl.gz --houses 20 --row 4 --seed 1
+uv run python -m car_evals val.jsonl.gz --houses 20 --dog --seed 1</pre>
+    <p>The sizes come from <code>car_sim/asset_sizes.json</code>. <code>perception/asset_sizes.py</code> made it once, in AI2-THOR, by spawning each of the 1,934 assets and reading its box.</p>
+  </section>
+
+  <section class="section" data-lecture="examples" aria-labelledby="examples-title">
+    <h2 id="examples-title">6. Example</h2>
+    <figure>
+      <img src="../images/dog-under-table.jpg" alt="The chase view and the car camera beside a dining table in a rendered house, with a drawn chestnut and white dog under the table" />
+      <figcaption>Decision 0045: the drawn dog under a dining table in validation house 12, seen from the stop of a real Claude run. A look found it by the 1.5 m rule, not by a camera detector.</figcaption>
+    </figure>
+  </section>
+
+  <section class="section" data-lecture="hands-on" aria-labelledby="try-title">
+    <h2 id="try-title">7. Hands-on</h2>
+    <ol class="tasks">
+      <li>Click the counter. Which objects on it are out of range, and how far is the stop from each?</li>
+      <li>Click the counter, then set the clearance to 0.4 m. Watch the stop move back, and say what that does to the range.</li>
+      <li>Click the dining table and say why a look from the stop sees the dog, and why a look from the start, in the lower left corner, does not.</li>
+    </ol>
+  </section>
+
+  <section class="section" data-lecture="quiz" aria-labelledby="check-title">
+    <h2 id="check-title">8. Quiz</h2>
+    <div class="questions">
+      <div class="question">
+        <p>Why does code choose the stop, and not the model?</p>
+        <details><summary>Answer</summary>A clearance in metres is a rule of geometry. Code applies it with no tokens and no mistakes. In an unknown home the model has only names and points, not shapes.</details>
+      </div>
+      <div class="question">
+        <p>Why did the success rate drop a little?</p>
+        <details><summary>Answer</summary>Small things at the end of a long counter are now more than 1.5 m from the one stop beside its middle. Before, the car stood inside the counter.</details>
+      </div>
+      <div class="question">
+        <p>Did a camera find the dog in the demo?</p>
+        <details><summary>Answer</summary>No. The house world found it by the 1.5 m rule. The dog in the video is a drawing at its true place.</details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const CELL = 0.25, W = 5, H = 4, START = [0.375, 3.625];
+  const THINGS = [
+    { name: "counter", x: 0.4, y: 0.05, w: 3.6, h: 0.6, items: [[0.55, 0.35], [2.2, 0.35], [3.85, 0.35]] },
+    { name: "dining table", x: 1.6, y: 1.7, w: 1.6, h: 0.9, items: [[2.4, 2.15]] },
+    { name: "sofa", x: 4.1, y: 1.2, w: 0.85, h: 2.0, items: [] },
+    { name: "side table", x: 4.25, y: 3.4, w: 0.5, h: 0.5, items: [[4.5, 3.65]] },
+  ];
+  const room = document.getElementById("room");
+  const clear = document.getElementById("clear");
+  const readout = document.getElementById("readout");
+  let goal = 1;
+  const distToBox = (p, t) => Math.hypot(Math.max(t.x - p[0], 0, p[0] - t.x - t.w), Math.max(t.y - p[1], 0, p[1] - t.y - t.h));
+  const centreOf = (c) => [(c[0] + 0.5) * CELL, (c[1] + 0.5) * CELL];
+  function cells(margin) {
+    const free = new Set();
+    for (let i = 0; i < W / CELL; i += 1) for (let j = 0; j < H / CELL; j += 1) {
+      if (THINGS.every((t) => distToBox(centreOf([i, j]), t) >= margin)) free.add(`${i},${j}`);
+    }
+    return free;
+  }
+  function reachable(free) {
+    const first = `${Math.floor(START[0] / CELL)},${Math.floor(START[1] / CELL)}`;
+    const seen = new Set(free.has(first) ? [first] : []);
+    const queue = [...seen];
+    while (queue.length) {
+      const [i, j] = queue.shift().split(",").map(Number);
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = `${i + a},${j + b}`;
+        if (free.has(key) && !seen.has(key)) { seen.add(key); queue.push(key); }
+      }
+    }
+    return seen;
+  }
+  function draw() {
+    const margin = Number(clear.value);
+    const free = cells(margin), open = reachable(free), t = THINGS[goal];
+    const centre = [t.x + t.w / 2, t.y + t.h / 2];
+    let stop = null, best = Infinity;
+    for (const key of open) {
+      const p = centreOf(key.split(",").map(Number)), d = Math.hypot(p[0] - centre[0], p[1] - centre[1]);
+      if (d < best) { best = d; stop = p; }
+    }
+    let svg = "";
+    for (let i = 0; i < W / CELL; i += 1) for (let j = 0; j < H / CELL; j += 1) {
+      svg += `<rect class="${free.has(`${i},${j}`) ? "free" : "blocked"}" x="${i * CELL}" y="${j * CELL}" width="${CELL}" height="${CELL}"/>`;
+    }
+    THINGS.forEach((thing, index) => {
+      svg += `<rect class="thing${index === goal ? " goal" : ""}" data-index="${index}" x="${thing.x}" y="${thing.y}" width="${thing.w}" height="${thing.h}"/>`;
+      const onRight = thing.x + thing.w > 4.5;
+      svg += onRight
+        ? `<text class="tag" text-anchor="end" x="${thing.x - 0.05}" y="${thing.y + thing.h / 2}">${thing.name}</text>`
+        : `<text class="tag" x="${thing.x + 0.05}" y="${thing.y + thing.h - 0.06}">${thing.name}</text>`;
+    });
+    const near = [];
+    if (stop) {
+      svg += `<circle class="range" cx="${stop[0]}" cy="${stop[1]}" r="1.5"/><circle class="stop" cx="${stop[0]}" cy="${stop[1]}" r="0.09"/>`;
+      for (const p of t.items) {
+        const d = Math.hypot(p[0] - stop[0], p[1] - stop[1]);
+        near.push(d.toFixed(2));
+        svg += `<circle class="${d <= 1.5 ? "seen" : "unseen"}" cx="${p[0]}" cy="${p[1]}" r="0.07"/>`;
+      }
+    }
+    room.innerHTML = svg;
+    readout.textContent = stop
+      ? `goal: ${t.name} · stop ${best.toFixed(2)} m from its centre · objects at ${near.join(", ") || "none"} m · range 1.5 m`
+      : `goal: ${t.name} · no open cell of the room is reachable at a clearance of ${margin.toFixed(2)} m`;
+  }
+  room.addEventListener("click", (event) => {
+    const index = event.target.dataset?.index;
+    if (index !== undefined) { goal = Number(index); draw(); }
+  });
+  clear.addEventListener("input", draw);
+  draw();
+</script>

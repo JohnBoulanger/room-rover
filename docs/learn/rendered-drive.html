@@ -138,7 +138,7 @@
   <section class="section" data-lecture="purpose" aria-labelledby="purpose-title">
     <h2 id="purpose-title">1. Purpose</h2>
     <p>Each eval run so far happened on a floor plan. The plan has no images, so a replay showed only dots and lines. Stage 4 brings the same houses into AI2-THOR, a simulator that draws them in 3D. The first step is to see a run there: the car drives through the rooms, and the camera on the car shows what a real camera would see.</p>
-    <p>This step calls no model, so it costs nothing. It does not change any eval number. It shows what the house world leaves out, for example that its paths can cross furniture. In validation house 7, the drawn car is mostly hidden in 292 of 611 chase frames, mostly because the search program drives to the centre point of each piece of furniture and looks from inside it.</p>
+    <p>This step calls no model, so it costs nothing. It does not change any eval number. It shows what the house world leaves out, for example that its paths can cross furniture. In validation house 7, the drawn car was mostly hidden in 292 of 611 chase frames, mostly because the search program drove to the centre point of each piece of furniture and looked from inside it. Decision 0043 now stops the car beside furniture, and decision 0044 moves the chase camera round it.</p>
   </section>
 
   <section class="section" data-lecture="idea" aria-labelledby="idea-title">
@@ -150,7 +150,7 @@
 
   <section class="section" data-lecture="how" aria-labelledby="how-title">
     <h2 id="how-title">3. How a shot is placed</h2>
-    <p>The path has positions but no headings. The car faces along a chord: from the point 0.3 m behind it on the path to the point 0.3 m ahead. At a corner the chord turns a little at each step, so the view turns smoothly. The chase camera stands 0.8 m behind the car. When a wall is closer, it moves in until the line from the car to a point 0.15 m behind the camera crosses no wall. Drag the slider to move the car along the path.</p>
+    <p>The path has positions but no headings. The car faces along a chord: from the point 0.3 m behind it on the path to the point 0.3 m ahead. At a corner the chord turns a little at each step, so the view turns smoothly. The chase camera stands 1.0 m behind the car at 0.75 m, and its heading follows the car a little late. When a wall is closer, it moves in until the line from the car to a point 0.15 m behind the camera crosses no wall. In a real house it also swings to the side or rises when furniture is in its line to the car (decision 0044). This plan has no furniture and leaves out the lag. Drag the slider to move the car along the path.</p>
     <div class="lab">
       <svg id="plan" viewBox="-0.3 -0.3 6.6 3.6" role="img" aria-label="A floor plan of one room with a path. The car is a blue box, the chord is a blue line, and the chase camera is a circle behind the car."></svg>
       <label for="along">Distance along the path <input id="along" type="range" min="0" max="1" step="0.01" value="0.05" /></label>
@@ -172,15 +172,19 @@
             return yaw
     return 0.0
 
-def chase_camera(house, car):
-    back = CHASE_BACK_M
-    while back &gt; 0:
-        beyond = the point back + 0.15 m behind the car
-        if has_clear_line(house, car, beyond):
-            break
-        back = back - 0.05
-    ahead = 0.6 * back / 0.8
-    pitch = degrees(atan2(1.3 - 0.15, back + ahead)), at most 80</pre>
+def chase_camera(car, heading, place):
+    view = heading + place.swing
+    position = the point place.back behind the car along view
+    ahead = 0.6 * place.back / 1.0
+    pitch = degrees(atan2(place.height - 0.15, place.back + ahead)), at most 80
+
+def best_place(house, car, heading, obstacles):
+    for place in PLACES:
+        camera = chase_camera(car, heading, place)
+        if no wall within place.back + 0.15 m behind the car
+           and the line from camera to the car passes over each obstacle:
+            return place
+    return ABOVE_THE_CAR</pre>
     <p>The choice in the app, shortened from <code>viewer/home-replay/src/views.ts</code>. During a look it turns; at any other time it follows the distance.</p>
     <pre>if (step.action === "look" &amp;&amp; during the action) {
   const turn = 360 * (now - actionStart) / (actionEnd - actionStart);
@@ -211,7 +215,7 @@ npm --prefix viewer/home-replay run record -- --replay replay.json --trial 1 --v
     <ol class="tasks">
       <li>Drag the slider to the corner. Count how many centimetres the turn takes, and say why it is the chord length.</li>
       <li>Drag the car to the left wall. Watch the chase camera move in, and say what would go wrong without that rule.</li>
-      <li>Render 30 shots of one of your rows with <code>--max-shots 30</code>, and find a frame where the car drives through furniture.</li>
+      <li>Render 30 shots of one of your rows with <code>--max-shots 30</code>, and find a frame where the chase camera swung to the side of a piece of furniture.</li>
     </ol>
   </section>
 
@@ -228,7 +232,7 @@ npm --prefix viewer/home-replay run record -- --replay replay.json --trial 1 --v
       </div>
       <div class="question">
         <p>Why can the car be hidden in the photo from behind?</p>
-        <details><summary>Answer</summary>The grid of the house world ignores furniture, so the path can cross a counter or a bed. The depth image puts the counter in front of the drawn car.</details>
+        <details><summary>Answer</summary>Before decision 0043 the grid ignored furniture, so the path could cross a counter or a bed, and the depth image put the counter in front of the drawn car. Now an object on top of furniture, such as a lamp, can still hide it, because the camera check uses only the boxes of the furniture.</details>
       </div>
     </div>
   </section>
@@ -237,7 +241,7 @@ npm --prefix viewer/home-replay run record -- --replay replay.json --trial 1 --v
 <script>
   const ROOM = { w: 6, h: 3 };
   const TRAIL = [[0.25, 0.6], [3.5, 0.6], [3.5, 2.6]];
-  const CHORD = 0.6, BACK = 0.8, MARGIN = 0.15, STEP = 0.05;
+  const CHORD = 0.6, BACK = 1.0, MARGIN = 0.15, STEP = 0.05;
   const plan = document.getElementById("plan");
   const slider = document.getElementById("along");
   const readout = document.getElementById("readout");
