@@ -226,6 +226,7 @@ def row_record(trial: RowTrial) -> dict[str, object]:
         "start": [trial.task.start.x, trial.task.start.y],
         "targets": list(trial.task.targets),
         "seed": trial.task.seed,
+        "dog_under": None if trial.task.dog is None else trial.task.dog.holder_id,
         "searcher": trial.searcher,
         "repeat": trial.repeat,
         "trail": [
@@ -255,9 +256,17 @@ def run_row_mode(
     houses: Sequence[House],
     make_model: Callable[[str], Model],
 ) -> None:
+    first = 0 if options.house is None else options.house
     tasks = list(
         islice(
-            make_row_tasks(houses, options.tasks_per_house, options.seed, options.row),
+            make_row_tasks(
+                houses[first:],
+                options.tasks_per_house,
+                options.seed,
+                options.row,
+                dog=options.dog,
+                first_index=first,
+            ),
             options.max_tasks,
         )
     )
@@ -266,6 +275,11 @@ def run_row_mode(
         "home that the searchers do not know at the start. The car keeps its map between the "
         f"finds of a row. The model agent with no notes: {ON_OFF[options.no_notes]}.\n"
     )
+    if options.dog:
+        sys.stdout.write(
+            "Dog: each row hides a dog under a dining table of a kitchen or a living room and "
+            "starts the car in another room. A look shows the dog only within 1.5 m.\n"
+        )
     entrants = [PLAIN_LIST_ENTRANT]
     row_bound: float | None = None
     stop_before: Callable[[Sequence[RowTrial]], bool] = never_stop
@@ -300,7 +314,7 @@ def run_row_mode(
     rows_ran = len(trials) // (len(entrants) * options.trials)
     summaries = summarise_rows(trials)
     sys.stdout.write(
-        f"{rows_ran} rows in {len(houses)} houses, {options.trials} trials for each row\n"
+        f"{rows_ran} rows in {len(houses) - first} houses, {options.trials} trials for each row\n"
         f"{row_table(summaries)}\n"
     )
     sys.stdout.write(rooms_line(trials))
@@ -514,6 +528,20 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--dog",
+        action="store_true",
+        help=(
+            "hide a dog under a dining table of each house and make each task a row of 1 "
+            "target, the dog, from a start in another room; it sets --row 1 (default: off)"
+        ),
+    )
+    parser.add_argument(
+        "--house",
+        type=int,
+        metavar="INDEX",
+        help="use only the house at this place in the house file, the first being 0; needs --row",
+    )
+    parser.add_argument(
         "--no-notes",
         action="store_true",
         help=(
@@ -544,6 +572,12 @@ def parse_options(
     parser: argparse.ArgumentParser, arguments: Sequence[str] | None
 ) -> argparse.Namespace:
     options = parser.parse_args(arguments)
+    if options.dog:
+        if options.row not in {None, 1}:
+            parser.error("--dog makes a row of 1 target, the dog, so it does not take --row")
+        options.row = 1
+    if options.house is not None and (options.row is None or options.house < 0):
+        parser.error("--house needs --row or --dog and an index of 0 or more")
     if options.memory and not options.find_again:
         parser.error("--memory needs --find-again: only a find-again task has an earlier search")
     if options.moved and not options.find_again:
@@ -591,7 +625,12 @@ def main(
 ) -> None:
     parser = make_parser()
     options = parse_options(parser, arguments)
-    houses = list(islice(read_houses(options.house_file), options.houses))
+    count = options.houses if options.house is None else options.house + 1
+    houses = list(islice(read_houses(options.house_file), count))
+    if options.house is not None and len(houses) <= options.house:
+        parser.error(
+            f"{options.house_file} has {len(houses)} houses, so it has no house {options.house}"
+        )
     if options.row is not None:
         run_row_mode(options, parser, houses, make_model)
         return

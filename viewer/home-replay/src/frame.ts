@@ -1,6 +1,6 @@
 import type { Action, Area, Cell, Message, Outcome, Point, Replay, Step, Thing, Trial, Wall } from "./replay.ts";
 import { type Box, cameraAt, FADE_S, RING_MPS, type Timed, type Timeline } from "./timeline.ts";
-import { kindWords, lookWords, outcomeWords } from "./words.ts";
+import { kindWords, lookWords, outcomeWords, plainNames } from "./words.ts";
 
 export const TEXT_TOLERANCE_M = 0.0051;
 
@@ -115,7 +115,7 @@ function chipText(trial: Trial, step: Step, index: number): string {
   const looks = trial.steps.slice(0, index + 1).filter((other) => other.action === "look" && other.find === step.find);
   const texts: Readonly<Record<Action, () => string>> = {
     start: () => (step.find === 0 ? "Lidar scan" : `Find ${step.find + 1} starts`),
-    drive: () => (step.place === null ? "Driving" : `Driving to ${step.place}`),
+    drive: () => (step.place === null ? "Driving" : `Driving to ${plainNames(step.place)}`),
     look: () => lookWords(looks.length),
     end: () => `${kind} ${outcomeWords(find?.outcome ?? "not_found")}`,
   };

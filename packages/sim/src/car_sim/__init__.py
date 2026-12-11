@@ -1,3 +1,4 @@
+from car_sim.dog import DOG, HIDING_KINDS, HIDING_ROOM_KINDS, dog_under, hiding_spots, with_dog
 from car_sim.faults import (
     P_BLOCK,
     P_MISS,
@@ -35,6 +36,9 @@ from car_sim.world import FakeWorld, SimClock, SimLocalizer, SimNavigator, SimSp
 __all__ = [
     "CLOSED_HOLDER_KINDS",
     "DEFAULT_SIGHT_RANGE",
+    "DOG",
+    "HIDING_KINDS",
+    "HIDING_ROOM_KINDS",
     "PHANTOM_CLEARANCE_M",
     "P_BLOCK",
     "P_MISS",
@@ -56,8 +60,10 @@ __all__ = [
     "SimNavigator",
     "SimSpeaker",
     "Wall",
+    "dog_under",
     "frontier_groups",
     "has_clear_line",
+    "hiding_spots",
     "is_in_sight",
     "is_in_sight_through_a_door",
     "items_in_a_look",
@@ -67,4 +73,5 @@ __all__ = [
     "scan",
     "visible_items",
     "wall_between",
+    "with_dog",
 ]

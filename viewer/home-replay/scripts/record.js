@@ -25,7 +25,7 @@ const GIF = { fps: "12", speed: "4", size: "960x540" };
 const BROWSER_EXIT_MS = 5000;
 const USAGE =
   "npm run record -- --replay <file> --trial <n> --out <file.mp4|file.gif|file.png> " +
-  "[--fps 30] [--size 1280x720] [--speed 1] [--at <seconds>] [--gif] [--browser <path>]";
+  "[--fps 30] [--size 1280x720] [--speed 1] [--max-length <seconds>] [--hold <seconds>] [--at <seconds>] [--gif] [--browser <path>]";
 
 function options() {
   const { values } = parseArgs({
@@ -36,6 +36,8 @@ function options() {
       fps: { type: "string" },
       size: { type: "string" },
       speed: { type: "string" },
+      "max-length": { type: "string" },
+      hold: { type: "string", default: "0" },
       at: { type: "string", default: "0" },
       gif: { type: "boolean", default: false },
       browser: { type: "string" },
@@ -54,6 +56,8 @@ function options() {
     kind,
     fps: Number(values.fps ?? (kind === "gif" ? GIF.fps : "30")),
     speed: Number(values.speed ?? (kind === "gif" ? GIF.speed : "1")),
+    maxLength: values["max-length"] === undefined ? null : Number(values["max-length"]),
+    hold: Number(values.hold),
     at: Number(values.at),
     width,
     height,
@@ -187,6 +191,13 @@ async function stopBrowser(browser, exited, send) {
   }
 }
 
+function speedFor(duration, chosen) {
+  if (chosen.maxLength === null) return chosen.speed;
+  const room = chosen.maxLength - chosen.hold;
+  if (!(room > 0)) throw new Error(`--max-length ${chosen.maxLength} s leaves no time after --hold ${chosen.hold} s.`);
+  return Math.max(chosen.speed, Math.ceil(duration / room));
+}
+
 async function render(chosen, page) {
   const duration = await page.evaluate("window.replay.duration()");
   if (chosen.kind === "png") {
@@ -195,15 +206,22 @@ async function render(chosen, page) {
     process.stdout.write(`Wrote the frame at ${chosen.at} s of ${duration.toFixed(1)} s to ${chosen.out}.\n`);
     return;
   }
-  const frames = Math.floor((duration / chosen.speed) * chosen.fps) + 1;
+  const speed = speedFor(duration, chosen);
+  if (speed !== 1) await page.evaluate(`document.body.dataset.speed = "${speed}\u00d7"`);
+  const frames = Math.floor((duration / speed) * chosen.fps) + 1;
+  const held = Math.round(chosen.hold * chosen.fps);
   const output = encoder(chosen);
+  let shot = null;
   for (let frame = 0; frame < frames; frame += 1) {
-    await page.evaluate(`window.replay.renderAt(${Math.min(duration, (frame * chosen.speed) / chosen.fps)})`);
-    await output.write(await page.shot());
+    await page.evaluate(`window.replay.renderAt(${Math.min(duration, (frame * speed) / chosen.fps)})`);
+    shot = await page.shot();
+    await output.write(shot);
     if (frame % (chosen.fps * 10) === 0) process.stdout.write(`frame ${frame + 1} of ${frames}\n`);
   }
+  for (let frame = 0; frame < held; frame += 1) await output.write(shot);
   await output.close();
-  process.stdout.write(`Wrote ${frames} frames, ${(frames / chosen.fps).toFixed(1)} s of video, to ${chosen.out}.\n`);
+  const total = frames + held;
+  process.stdout.write(`Wrote ${total} frames, ${(total / chosen.fps).toFixed(1)} s of video at ${speed}x speed, to ${chosen.out}.\n`);
 }
 
 async function record() {

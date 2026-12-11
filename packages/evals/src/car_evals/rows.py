@@ -7,11 +7,15 @@ from typing import Protocol
 from car_agent import HomeNotes, explore
 from car_core import FURNITURE_KINDS, Detection, House, Item, Metres, Point2D, Pose2D
 from car_sim import (
+    DOG,
     SCAN_RANGE_M,
     MappingWorld,
     MapScan,
     NavGrid,
+    dog_under,
+    hiding_spots,
     is_in_sight_through_a_door,
+    with_dog,
 )
 from strands.models import Model
 from strands.types import Limits
@@ -41,6 +45,32 @@ class RowTask:
     start: Point2D
     targets: tuple[str, ...]
     seed: int
+    dog: Item | None = None
+
+
+def row_house(task: RowTask, house: House) -> House:
+    return house if task.dog is None else with_dog(house, task.dog)
+
+
+def make_dog_row_task(house: House, house_index: int, seed: int) -> RowTask | None:
+    rng = random.Random(seed)
+    tables = list(hiding_spots(house))
+    if not tables:
+        return None
+    dog = dog_under(rng.choice(tables))
+    home = with_dog(house, dog)
+    grid = NavGrid(home)
+    starts = [
+        centre
+        for centre in grid.centres()
+        if (room := home.room_at(centre)) is not None and room.id != dog.room_id
+    ]
+    rng.shuffle(starts)
+    for start in starts:
+        viewpoint = nearest_viewpoint(home, grid, start, DOG, is_in_row_view)
+        if viewpoint is not None and viewpoint.path_m > 0:
+            return RowTask(house_index, start, (DOG,), seed, dog)
+    return None
 
 
 def make_row_task(house: House, house_index: int, seed: int, length: int) -> RowTask | None:
@@ -63,13 +93,24 @@ def make_row_task(house: House, house_index: int, seed: int, length: int) -> Row
     return None
 
 
-def make_row_tasks(
-    houses: Iterable[House], rows_per_house: int, seed: int, length: int
+def make_row_tasks(  # noqa: PLR0913
+    houses: Iterable[House],
+    rows_per_house: int,
+    seed: int,
+    length: int,
+    *,
+    dog: bool = False,
+    first_index: int = 0,
 ) -> Iterator[RowTask]:
     seeds = random.Random(seed)
-    for house_index, house in enumerate(houses):
+    for house_index, house in enumerate(houses, first_index):
         for _ in range(rows_per_house):
-            task = make_row_task(house, house_index, seeds.randrange(MAX_SEED), length)
+            row_seed = seeds.randrange(MAX_SEED)
+            task = (
+                make_dog_row_task(house, house_index, row_seed)
+                if dog
+                else make_row_task(house, house_index, row_seed, length)
+            )
             if task is not None:
                 yield task
 
@@ -259,6 +300,7 @@ def named_areas(world: MappingWorld, house: House, given: Mapping[str, str]) -> 
 def run_row(
     task: RowTask, house: House, entrants: Iterable[RowEntrant], trials: int = 1
 ) -> tuple[RowTrial, ...]:
+    house = row_house(task, house)
     ran: list[RowTrial] = []
     for entrant in entrants:
         for repeat in range(trials):

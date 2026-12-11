@@ -14,6 +14,7 @@ from car_evals import (
     RowEntrant,
     RowTask,
     RowTrial,
+    make_dog_row_task,
     make_row_task,
     make_row_tasks,
     model_row_entrants,
@@ -26,8 +27,8 @@ from car_evals import (
     target_kinds,
 )
 from car_evals.cli import main
-from car_evals.rows import is_in_row_view
-from car_sim import NavGrid, read_houses
+from car_evals.rows import is_in_row_view, row_house
+from car_sim import DOG, NavGrid, hiding_spots, read_houses
 from strands.models import Model
 
 SAMPLE_FILE = Path(__file__).parents[2] / "sim" / "tests" / "data" / "procthor_sample.jsonl"
@@ -331,6 +332,10 @@ def test_no_notes_adds_the_second_model_agent_and_doubles_the_bound(
         (["--row", "3", "--condition", "rooms"], "--row does not work with --condition rooms"),
         (["--row", "3", "--agent", "--design", "rated"], "--row does not work with --design rated"),
         (["--row", "0"], "a row must have 1 target or more"),
+        (["--dog", "--row", "3"], "--dog makes a row of 1 target"),
+        (["--house", "2"], "--house needs --row or --dog"),
+        (["--dog", "--house", "-1"], "--house needs --row or --dog and an index of 0 or more"),
+        (["--dog", "--house", "9"], "has 3 houses, so it has no house 9"),
     ],
 )
 def test_options_that_do_not_fit_the_row_mode_are_errors(
@@ -346,3 +351,44 @@ def test_the_start_of_a_row_is_a_cell_centre() -> None:
     task = house_2_task()
 
     assert task.start == Point2D(4.875, 8.625)
+
+
+def test_a_dog_row_hides_the_dog_under_a_table_out_of_sight_in_another_room() -> None:
+    house = houses()[2]
+
+    task = make_dog_row_task(house, 2, seed=5)
+
+    assert task is not None
+    assert task.dog is not None
+    assert task.targets == (DOG,)
+    assert task == make_dog_row_task(house, 2, seed=5)
+    assert task.dog.holder_id in {spot.id for spot in hiding_spots(house)}
+    home = row_house(task, house)
+    start_room = home.room_at(task.start)
+    assert start_room is not None
+    assert start_room.id != task.dog.room_id
+    viewpoint = nearest_viewpoint(home, NavGrid(home), task.start, DOG, is_in_row_view)
+    assert viewpoint is not None
+    assert viewpoint.path_m > 0
+
+
+def test_a_house_with_no_kitchen_or_living_room_table_gives_no_dog_row() -> None:
+    assert make_dog_row_task(houses()[0], 0, seed=1) is None
+
+
+def test_the_dog_option_runs_a_row_of_one_dog_in_the_chosen_house_and_writes_its_table(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "dog.json"
+
+    main([str(SAMPLE_FILE), "--dog", "--house", "2", "--tasks-per-house", "1", "--out", str(out)])
+
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith("Unknown home: each task is a row of 1 targets")
+    assert lines[1].startswith("Dog: each row hides a dog under a dining table")
+    assert lines[2] == "1 rows in 1 houses, 1 trials for each row"
+    assert lines[4].split()[:6] == ["nearest", "place", "first", "1", "1", "100.0%"]
+    row = json.loads(out.read_text(encoding="utf-8"))["rows"][0]
+    assert row["house_index"] == 2
+    assert row["targets"] == [DOG]
+    assert row["dog_under"] in {spot.id for spot in hiding_spots(houses()[2])}

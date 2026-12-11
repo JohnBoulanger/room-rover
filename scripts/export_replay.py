@@ -24,8 +24,10 @@ from car_sim import (
     MapScan,
     NavGrid,
     SeenMap,
+    dog_under,
     items_in_a_look,
     read_houses,
+    with_dog,
 )
 
 if TYPE_CHECKING:
@@ -524,7 +526,19 @@ def row_find(find: Record, house: House) -> Record:
     return shown
 
 
+def house_of_row(record: Record, house: House) -> House:
+    table_id = record.get("dog_under")
+    if table_id is None:
+        return house
+    table = next((item for item in house.items if item.id == table_id), None)
+    if table is None:
+        msg = f"the house has no table {table_id!r} for the dog"
+        raise ReplayError(msg)
+    return with_dog(house, dog_under(table))
+
+
 def row_trial(record: Record, house: House) -> Record:
+    house = house_of_row(record, house)
     grid = NavGrid(house)
     scans = row_scans(record, grid)
     return {

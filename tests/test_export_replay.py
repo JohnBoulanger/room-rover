@@ -651,3 +651,25 @@ def test_the_fixture_of_the_home_replay_app_is_the_export_of_the_demo_row(
     replay = json.loads(written)
     model = next(trial for trial in replay["trials"] if trial["searcher"] == "model agent")
     assert [find["outcome"] for find in model["finds"]] == ["success"] * 3
+
+
+def test_a_dog_row_draws_the_dog_under_its_table_and_a_look_next_to_it_returns_it(
+    tmp_path: Path,
+) -> None:
+    out = tmp_path / "dog.json"
+    run_the_evals(
+        [str(SAMPLE_FILE), "--dog", "--house", "2", "--tasks-per-house", "1", "--out", str(out)]
+    )
+
+    replay = export(tmp_path, out)
+
+    record = json.loads(out.read_text(encoding="utf-8"))["rows"][0]
+    house = list(read_houses(SAMPLE_FILE))[2]
+    table = next(item for item in house.items if item.id == record["dog_under"])
+    trial = replay["trials"][0]
+    assert trial["finds"][0]["targets"] == [
+        [round(table.position.x, 3), round(table.position.y, 3)]
+    ]
+    looks = [step for step in trial["steps"] if step["action"] == "look"]
+    assert all(thing["kind"] != "Dog" for step in looks[:-1] for thing in step["seen"])
+    assert any(thing["kind"] == "Dog" for thing in looks[-1]["seen"])

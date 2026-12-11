@@ -2,6 +2,20 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-11 A dog to find, for a demo video
+
+- Why: a demo video for an X post shows the agent find a dog in a house that it has never seen. Decision 0042 has the details.
+- Closets: ProcTHOR-10K has none. The 1,000 test houses have only the room kinds Bedroom (1,206 rooms), Bathroom (891), LivingRoom (881), and Kitchen (751), and no object kind with "closet" or "wardrobe" in its name. So the dog hides only under a dining table of a kitchen or a living room.
+- New: `--dog` hides a dog under such a table and makes a row of 1 target from a start in another room, out of sight of the dog. `--house INDEX` runs one house. A look returns the dog only within 1.5 m, because the table holds it, like a small thing on furniture.
+- Baseline, `test.jsonl.gz --dog --houses 100 --tasks-per-house 1`: 61 of the 100 houses gave a dog row, and nearest place first found the dog in 61 of 61, SPL 0.256, mean path 41.8 m against a mean shortest path of 8.3 m. Of all 1,000 test houses, 742 have such a table and 669 give a dog row with seed 1.
+- Demo house: test house 603 has 10 rooms, and no eval used it before. The car starts in a bedroom, and the dog is under the dining table of the living room, 14.2 m away by the shortest path. Nearest place first found it with 77.4 m and 21 looks, SPL 0.184. The picture is its last frame.
+- Replay app: an original cartoon Cavalier King Charles Spaniel in SVG shows at the dog once a look returns it, above the car. The app writes "dog" for `Dog` and `Dog_1` on the screen. The model still reads `Dog_1`.
+- Recorder: `--max-length 59 --hold 2` plays the replay at the lowest whole speed that fits in 59 s with a 2 s hold on the last frame, and shows a label such as "2×". The replay of the baseline is 84.0 s long, so it plays at 2× and the video is RECORD_LENGTH.
+- Failure first: in the first frame of the found dog, the car dot covered the dog. The map now draws the targets above the car, and a test holds it.
+- Not done: the real run with Claude Haiku 4.5. It is a paid run, and I run it on my PC.
+
+![The last frame of the baseline replay in test house 603: the car next to a cartoon Cavalier under the living room table, with the chip "dog found"](images/dog-demo-baseline.png)
+
 ## 2026-11-30 A Claude image check against OWLv2, in rendered houses
 
 - Why: stage 4 needs a measured answer before the agent gets a Claude image check. Decision 0041 has the details and is only proposed.
