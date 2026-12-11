@@ -1,9 +1,11 @@
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "claude_stop_check.py"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "claude_stop_check.py"
 ALLOW_STOP = 0
 BLOCK_STOP = 2
 SESSION = json.dumps({"session_id": "session-1"})
@@ -42,3 +44,14 @@ def test_a_turn_that_changes_a_file_runs_the_check(tmp_path: Path) -> None:
     run_hook(repo, "turn-start")
     (repo / "notes.txt").write_text("the agent's edit", encoding="utf-8")
     assert run_hook(repo) == BLOCK_STOP
+
+
+def test_the_stop_hook_runs_lint_and_types_and_no_tests() -> None:
+    with (ROOT / "pyproject.toml").open("rb") as file:
+        tasks = tomllib.load(file)["tool"]["poe"]["tasks"]
+    steps = " ".join(str(step) for step in tasks["check-quick"]["sequence"])
+    assert '"check-quick"' in SCRIPT.read_text(encoding="utf-8")
+    assert "pyright" in steps
+    assert "typecheck" in steps
+    assert "pytest" not in steps
+    assert "vitest" not in steps

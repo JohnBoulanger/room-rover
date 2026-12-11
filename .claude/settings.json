@@ -28,7 +28,7 @@
           {
             "type": "command",
             "command": "uv run python \"$CLAUDE_PROJECT_DIR/scripts/claude_stop_check.py\"",
-            "timeout": 600
+            "timeout": 120
           }
         ]
       }

@@ -214,6 +214,16 @@ cmd = "shellcheck scripts/*.sh perception/*.sh .githooks/pre-commit"
 help = "Type-check and test the TypeScript of viewer/home-replay."
 shell = "npm --prefix viewer/home-replay run check"
 
+[tool.poe.tasks.check-quick]
+help = "Lint and type-check Python and the replay app, with no tests. The Stop hook of Claude Code runs this; CI and the commit hook run the full check."
+sequence = [
+    { cmd = "ruff format --check ." },
+    { cmd = "ruff check ." },
+    { cmd = "pyright" },
+    { cmd = "lint-imports", env = { PYTHONIOENCODING = "utf-8" } },
+    { shell = "npm --prefix viewer/home-replay run typecheck" },
+]
+
 [tool.poe.tasks.check]
 help = "Run all checks for Python, the shell scripts, and the replay app."
 sequence = [
