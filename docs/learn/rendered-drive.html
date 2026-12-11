@@ -138,7 +138,7 @@
   <section class="section" data-lecture="purpose" aria-labelledby="purpose-title">
     <h2 id="purpose-title">1. Purpose</h2>
     <p>Each eval run so far happened on a floor plan. The plan has no images, so a replay showed only dots and lines. Stage 4 brings the same houses into AI2-THOR, a simulator that draws them in 3D. The first step is to see a run there: the car drives through the rooms, and the camera on the car shows what a real camera would see.</p>
-    <p>This step calls no model, so it costs nothing. It does not change any eval number. It shows what the house world leaves out, for example that its paths can cross furniture.</p>
+    <p>This step calls no model, so it costs nothing. It does not change any eval number. It shows what the house world leaves out, for example that its paths can cross furniture. In validation house 7, the drawn car is mostly hidden in 292 of 611 chase frames, mostly because the search program drives to the centre point of each piece of furniture and looks from inside it.</p>
   </section>
 
   <section class="section" data-lecture="idea" aria-labelledby="idea-title">

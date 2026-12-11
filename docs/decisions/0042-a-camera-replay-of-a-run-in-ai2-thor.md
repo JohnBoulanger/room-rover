@@ -31,12 +31,14 @@ All on 11 December 2026, in a cloud container with 4 CPU cores and no GPU: AI2-T
 
 | Check | Result |
 | --- | --- |
-| The full ProcTHOR house files in the container | Not available. Their Git LFS objects could not be fetched there. |
+| The full ProcTHOR house files in the container | Their Git LFS objects could not be fetched there. Later the owner uploaded the first 20 houses of the validation file, with their furniture. The rows on real houses below use them. |
 | Stand-in house | Sample house 2 of `packages/sim/tests/data/procthor_sample.jsonl`, the house of the scripted demo row: its rooms, walls, and doors, with one floor material and one wall material, and no furniture. The test sample has no asset ids, so the real furniture could not be placed. It is a test of the method, not of a real house. |
 | The model row of the demo (19.2 m of trail, 4 looks) | 193 drive shots and 96 look shots, 289 in all. |
 | Render time | 460 s, or 0.66 shots each second, with two cameras and a depth image for each shot, at 640 by 360. Not measured on the RTX 4070. |
 | Size of the views | 7.4 MB for 578 JPEG images. |
 | Chase frames where less than half of the drawn car shows | 0 of 289 in the stand-in, which has no furniture. |
+| Real house: row 7 of "nearest place first" on the first 20 validation houses, seed 1 (house 7, 2 rooms, 11 looks) | 611 shots in 935 s (0.74 shots each second), 35 MB. An MP4 of 1,619 frames in 229 s, 9.0 MB. |
+| Real house: chase frames where less than half of the drawn car shows, row 7 | 292 of 611 (48%): 110 of 347 drive frames and 183 of 264 look frames, by a second count from the saved images that gave 293. 8 of the 11 looks stood within 0.14 m of the centre of a piece of furniture, and they hid the car in 154 of 192 frames. The two looks on open floor hid it in 0 and 5 of 24. |
 | The recorder with `--views` | An MP4 of 2,794 frames (93.1 s at 30 frames each second) in 278 s, 4.2 MB. Each frame waited for both images. |
 | Tests | 13 Python tests of `camera_path.py`, among them a check that no chase camera stands behind a wall in more than 1,000 positions and headings of the sample houses. 5 Vitest tests of `views.ts` on the shot list of the demo row, among them that a drive frame is never more than 0.05 m from the car. |
 
@@ -44,7 +46,7 @@ All on 11 December 2026, in a cloud container with 4 CPU cores and no GPU: AI2-T
 
 ## What this costs
 
-- The house world drives through furniture, because its grid ignores furniture (`docs/conventions.md`). The chase view shows this: in a real house the car can drive into a counter or a bed. The script counts the chase frames where less than half of the drawn car shows, and it prints that count.
+- The house world drives through furniture, because its grid ignores furniture (`docs/conventions.md`). The chase view shows this. In a real house, the car is mostly hidden in 48% of the chase frames of row 7, mostly because a searcher drives to the centre point of a piece of furniture and looks from inside it. The script counts the chase frames where less than half of the drawn car shows, and it prints that count.
 - A file of views is large: two JPEG images of 640 by 360 for each shot. The views stay outside the repository, next to the replay file.
 - The car body is a drawing, not a part of the scene, so it has no shadow and no reflection.
 - A view of a U-turn cuts from one heading to the other, because the car on the grid has no turn in place.
