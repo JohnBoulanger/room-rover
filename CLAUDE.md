@@ -15,22 +15,16 @@ The owner must be able to explain every part in an interview, down to how a moto
 - The eval tasks and the graders are the owner's to own (decision 0015), though a coding agent wrote the first ones (decision 0020).
 - Depth: the AI model harness comes first. The owner must know the agent loop, the tools, the prompts, the context, the evals, the cost, and the safety limits in depth, and the robot software and other code at a high level.
 
-## How to answer the owner
-
-- Short and concise: a few lines or a few bullets. Give the answer or the result first, then only what the owner needs to act.
-- Plain words. Name a term only after saying what it does, for example "OWLv2, the object detector".
-- Each number has its unit and what it is compared with.
-- Do not end each step with a question. Ask only when a choice is the owner's: give your recommendation and one reason, then one clear question.
-- After each task that changes files: what it does, how it works, and why, in one sentence each. Then say if it is committed and pushed.
-- Few progress notes during long jobs: only a failure, a surprise, or a result the owner asked for.
-- After a long run, end with one line: what is next.
-- Teach with short answers, and offer a learning page in `docs/learn/` when a topic needs one.
-
 ## Records
 
 - A design choice adds a decision record in `docs/decisions/` that names the options that lost.
 - Make a learning page in `docs/learn/` only when the owner asks for one. Keep the existing pages correct when the code they show changes.
 - Notes are limited to `docs/decisions/`, `docs/learn/`, and `docs/devlog.md`. Do not add other kinds. Facts that the code cannot state, such as units, go in the docstring of the module that they describe.
+
+## Model runs
+
+- The agent runs on Bedrock in us-west-2 with `--agent "global.anthropic.claude-haiku-4-5-20251001-v1:0"`. A row of 4 finds is bounded at US$8, so `--max-cost` must be above that.
+- House files are in `~/data/procthor-10k`. Tune on the train houses only, because the test houses are partly seen.
 
 ## Limits that no tool fully checks
 
