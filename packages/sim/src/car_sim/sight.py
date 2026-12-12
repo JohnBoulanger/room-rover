@@ -1,3 +1,12 @@
+"""A look measures the sight range on the floor plan, from the car to the centre of an item. The
+line check walks in steps of 0.05 m at most, so it can be wrong by that distance at a wall
+corner. Furniture never blocks the line.
+
+The top of a piece of furniture is taken as two times its `height`. An item held by a dresser
+with a `height` more than 0.03 m below that top is in a drawer. Decision 0019 has the
+measurement.
+"""
+
 import math
 
 from car_core import House, Item, Metres, Point2D

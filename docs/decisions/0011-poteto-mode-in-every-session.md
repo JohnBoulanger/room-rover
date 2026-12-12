@@ -1,6 +1,8 @@
 # 0011 Poteto mode in every session
 
-Status: accepted. Date: 2026-11-21. Area: tooling.
+Status: superseded. Date: 2026-11-21. Area: tooling.
+
+Removed on 12 December 2026, by the owner: the session start hook, its test, and the pstack plugin setting are gone. The rules for the coding agent now live only in `CLAUDE.md`. The skill text was outside the repository, and the plugin was not installed in the cloud container, so the agent worked by different rules on the PC and in the cloud. Option that lost: keep the hook and install the plugin in the cloud environment.
 
 Revised on 21 November 2026, later the same day: the hook offered poteto mode and did not require it. In one session the coding agent skipped several playbook steps and proposed a check to force them. I declined. My words: "only use skills or tools when you think you need them". The hook text said that the skill and its playbooks were available, and the agent read them when they helped the task. The numbers under "The result" are from the first version of the hook text.
 

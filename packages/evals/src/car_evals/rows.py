@@ -1,3 +1,13 @@
+"""In a row task (`--row`), the SPL of a find is 1 when the target was found and both the shortest
+path and the driven path are 0. The shortest path of each find starts where the car stopped
+after the find before it, and it knows the whole house.
+
+The program "nearest place first" looks at the start of each find. Then it drives to a thing of
+the target kind that an earlier look saw, or else to the nearest open frontier or piece of
+furniture that it has not driven to, by the path on the seen cells. It reports the first thing
+of the target kind that a look returns.
+"""
+
 import random
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
@@ -10,7 +20,7 @@ from car_sim import (
     SCAN_RANGE_M,
     MappingWorld,
     MapScan,
-    NavGrid,
+    grid_of,
     is_in_sight_through_a_door,
 )
 from strands.models import Model
@@ -41,11 +51,16 @@ class RowTask:
     start: Point2D
     targets: tuple[str, ...]
     seed: int
+    added: tuple[Item, ...] = ()
+
+
+def house_of_task(task: RowTask, house: House) -> House:
+    return House(house.rooms, house.openings, (*house.items, *task.added))
 
 
 def make_row_task(house: House, house_index: int, seed: int, length: int) -> RowTask | None:
     rng = random.Random(seed)
-    grid = NavGrid(house)
+    grid = grid_of(house)
     centres = grid.centres()
     if not centres:
         return None
@@ -295,7 +310,7 @@ def run_rows(
 ) -> tuple[RowTrial, ...]:
     ran: list[RowTrial] = []
     for task in tasks:
-        ran.extend(run_row(task, houses[task.house_index], entrants, trials))
+        ran.extend(run_row(task, house_of_task(task, houses[task.house_index]), entrants, trials))
         if stop_before(ran):
             break
     return tuple(ran)

@@ -1,3 +1,14 @@
+"""The car in a `HouseWorld` always stands at the centre of a grid cell. A start point and a goal
+point snap to the nearest free cell. A goal on a blocked cell gives a stop at the reachable free
+cell of its room nearest to the goal (`NavGrid.stop_cell`), and on arrival the car faces the
+goal. Otherwise, on arrival, the car takes the yaw of the goal. After a timeout, the car stands
+at the last cell that it reached in time, its yaw points along its last step, and the clock has
+advanced by the full timeout.
+
+`HouseWorld.look_steps` holds one number for each look: the index in `trail` of the cell where
+the car stood.
+"""
+
 import math
 import random
 from collections import Counter
@@ -16,7 +27,7 @@ from car_core import (
 )
 
 from car_sim.faults import PHANTOM_CLEARANCE_M, Fault, Faults
-from car_sim.nav_grid import NavGrid
+from car_sim.nav_grid import grid_of
 from car_sim.sight import visible_items
 from car_sim.world import SimClock
 
@@ -50,7 +61,7 @@ class HouseWorld:
                 msg = f"The {name} must be greater than 0, got {value}."
                 raise ValueError(msg)
         self._house = house
-        self._grid = NavGrid(house)
+        self._grid = grid_of(house)
         start_cell = self._grid.snap_to_cell(start)
         if start_cell is None:
             msg = f"The start ({start.x}, {start.y}) is not on the floor of the house."
@@ -105,9 +116,15 @@ class HouseWorld:
 
         duration_s = driven / self._speed_mps
         if status is NavStatus.ARRIVED:
-            self._yaw = goal.yaw
+            self._yaw = self._arrival_yaw(goal)
         self._finish_drive(driven, duration_s)
         return NavResult(status, self.pose(), duration_s)
+
+    def _arrival_yaw(self, goal: Pose2D) -> float:
+        target = Point2D(goal.x, goal.y)
+        if not self._grid.is_blocked(target) or self._position == target:
+            return goal.yaw
+        return math.atan2(target.y - self._position.y, target.x - self._position.x)
 
     def look_around(self) -> tuple[Detection, ...]:
         self.clock.advance(self._look_duration_s)

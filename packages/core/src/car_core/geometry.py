@@ -1,3 +1,11 @@
+"""A `Pose2D` holds `x` and `y` in metres in the map frame, and `yaw` in radians. Yaw 0 points
+along +x. Yaw grows when the car turns counter-clockwise, seen from above. This is the ROS
+convention in REP 103.
+
+A `Point2D` holds `x` and `y` in metres in the map frame. For a ProcTHOR house, map `x` is the
+`x` of the house record and map `y` is its `z`. The `y` of the house record is the height.
+"""
+
 import math
 from dataclasses import dataclass
 

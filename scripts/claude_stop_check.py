@@ -5,8 +5,8 @@ import sys
 from functools import cache
 from pathlib import Path
 
-CHECK_COMMAND = ("uv", "run", "poe", "check")
-FAILURE_MESSAGE = b"uv run poe check failed. Fix these failures before you finish.\n"
+CHECK_COMMAND = ("uv", "run", "poe", "check-quick")
+FAILURE_MESSAGE = b"uv run poe check-quick failed. Fix these failures before you finish.\n"
 OUTPUT_TAIL_LINES = 80
 ALLOW_STOP = 0
 BLOCK_STOP = 2

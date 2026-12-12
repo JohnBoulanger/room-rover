@@ -1,3 +1,11 @@
+"""A searcher is a function that takes the car, a `HomeMap`, the kind of the target, and a random
+number generator. It returns a `Report`, which holds one `Detection` or nothing. A report is a
+success only when its kind is the kind of the target, its position is within 0.5 m of a target,
+and the car looked around from a cell that has that target in view. The `HomeMap` of a baseline
+holds only the rooms, the openings, and the furniture. Only an `Entrant` with `knows_every_item`
+gets each item.
+"""
+
 import math
 import random
 from collections.abc import Callable, Sequence

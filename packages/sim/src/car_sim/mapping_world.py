@@ -1,3 +1,30 @@
+"""A `MappingWorld` is a `HouseWorld` in a home that the car does not know at the start (decision
+0038). Its lidar scan casts 360 rays, one for each degree, in steps of half a grid cell, up to 6
+m. A ray stops at a wall or a blocked cell and goes through a door, so the sides of furniture
+are stored as walls. The car scans at the start, after each 0.5 m of a drive, at the end of each
+leg of a drive, and when a drive times out. The car knows its exact position, so the map is a
+map with known positions, not SLAM.
+
+In a `MappingWorld`, an area is one room of the house record. The map names the areas `area_1`,
+`area_2`, and so on, in the order that a scan first saw a cell of each room, the nearest cell
+first. A scan records each wall that a ray hit, as the side between two cells (decision 0040). A
+frontier is a group of seen cells, joined at sides or corners, where each cell has a side
+neighbour that no scan saw, with no wall hit on that side. The house file is not read for unseen
+cells, so a wall that no ray hit can show as a frontier. A group of one cell is not a frontier.
+The position of a frontier is the cell of the group nearest to the middle of the group, and its
+width is the number of cells times the cell size. The point of an area is its seen cell nearest
+to the middle of its seen cells. The room border of each seen cell still comes from the house
+file.
+
+A drive in a `MappingWorld` plans only over seen cells. It drives to the seen cell nearest to
+the goal, scans on the way, and plans again from there. It stops when it reaches the cell of the
+goal (arrived) or when no seen cell is nearer to the goal than the car (blocked). For a goal on
+a blocked cell, the stop is planned on the seen cells, and the drive arrives when the car is in
+the room of the goal and within the distance of that stop plus 0.5 m (`STANDOFF_SLACK_M`). A
+look also returns the floor things of other rooms within 6 m that no wall hides.
+"""
+
+import functools
 import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -25,6 +52,7 @@ SCAN_RANGE_M: Metres = 6.0
 RAYS = 360
 SCAN_EVERY_M: Metres = 0.5
 MIN_FRONTIER_CELLS = 2
+STANDOFF_SLACK_M: Metres = 0.5
 STRAIGHT: tuple[Cell, ...] = ((1, 0), (-1, 0), (0, 1), (0, -1))
 AROUND: tuple[Cell, ...] = (*STRAIGHT, (1, 1), (1, -1), (-1, 1), (-1, -1))
 
@@ -64,18 +92,30 @@ def _walls_hit(grid: NavGrid, cell: Cell, there: Cell) -> set[Wall]:
     return hit
 
 
+RAY_DIRECTIONS: tuple[tuple[float, float], ...] = tuple(
+    (math.cos(2 * math.pi * ray / RAYS), math.sin(2 * math.pi * ray / RAYS)) for ray in range(RAYS)
+)
+
+
 def scan(grid: NavGrid, eye: Point2D, scan_range: Metres = SCAN_RANGE_M) -> Scan:
+    return _scan_of(grid, eye, scan_range)
+
+
+@functools.lru_cache(maxsize=4096)
+def _scan_of(grid: NavGrid, eye: Point2D, scan_range: Metres) -> Scan:
     start = grid.cell_of(eye)
     seen = {start}
     walls: set[Wall] = set()
-    ray_step = grid.cell_size / 2
-    for ray in range(RAYS):
-        angle = 2 * math.pi * ray / RAYS
+    size = grid.cell_size
+    ray_step = size / 2
+    steps = range(1, math.floor(scan_range / ray_step) + 1)
+    for cos, sin in RAY_DIRECTIONS:
         cell = start
-        for step in range(1, math.floor(scan_range / ray_step) + 1):
+        for step in steps:
             reach = step * ray_step
-            there = grid.cell_of(
-                Point2D(eye.x + reach * math.cos(angle), eye.y + reach * math.sin(angle))
+            there = (
+                math.floor((eye.x + reach * cos) / size),
+                math.floor((eye.y + reach * sin) / size),
             )
             if there == cell:
                 continue
@@ -197,17 +237,30 @@ class MappingWorld(HouseWorld):
     def distances_on_map(self, points: Sequence[Point2D]) -> tuple[Metres | None, ...]:
         here = self._grid.cell_of(self._position)
         distances, _ = self._grid.distances_within(here, self.map.cells)
-        goals = (self._grid.snap_to_cell(point) for point in points)
+        goals = (self._stop_on_map(point, distances) for point in points)
         return tuple(None if goal is None else distances.get(goal) for goal in goals)
+
+    def _stop_on_map(self, goal: Point2D, distances: Mapping[Cell, Metres]) -> Cell | None:
+        goal_cell = self._grid.snap_to_cell(goal)
+        if goal_cell is None or not self._grid.is_blocked(goal):
+            return goal_cell
+        room = self._grid.room_of(goal_cell)
+        return min(
+            (cell for cell in distances if self._grid.room_of(cell) == room),
+            key=lambda cell: (self._grid.centre(cell).distance_to(goal), cell),
+            default=goal_cell,
+        )
 
     def go_to(self, goal: Pose2D, *, timeout_s: float) -> NavResult:
         if timeout_s <= 0:
             msg = f"Timeout must be greater than 0, got {timeout_s} s."
             raise ValueError(msg)
-        goal_cell = self._grid.snap_to_cell(Point2D(goal.x, goal.y))
+        target = Point2D(goal.x, goal.y)
+        goal_cell = self._grid.snap_to_cell(target)
         if goal_cell is None:
             return NavResult(NavStatus.BLOCKED, self.pose(), 0.0)
-        aim = self._grid.centre(goal_cell)
+        inside = self._grid.is_blocked(target)
+        aim = target if inside else self._grid.centre(goal_cell)
         goal_room = self._grid.room_of(goal_cell)
         driven = since_scan = 0.0
         while True:
@@ -239,9 +292,15 @@ class MappingWorld(HouseWorld):
                     self._scan()
                     since_scan = 0.0
             self._scan()
-        arrived = self._grid.cell_of(self._position) == goal_cell
+        here = self._grid.cell_of(self._position)
+        standoff = self._grid.centre(goal_cell).distance_to(target) + STANDOFF_SLACK_M
+        arrived = here == goal_cell or (
+            inside
+            and self._grid.room_of(here) == goal_room
+            and self._position.distance_to(target) <= standoff
+        )
         if arrived:
-            self._yaw = goal.yaw
+            self._yaw = self._arrival_yaw(goal)
         duration_s = driven / self._speed_mps
         self._finish_drive(driven, duration_s)
         return NavResult(

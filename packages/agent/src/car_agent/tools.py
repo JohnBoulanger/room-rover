@@ -1,3 +1,8 @@
+"""A tool raises `ValueError` for a failure that the model can correct, such as an unknown name.
+Strands Agents sends the text of the error to the model as a tool result with the status
+`error`, and the search continues.
+"""
+
 from collections import Counter
 from dataclasses import dataclass
 

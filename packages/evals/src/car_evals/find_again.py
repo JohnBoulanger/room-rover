@@ -2,7 +2,7 @@ import random
 from dataclasses import replace
 
 from car_core import FURNITURE_KINDS, Detection, House, Item, Point2D, Sighting
-from car_sim import CLOSED_HOLDER_KINDS, HouseWorld, NavGrid
+from car_sim import CLOSED_HOLDER_KINDS, HouseWorld, NavGrid, grid_of
 
 from car_evals.baselines import HomeMap, nearest_room_first
 from car_evals.tasks import SearchTask, TaskKind, house_with_moves, is_valid_task, known_part
@@ -75,7 +75,7 @@ def move_the_target(task: SearchTask, house: House, grid: NavGrid) -> SearchTask
 
 
 def find_again_task(task: SearchTask, house: House, *, moved: bool = False) -> SearchTask | None:
-    grid = NavGrid(house)
+    grid = grid_of(house)
     end, sightings = tour(task, house, grid)
     kinds = sorted({sighting.kind for sighting in sightings} - {task.target_kind})
     random.Random(f"find again {task.seed}").shuffle(kinds)

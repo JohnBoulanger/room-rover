@@ -77,12 +77,12 @@ function faded<T>(timed: readonly Timed<T>[], time: number): Faded<T>[] {
     .map((entry) => ({ item: entry.item, alpha: Math.min(1, (time - entry.at) / FADE_S) }));
 }
 
-function segmentAt(timeline: Timeline, time: number): number {
+export function segmentAt(timeline: Timeline, time: number): number {
   const index = timeline.segments.findLastIndex((segment) => segment.start <= time);
   return Math.max(0, index);
 }
 
-function carAt(trial: Trial, timeline: Timeline, time: number): { trail: Point[]; car: Point; drivenM: number } {
+export function carAt(trial: Trial, timeline: Timeline, time: number): { trail: Point[]; car: Point; drivenM: number } {
   const reached = Math.max(0, timeline.reachedAt.findLastIndex((at) => at <= time));
   const here = trial.trail[reached] ?? [0, 0];
   const next = trial.trail[reached + 1];

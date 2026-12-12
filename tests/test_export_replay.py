@@ -3,6 +3,7 @@ import json
 import math
 import re
 import sys
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -19,6 +20,7 @@ SCRIPT = REPO_ROOT / "scripts" / "export_replay.py"
 SAMPLE_FILE = REPO_ROOT / "packages" / "sim" / "tests" / "data" / "procthor_sample.jsonl"
 DEMO_SCRIPT = REPO_ROOT / "scripts" / "make_demo_replay.py"
 DEMO_FIXTURE = REPO_ROOT / "viewer" / "home-replay" / "tests" / "fixtures" / "demo-row.json"
+DEMO_VIEWS_FIXTURE = DEMO_FIXTURE.with_name("demo-views.json")
 CELL = 0.25
 HOUSES = 3
 LOOK = ToolCall("look_around", {})
@@ -48,20 +50,43 @@ def load_the_script() -> ModuleType:
     return script
 
 
+RUNS: dict[tuple[str, ...], str] = {}
+EXPORTS: dict[str, str] = {}
+
+
+def once(key: tuple[str, ...], out: Path, run: Callable[[], None]) -> Record:
+    """Run the evals once for each key in a test process, and copy the out file after that.
+
+    The runs are scripted, so the same arguments give the same out file. Each run takes seconds.
+    """
+    if key not in RUNS:
+        run()
+        RUNS[key] = out.read_text(encoding="utf-8")
+    else:
+        out.write_text(RUNS[key], encoding="utf-8")
+    return json.loads(RUNS[key])
+
+
 def scripted_run(out: Path, options: list[str], design: str = "loop") -> Record:
     script = ONE_SEARCH if design == "loop" else [[ToolCall("give_ratings", {"ratings": {}})]]
     arguments = [str(SAMPLE_FILE), "--houses", str(HOUSES), "--tasks-per-house", "1"]
-    run_the_evals(
-        [*arguments, *options, "--agent", "--design", design, "--out", str(out)],
-        lambda _: ScriptedModel(script * 20),
+    return once(
+        ("scripted", design, *options),
+        out,
+        lambda: run_the_evals(
+            [*arguments, *options, "--agent", "--design", design, "--out", str(out)],
+            lambda _: ScriptedModel(script * 20),
+        ),
     )
-    return json.loads(out.read_text(encoding="utf-8"))
 
 
 def export(tmp_path: Path, results: Path) -> Record:
     replay = tmp_path / "replay.json"
-    load_the_script().main([str(SAMPLE_FILE), str(results), str(replay)])
-    return json.loads(replay.read_text(encoding="utf-8"))
+    text = results.read_text(encoding="utf-8")
+    if text not in EXPORTS:
+        load_the_script().main([str(SAMPLE_FILE), str(results), str(replay)])
+        EXPORTS[text] = replay.read_text(encoding="utf-8")
+    return json.loads(EXPORTS[text])
 
 
 def model_trials(trials: list[Record]) -> list[Record]:
@@ -241,6 +266,10 @@ ROW_SCRIPT: list[Turn] = [
 
 
 def row_run(out: Path) -> Record:
+    return once(("row",), out, lambda: run_row(out))
+
+
+def run_row(out: Path) -> None:
     run_the_evals(
         [
             str(SAMPLE_FILE),
@@ -256,7 +285,6 @@ def row_run(out: Path) -> Record:
         ],
         lambda _: ScriptedModel([[ToolCall("give_up", {"reason": "No."})]] * 6 + ROW_SCRIPT),
     )
-    return json.loads(out.read_text(encoding="utf-8"))
 
 
 def test_a_row_replay_has_format_3_and_only_what_the_car_saw(tmp_path: Path) -> None:
@@ -341,7 +369,7 @@ def test_each_look_step_holds_what_the_look_of_the_car_returned(
 
     monkeypatch.setattr(MappingWorld, "look_around", recording)
     out = tmp_path / "rows.json"
-    row_run(out)
+    run_row(out)
     monkeypatch.undo()
 
     replay = export(tmp_path, out)
@@ -647,6 +675,9 @@ def test_the_fixture_of_the_home_replay_app_is_the_export_of_the_demo_row(
 
     assert written == DEMO_FIXTURE.read_text(encoding="utf-8"), (
         "The fixture is old. Run: uv run poe demo-replay"
+    )
+    assert demo.demo_views(written) == DEMO_VIEWS_FIXTURE.read_text(encoding="utf-8"), (
+        "The views fixture is old. Run: uv run poe demo-replay"
     )
     replay = json.loads(written)
     model = next(trial for trial in replay["trials"] if trial["searcher"] == "model agent")

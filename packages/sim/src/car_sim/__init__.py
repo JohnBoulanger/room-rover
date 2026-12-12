@@ -1,3 +1,20 @@
+from car_sim.camera_path import (
+    CAMERA_FOV_DEG,
+    CAR_CAMERA_HEIGHT_M,
+    CHASE_FOV_DEG,
+    CHASE_HEIGHT_M,
+    DRIVE_SPACING_M,
+    LOOK_TURN_DEG,
+    ChaseCamera,
+    Shot,
+    TrialViews,
+    ViewsFile,
+    shots_of_replay_trial,
+    shots_of_trail,
+    views_file,
+    views_of_trial,
+)
+from car_sim.dog_model import CAVALIER, Face, Part, dog_faces, dog_size
 from car_sim.faults import (
     P_BLOCK,
     P_MISS,
@@ -6,6 +23,14 @@ from car_sim.faults import (
     PHANTOM_CLEARANCE_M,
     Fault,
     Faults,
+)
+from car_sim.footprints import (
+    CAR_CLEARANCE_M,
+    CAR_TOP_M,
+    asset_sizes,
+    box_footprint,
+    distance_to_footprint,
+    footprint_of,
 )
 from car_sim.house_world import DEFAULT_SIGHT_RANGE, HouseWorld
 from car_sim.mapping_world import (
@@ -19,7 +44,7 @@ from car_sim.mapping_world import (
     scan,
     wall_between,
 )
-from car_sim.nav_grid import Cell, NavGrid
+from car_sim.nav_grid import Cell, NavGrid, grid_of
 from car_sim.procthor import load_house, read_houses
 from car_sim.sight import (
     CLOSED_HOLDER_KINDS,
@@ -33,8 +58,17 @@ from car_sim.sight import (
 from car_sim.world import FakeWorld, SimClock, SimLocalizer, SimNavigator, SimSpeaker
 
 __all__ = [
+    "CAMERA_FOV_DEG",
+    "CAR_CAMERA_HEIGHT_M",
+    "CAR_CLEARANCE_M",
+    "CAR_TOP_M",
+    "CAVALIER",
+    "CHASE_FOV_DEG",
+    "CHASE_HEIGHT_M",
     "CLOSED_HOLDER_KINDS",
     "DEFAULT_SIGHT_RANGE",
+    "DRIVE_SPACING_M",
+    "LOOK_TURN_DEG",
     "PHANTOM_CLEARANCE_M",
     "P_BLOCK",
     "P_MISS",
@@ -42,6 +76,8 @@ __all__ = [
     "P_TIMEOUT",
     "SCAN_RANGE_M",
     "Cell",
+    "ChaseCamera",
+    "Face",
     "FakeWorld",
     "Fault",
     "Faults",
@@ -49,14 +85,25 @@ __all__ = [
     "MapScan",
     "MappingWorld",
     "NavGrid",
+    "Part",
     "Scan",
     "SeenMap",
+    "Shot",
     "SimClock",
     "SimLocalizer",
     "SimNavigator",
     "SimSpeaker",
+    "TrialViews",
+    "ViewsFile",
     "Wall",
+    "asset_sizes",
+    "box_footprint",
+    "distance_to_footprint",
+    "dog_faces",
+    "dog_size",
+    "footprint_of",
     "frontier_groups",
+    "grid_of",
     "has_clear_line",
     "is_in_sight",
     "is_in_sight_through_a_door",
@@ -65,6 +112,10 @@ __all__ = [
     "load_house",
     "read_houses",
     "scan",
+    "shots_of_replay_trial",
+    "shots_of_trail",
+    "views_file",
+    "views_of_trial",
     "visible_items",
     "wall_between",
 ]

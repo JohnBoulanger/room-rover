@@ -1,3 +1,13 @@
+/**
+ * `npm run record -- --replay <file> --trial <n> --out <file>` writes an MP4, a GIF (`--gif`,
+ * 12 frames per second at 4 times the speed), or one PNG (`--at <seconds>`). It needs Chrome or
+ * Edge (`--browser <path>`) and ffmpeg on PATH. It closes the browser and removes its `home-
+ * replay-*` profile folder in the temp folder also when it fails.
+ *
+ * The recorder also takes `--until <seconds>` to stop at that time of the replay, and `--hold
+ * <seconds>` to repeat the last frame. At a `--speed` other than 1, each frame shows the speed,
+ * for example `3x`, in the lower right corner.
+ */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -20,22 +30,29 @@ const BROWSERS = [
   "/usr/bin/chromium",
   "/usr/bin/microsoft-edge",
 ];
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml", ".jpg": "image/jpeg" };
 const GIF = { fps: "12", speed: "4", size: "960x540" };
 const BROWSER_EXIT_MS = 5000;
 const USAGE =
   "npm run record -- --replay <file> --trial <n> --out <file.mp4|file.gif|file.png> " +
-  "[--fps 30] [--size 1280x720] [--speed 1] [--at <seconds>] [--gif] [--browser <path>]";
+  "[--views <folder>] [--fps 30] [--size 1280x720] [--speed 1] [--until <seconds>] [--hold <seconds>] [--at <seconds>] " +
+  "[--gif] [--browser <path>]";
+const SPEED_LABEL =
+  "position:fixed;right:12px;bottom:10px;z-index:99;padding:2px 8px;border-radius:4px;" +
+  "background:rgba(0,0,0,0.55);color:#fff;font:600 15px/1.4 system-ui,sans-serif;pointer-events:none";
 
 function options() {
   const { values } = parseArgs({
     options: {
       replay: { type: "string" },
+      views: { type: "string" },
       trial: { type: "string", default: "0" },
       out: { type: "string" },
       fps: { type: "string" },
       size: { type: "string" },
       speed: { type: "string" },
+      until: { type: "string" },
+      hold: { type: "string", default: "0" },
       at: { type: "string", default: "0" },
       gif: { type: "boolean", default: false },
       browser: { type: "string" },
@@ -45,26 +62,35 @@ function options() {
   const kind = values.gif || extname(values.out) === ".gif" ? "gif" : extname(values.out) === ".png" ? "png" : "mp4";
   const [width, height] = (values.size ?? (kind === "gif" ? GIF.size : "1280x720")).split("x").map(Number);
   if (!(width > 0 && height > 0)) throw new Error(`--size must look like 1280x720, got ${values.size}.`);
+  for (const name of ["until", "hold"]) {
+    if (values[name] !== undefined && !(Number(values[name]) >= 0)) throw new Error(`--${name} must be 0 or more seconds.`);
+  }
   const browser = values.browser ?? BROWSERS.find((path) => existsSync(path));
   if (browser === undefined) throw new Error("No Chrome or Edge found. Give its path with --browser.");
   return {
     replay: resolve(CALLED_FROM, values.replay),
+    views: values.views === undefined ? null : resolve(CALLED_FROM, values.views),
     trial: Number(values.trial),
     out: resolve(CALLED_FROM, values.out),
     kind,
     fps: Number(values.fps ?? (kind === "gif" ? GIF.fps : "30")),
     speed: Number(values.speed ?? (kind === "gif" ? GIF.speed : "1")),
     at: Number(values.at),
+    until: values.until === undefined ? null : Number(values.until),
+    hold: Number(values.hold),
     width,
     height,
     browser,
   };
 }
 
-function serve(replay) {
+const inside = (folder, path) => join(folder, normalize(`/${decodeURIComponent(path)}`).replace(/^([/\\])+/, ""));
+
+function serve(replay, views) {
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? "/", "http://localhost").pathname;
-    const file = path === "/replay.json" ? replay : join(APP, normalize(decodeURIComponent(path)).replace(/^([/\\])+/, ""));
+    const file =
+      path === "/replay.json" ? replay : views !== null && path.startsWith("/views/") ? inside(views, path.slice(7)) : inside(APP, path);
     try {
       const body = await readFile(file);
       response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
@@ -195,26 +221,39 @@ async function render(chosen, page) {
     process.stdout.write(`Wrote the frame at ${chosen.at} s of ${duration.toFixed(1)} s to ${chosen.out}.\n`);
     return;
   }
-  const frames = Math.floor((duration / chosen.speed) * chosen.fps) + 1;
-  const output = encoder(chosen);
-  for (let frame = 0; frame < frames; frame += 1) {
-    await page.evaluate(`window.replay.renderAt(${Math.min(duration, (frame * chosen.speed) / chosen.fps)})`);
-    await output.write(await page.shot());
-    if (frame % (chosen.fps * 10) === 0) process.stdout.write(`frame ${frame + 1} of ${frames}\n`);
+  const end = Math.min(duration, chosen.until ?? duration);
+  const frames = Math.floor((end / chosen.speed) * chosen.fps) + 1;
+  const held = Math.round(chosen.hold * chosen.fps);
+  if (chosen.speed !== 1) {
+    const label = JSON.stringify(`${chosen.speed}x`);
+    await page.evaluate(
+      `{ const tag = document.createElement("div"); tag.textContent = ${label}; ` +
+        `tag.style.cssText = ${JSON.stringify(SPEED_LABEL)}; document.body.append(tag); }`,
+    );
   }
+  const output = encoder(chosen);
+  let last = null;
+  for (let frame = 0; frame < frames; frame += 1) {
+    await page.evaluate(`window.replay.renderAt(${Math.min(end, (frame * chosen.speed) / chosen.fps)})`);
+    last = await page.shot();
+    await output.write(last);
+    if (frame % (chosen.fps * 10) === 0) process.stdout.write(`frame ${frame + 1} of ${frames + held}\n`);
+  }
+  for (let frame = 0; frame < held; frame += 1) await output.write(last);
   await output.close();
-  process.stdout.write(`Wrote ${frames} frames, ${(frames / chosen.fps).toFixed(1)} s of video, to ${chosen.out}.\n`);
+  const total = frames + held;
+  process.stdout.write(`Wrote ${total} frames, ${(total / chosen.fps).toFixed(1)} s of video, to ${chosen.out}.\n`);
 }
 
 async function record() {
   const chosen = options();
-  const server = await serve(chosen.replay);
+  const server = await serve(chosen.replay, chosen.views);
   const profile = await mkdtemp(join(tmpdir(), "home-replay-"));
   const { browser, exited } = startBrowser(chosen.browser, profile);
   let connection = null;
   try {
     connection = await connect(await devtoolsAddress(chosen.browser, profile));
-    const url = `http://127.0.0.1:${server.address().port}/index.html?record&replay=/replay.json&trial=${chosen.trial}`;
+    const url = `http://127.0.0.1:${server.address().port}/index.html?record&replay=/replay.json&trial=${chosen.trial}${chosen.views === null ? "" : "&views=/views/views.json"}`;
     await render(chosen, await openPage(connection.send, url, chosen.width, chosen.height));
   } finally {
     await stopBrowser(browser, exited, connection?.send);
