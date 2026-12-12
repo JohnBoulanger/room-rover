@@ -17,11 +17,13 @@ The owner must be able to explain every part in an interview, down to how a moto
 
 ## How to answer the owner
 
-- Short by default: a few lines or a few bullets. Give the answer or the result first, then only what the owner needs to act.
+- Short and concise: a few lines or a few bullets. Give the answer or the result first, then only what the owner needs to act.
 - Plain words. Name a term only after saying what it does, for example "OWLv2, the object detector".
 - Each number has its unit and what it is compared with.
-- When a choice is the owner's, give your recommendation and one reason, then ask one clear question.
-- After each change: what it does, how it works, and why this way, in one or two sentences each. Then say if it is committed and pushed.
+- Do not end each step with a question. Ask only when a choice is the owner's: give your recommendation and one reason, then one clear question.
+- After each change: what it does, how it works, and why, in one sentence each. Then say if it is committed and pushed.
+- Few progress notes during long jobs: only a failure, a surprise, or a result the owner asked for.
+- After a long run, end with one line: what is next.
 - Teach with short answers, and offer a learning page in `docs/learn/` when a topic needs one.
 
 ## Records
