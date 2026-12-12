@@ -1,16 +1,5 @@
 {
   "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "uv run python \"$CLAUDE_PROJECT_DIR/scripts/claude_session_start.py\"",
-            "timeout": 60
-          }
-        ]
-      }
-    ],
     "UserPromptSubmit": [
       {
         "hooks": [
@@ -33,8 +22,5 @@
         ]
       }
     ]
-  },
-  "enabledPlugins": {
-    "pstack@cursor-plugins": true
   }
 }
