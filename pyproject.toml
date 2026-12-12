@@ -120,7 +120,7 @@ addopts = [
     "--disable-socket",
     "--allow-hosts=127.0.0.1",
     "--numprocesses=auto",
-    "--dist=loadfile",
+    "--dist=worksteal",
 ]
 strict_xfail = true
 filterwarnings = ["error"]
