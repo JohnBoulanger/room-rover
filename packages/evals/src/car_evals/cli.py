@@ -61,6 +61,13 @@ CONDITION_TEXT = {
     Condition.ROOMS: "the known map has the rooms and the doors, and no furniture",
 }
 ON_OFF = {False: "off", True: "on"}
+DETECTOR_TEXT = {
+    None: "the 1.5 m sight rule",
+    "owlv2": (
+        "OWLv2 with a camera at 1 m, a chance to find each small object for each distance band, "
+        f"and a phantom with {P_PHANTOM} for each look"
+    ),
+}
 FAULTS_TEXT = {
     False: "off",
     True: (
@@ -288,7 +295,8 @@ def run_row_mode(
     sys.stdout.write(
         f"Unknown home: each task is a row of {options.row} targets, one after the other, in a "
         "home that the searchers do not know at the start. The car keeps its map between the "
-        f"finds of a row. The model agent with no notes: {ON_OFF[options.no_notes]}.\n"
+        f"finds of a row. The model agent with no notes: {ON_OFF[options.no_notes]}. "
+        f"Detector: {DETECTOR_TEXT[options.detector]}.\n"
     )
     entrants = [PLAIN_LIST_ENTRANT]
     row_bound: float | None = None
@@ -311,6 +319,7 @@ def run_row_mode(
                 DEFAULT_LIMITS,
                 setup.on_message,
                 no_notes=options.no_notes,
+                detector=options.detector is not None,
             )
         )
         trials_per_row = len(entrants) * options.trials
@@ -320,7 +329,14 @@ def run_row_mode(
             setup.bound,
             options.max_cost,
         )
-    trials = run_rows(tasks, houses, entrants, options.trials, stop_before)
+    trials = run_rows(
+        tasks,
+        houses,
+        entrants,
+        options.trials,
+        stop_before,
+        detector=options.detector is not None,
+    )
     rows_ran = len(trials) // (len(entrants) * options.trials)
     summaries = summarise_rows(trials)
     sys.stdout.write(
@@ -339,6 +355,7 @@ def run_row_mode(
         result = {
             "row": options.row,
             "no_notes": options.no_notes,
+            "detector": options.detector,
             "summaries": [asdict(summary) for summary in summaries],
             "rows": [row_record(trial) for trial in trials],
         }
@@ -502,6 +519,17 @@ def make_parser() -> argparse.ArgumentParser:
         ),
     )
     parser.add_argument(
+        "--detector",
+        choices=sorted(set(DETECTOR_TEXT) - {None}),
+        help=(
+            "replace the 1.5 m sight rule for small objects with the detector measured in "
+            "decision 0035: owlv2 finds each small object with a chance for its distance band, "
+            "the same from the same cell, and adds a phantom target with the probability "
+            f"{P_PHANTOM} for each look; with --faults, it replaces their misses and phantoms "
+            "(default: the 1.5 m rule)"
+        ),
+    )
+    parser.add_argument(
         "--find-again",
         action="store_true",
         help=(
@@ -583,6 +611,11 @@ def parse_options(
     if options.no_notes and (options.row is None or options.agent is None):
         parser.error("--no-notes needs --row and --agent: only the model agent keeps notes")
     if options.dog:
+        if options.detector is not None:
+            parser.error(
+                "--dog does not work with --detector: the detector was measured on small objects, "
+                "not on a dog"
+            )
         if options.row not in {None, 1}:
             parser.error("--dog makes each task a row of 1: leave out --row or give --row 1")
         options.row = 1
@@ -609,7 +642,7 @@ def search_tasks(options: argparse.Namespace, houses: Sequence[House]) -> list[S
     sys.stdout.write(
         f"Condition: {options.condition}. In it, {CONDITION_TEXT[options.condition]}. "
         f"Failures: {FAULTS_TEXT[options.faults]}. Find again: {ON_OFF[options.find_again]}. "
-        f"Memory: {ON_OFF[options.memory]}.\n"
+        f"Memory: {ON_OFF[options.memory]}. Detector: {DETECTOR_TEXT[options.detector]}.\n"
     )
     if not options.find_again:
         return tasks
@@ -647,7 +680,12 @@ def main(
         task_bound = setup.bound
         entrants.append(
             model_entrant(
-                setup.model, setup.price, DEFAULT_LIMITS, setup.on_message, options.design
+                setup.model,
+                setup.price,
+                DEFAULT_LIMITS,
+                setup.on_message,
+                options.design,
+                detector=options.detector is not None,
             )
         )
         trials_per_task = len(entrants) * options.trials
@@ -666,6 +704,7 @@ def main(
         condition=options.condition,
         faults=options.faults,
         memory=options.memory,
+        detector=options.detector is not None,
     )
     tasks_ran = len(trials) // (len(entrants) * options.trials)
     summaries = summarise(trials)
@@ -673,7 +712,7 @@ def main(
         f"{tasks_ran} tasks in {len(houses)} houses, {options.trials} trials for each task\n"
         f"{table(summaries)}\n"
     )
-    sys.stdout.write(faults_line(trials) if options.faults else "")
+    sys.stdout.write(faults_line(trials) if options.faults or options.detector else "")
     sys.stdout.write(moved_line(trials) if options.moved else "")
     if task_bound is not None:
         sys.stdout.write(
@@ -684,6 +723,7 @@ def main(
         result = {
             "condition": options.condition.value,
             "faults": options.faults,
+            "detector": options.detector,
             "find_again": options.find_again,
             "memory": options.memory,
             "moved": options.moved,

@@ -8,7 +8,7 @@ from strands.types import Limits
 from strands.types.content import Message
 
 from car_agent.names import PlaceNames, name_key
-from car_agent.prompt import EXPLORE_PROMPT, xy
+from car_agent.prompt import EXPLORE_PROMPT, with_detector, xy
 from car_agent.search import DEFAULT_LIMITS, SearchResult, run_model, with_outcome
 from car_agent.tools import NAV_TIMEOUT_S, EndTools
 
@@ -184,12 +184,13 @@ def explore(  # noqa: PLR0913
     notes: HomeNotes,
     limits: Limits = DEFAULT_LIMITS,
     on_message: Callable[[Message], None] | None = None,
+    detector: bool = False,
 ) -> SearchResult:
     tools = ExploreTools(car, notes)
     result = run_model(
         model,
         [tools.go_to, tools.look_around, tools.name_area, tools.report_found, tools.give_up],
-        EXPLORE_PROMPT,
+        with_detector(EXPLORE_PROMPT) if detector else EXPLORE_PROMPT,
         explore_message(car, target_kind, notes),
         ended=lambda: tools.outcome is not None,
         limits=limits,
