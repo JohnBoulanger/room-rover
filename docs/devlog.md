@@ -2,6 +2,21 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-12 The detector in the loop of the house world
+
+- Why: decision 0035 measured that OWLv2 finds about a third of the small objects near the car and fewer far away, but the house world still found every small object within 1.5 m and none farther. Decision 0046 has the design.
+- New: `--detector owlv2` gives each small object a chance to be found for its distance band, from the camera at 1 m of decision 0035: 0.33 at 0 to 1 m, 0.35 at 1 to 1.5 m, 0.32, 0.25, 0.18, 0.12, and 0.08 at 8 m or more. The draw depends on the seed, the object, and the cell of the car, so a second look from the same cell gives the same answer. Each look adds a phantom with 0.05. With `--faults`, the detector replaces the guessed miss of 0.2 and the phantom. The furniture comes back as before.
+- New: the loop and explore agents get a system prompt that says a look finds a small thing by chance, and that a look from another place gives a new chance. The prompt without the option does not change. The grader accepts a target that a look returned, also from beyond 1.5 m.
+- Result, first 100 training houses, seed 1, no model, commits `c458552` and `0d84a0d`: single finds (300 tasks), success and SPL before and after. Random room order 95.3% and 0.280, then 58.7% and 0.252. Nearest room first 95.3% and 0.316, then 59.7% and 0.293. The perfect searcher 100% and 1.000, then 39.0% and 0.390, because it looks one time.
+- Result, rows of 4 (97 rows), nearest place first: success 95.9, 95.9, 95.9, 99.0% before and 68.0, 63.9, 58.8, 67.0% after. SPL 0.287, 0.636, 0.715, 0.727 before and 0.366, 0.362, 0.390, 0.395 after. SPL of find 1 rose, because 19 of its 66 finds came from farther than 1.5 m on a path shorter than the shortest path of the rule.
+- Cause of most lost finds: phantoms. The baselines report the first target that a look returns, so nearest room first made 73 false finds in 300 tasks. With the phantom rate set to 0 in a script, it found 76.3%, and the rows found 91.8, 76.3, 62.9, and 66.0%.
+- Without the option, the single finds, the rows, and a run with `--faults` give the same tables as before. Two runs with the option give the same table.
+- Failure: my first grader with the detector knew only the small objects that a look returned, so a target that stands on the floor counted as a false find. With no phantoms, the baselines still had 1.0% to 1.7% false finds. A test now holds this, and the false finds with no phantoms are 0.
+- Not done: a model run with the detector. It costs money, so the owner decides.
+- Tests: 26 new tests in `car_sim`, 10 in `car_evals`, and 4 in `car_agent`. The quick check passes.
+- No model was called. Cost: US$0.
+- No picture: the results are tables from the eval runner; no image was rendered in this container, which has no GPU.
+
 ## 2026-12-11 Furniture in the grid, a lower chase camera, and a dog to find
 
 - Why: in the rendered replay the car stood inside furniture, and the owner wanted a lower chase view and a short video of a real search for a dog. Decisions 0043, 0044, and 0045 have the designs.
