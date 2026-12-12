@@ -1,3 +1,13 @@
+"""In a row task (`--row`), the SPL of a find is 1 when the target was found and both the shortest
+path and the driven path are 0. The shortest path of each find starts where the car stopped
+after the find before it, and it knows the whole house.
+
+The program "nearest place first" looks at the start of each find. Then it drives to a thing of
+the target kind that an earlier look saw, or else to the nearest open frontier or piece of
+furniture that it has not driven to, by the path on the seen cells. It reports the first thing
+of the target kind that a look returns.
+"""
+
 import random
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass

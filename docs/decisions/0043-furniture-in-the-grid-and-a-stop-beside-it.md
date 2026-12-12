@@ -12,7 +12,7 @@ The grid of the house world had no furniture (decision 0018). A searcher drove t
 2. **A box blocks only when the car can hit it.** A box blocks the cells under it when its bottom is below `CAR_TOP_M`, 0.33 m. A grid cell is blocked when its centre is less than `CAR_CLEARANCE_M`, 0.15 m, from a footprint. The car body is 0.34 m by 0.26 m, so 0.15 m is about half its width plus a small margin. A blocked cell belongs to no room, so no path crosses it and no start point lies on it.
 3. **The car stops beside it, and code chooses the stop.** When a goal lies on a blocked cell, the drive goes to the reachable free cell of the same room nearest to the goal (`NavGrid.stop_cell`), and the car turns to face the goal. In an unknown home, `MappingWorld` plans that stop on the seen cells, and a drive arrives when the car is in the room of the goal and within the stop distance plus 0.5 m of it. The model still names the place, as before. It does not name the stop.
 4. **The lidar sees furniture.** A scan ray stops at a blocked cell, and the side of that cell is stored as a wall. So in an unknown home, furniture enters the map only where a scan saw it. The model gets no furniture shapes.
-5. **The sight rule does not change.** A look still measures 1.5 m from the car to the centre of a small object, and only walls block the line (`docs/conventions.md`). From the stop beside a piece of furniture, its objects are in range when the furniture is small enough.
+5. **The sight rule does not change.** A look still measures 1.5 m from the car to the centre of a small object, and only walls block the line (`car_sim/sight.py`). From the stop beside a piece of furniture, its objects are in range when the furniture is small enough.
 
 ## Options that lost
 

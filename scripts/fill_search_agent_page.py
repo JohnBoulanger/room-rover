@@ -1,6 +1,10 @@
 """Fill docs/learn/search-agent.html from one scripted search.
 
 Run it after a change in packages/agent: uv run poe learn
+
+This script runs one scripted search and fills `docs/learn/search-agent.html` with the real tool
+description of `go_to` and the messages of that search. `uv run poe learn` runs it. Run it again
+after a change in `packages/agent`.
 """
 
 import html

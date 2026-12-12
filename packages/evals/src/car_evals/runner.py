@@ -1,3 +1,8 @@
+"""The SPL of a trial is 0 on a failure. On a success it is the shortest path divided by the longer
+of the shortest path and the driven path. The shortest path goes from the start to the nearest
+cell from which a look returns a target.
+"""
+
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace

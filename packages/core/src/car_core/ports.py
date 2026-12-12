@@ -1,3 +1,14 @@
+"""Only the difference between two `Clock.now()` values has meaning. The zero point is not defined.
+
+`Navigator.go_to` blocks until the car stops. It returns after the car arrived, was blocked, or
+ran out of time.
+
+A `Detection` holds only what the real car can know: a kind and a position in the map frame. It
+has no item id.
+
+`Observer.look_around` blocks while the car turns one full circle.
+"""
+
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol

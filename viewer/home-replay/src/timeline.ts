@@ -1,3 +1,20 @@
+/**
+ * The times of a replay at speed 1. A drive moves at 1.5 m/s and takes at least 0.6 s. A look
+ * takes 1.4 s, the start of a find 1.2 s, and the end of a find 1.6 s. A message of the model
+ * stays for its words at 4 words per second, from 1.2 s to 6 s. A task, a tool result, or a
+ * note of the harness stays for 0.8 s. In a step, the messages before the first tool result
+ * come first, then the action, then the rest. An area gets the colour of its room kind when the
+ * message with its `name_area` call shows. For a searcher with `keeps_notes` false, the things,
+ * the target marker, and the room kinds come only from the current find, but the cells, the
+ * walls, and the frontiers stay. An area label shows at the latest point of the area whose cell
+ * is already on the map, and it stays after it showed once. The action chip goes on the side of
+ * the car that covers the fewest area names and target markers. The map places the area names,
+ * the target markers, the car, and the chip first, and a thing name shows only where none of
+ * them is. The lidar ring grows at 8 m/s from the point of the scan, and a cell or a wall piece
+ * fades in for 0.35 s from the time that the ring reaches it. The view fits the seen cells with
+ * 1 m of margin, never shows less than 6 m across, and moves for 1.2 s after each scan that
+ * makes the map larger.
+ */
 import type { Action, Cell, Label, Message, Point, Replay, Thing, Trial, Wall } from "./replay.ts";
 
 export const DRIVE_MPS = 1.5;

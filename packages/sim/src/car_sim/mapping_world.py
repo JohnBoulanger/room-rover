@@ -1,3 +1,29 @@
+"""A `MappingWorld` is a `HouseWorld` in a home that the car does not know at the start (decision
+0038). Its lidar scan casts 360 rays, one for each degree, in steps of half a grid cell, up to 6
+m. A ray stops at a wall or a blocked cell and goes through a door, so the sides of furniture
+are stored as walls. The car scans at the start, after each 0.5 m of a drive, at the end of each
+leg of a drive, and when a drive times out. The car knows its exact position, so the map is a
+map with known positions, not SLAM.
+
+In a `MappingWorld`, an area is one room of the house record. The map names the areas `area_1`,
+`area_2`, and so on, in the order that a scan first saw a cell of each room, the nearest cell
+first. A scan records each wall that a ray hit, as the side between two cells (decision 0040). A
+frontier is a group of seen cells, joined at sides or corners, where each cell has a side
+neighbour that no scan saw, with no wall hit on that side. The house file is not read for unseen
+cells, so a wall that no ray hit can show as a frontier. A group of one cell is not a frontier.
+The position of a frontier is the cell of the group nearest to the middle of the group, and its
+width is the number of cells times the cell size. The point of an area is its seen cell nearest
+to the middle of its seen cells. The room border of each seen cell still comes from the house
+file.
+
+A drive in a `MappingWorld` plans only over seen cells. It drives to the seen cell nearest to
+the goal, scans on the way, and plans again from there. It stops when it reaches the cell of the
+goal (arrived) or when no seen cell is nearer to the goal than the car (blocked). For a goal on
+a blocked cell, the stop is planned on the seen cells, and the drive arrives when the car is in
+the room of the goal and within the distance of that stop plus 0.5 m (`STANDOFF_SLACK_M`). A
+look also returns the floor things of other rooms within 6 m that no wall hides.
+"""
+
 import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet

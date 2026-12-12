@@ -1,3 +1,9 @@
+"""`car_sim/footprints.py` gives each floor item of a ProcTHOR house a footprint: the box of its
+asset at rotation 0 from `car_sim/asset_sizes.json`, turned by its `rotation.y` around its
+position. `perception/asset_sizes.py` made that file in AI2-THOR 5.0.0 with `SpawnAsset`
+(decision 0043). The house record gives the centre of the box, not the bottom.
+"""
+
 import json
 import math
 from functools import cache

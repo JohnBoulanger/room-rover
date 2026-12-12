@@ -1,3 +1,21 @@
+"""`car_sim/camera_path.py` turns a trail into camera shots for the rendered replay (decision
+0042). A drive shot is taken each 0.1 m along the trail, from 0 to the end. The car at a
+distance `s` faces from the trail point 0.3 m behind to the point 0.3 m ahead. When those two
+points are the same, as at the tip of a U-turn, it faces from `s` to the point ahead, then from
+the point behind to `s`, then along +x. The yaw of a `Pose2D` there follows the ROS convention
+of `car_core.geometry`. AI2-THOR measures its yaw in degrees clockwise from +z, so
+`perception/drive_views.py` gives AI2-THOR `90 - degrees(yaw)`. A look gets 24 shots, from the
+drive heading at that point and then each 15 degrees. The chase camera of decision 0044 stands
+1.0 m behind the car at 0.75 m, aims at a point 0.15 m above the floor and 0.6 m ahead of the
+car (scaled by its distance back over 1.0 m), and its pitch is at most 80 degrees. Its heading
+moves 30% of the way to the car heading at each shot, at most 20 degrees. When a wall is within
+0.15 m beyond it, or a footprint box (up to two times the item `height`, plus 0.05 m) is in the
+line to the car body at 0.15 m, it takes the first clear place of the swings 0, 30, -30, 60, -60
+degrees, each with the distances 1.0, 0.8, 0.6, 0.4 m, each with the heights 0.75, 1.0, 1.3 m,
+or else stands above the car at 1.3 m. Its distance and height move at most 0.05 m and its swing
+at most 6 degrees for each shot, unless that place is not clear.
+"""
+
 import bisect
 import itertools
 import math

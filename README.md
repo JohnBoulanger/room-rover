@@ -88,7 +88,6 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `docs/learn/` | Learning pages: small interactive HTML pages. `project-map.html` is the short overview. Each other page goes deeper into one part, such as `house-world.html` and `search-agent.html`. |
 | `docs/devlog.md` | The dev log: dates, numbers, and failures. |
 | `docs/images/` | Images for the dev log and the decision records. No other folder may hold images. |
-| `docs/conventions.md` | Facts that the code cannot state, such as units. |
 | `docs/bom.md` | The old parts list. Decision 0014 replaced it with a kit. |
 | `docs/stack.toml` | Every dependency and the reason for it. |
 

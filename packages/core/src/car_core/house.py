@@ -1,3 +1,10 @@
+"""An `Item` with a `holder_id` sits on or in a piece of furniture. An `Item` without one stands on
+the floor.
+
+The `height` of an `Item` is the height of its centre above the floor, in metres. For a ProcTHOR
+house it is the `y` of the object position.
+"""
+
 from dataclasses import dataclass
 
 from car_core.geometry import Metres, Point2D, step_crosses_segment

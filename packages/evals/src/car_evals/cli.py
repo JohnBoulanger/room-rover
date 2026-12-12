@@ -1,3 +1,14 @@
+"""`car_evals` holds the search tasks, the grader, the baselines with no model, and the eval
+runner. `uv run python -m car_evals <house file>` runs the baselines and prints the results
+table. `--agent` also runs the model agent on Amazon Bedrock, and that costs money. `--show`
+prints each message of the model agent while it runs.
+
+A model run needs AWS credentials in the environment. A short-term Amazon Bedrock API key in
+`AWS_BEARER_TOKEN_BEDROCK` works only in the Region where it was made. Strands takes the Region
+from boto3 first, which reads `AWS_DEFAULT_REGION` or the AWS config file, then from
+`AWS_REGION`, then it uses `us-west-2`. The command prints the Region that it calls.
+"""
+
 import argparse
 import io
 import json

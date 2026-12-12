@@ -1,3 +1,12 @@
+"""One turn is one model call and the tools that it asks for. `SearchResult.input_tokens` counts
+each input token one time, with the tokens that were read from or written to the prompt cache.
+`SearchResult.model_calls` also counts a model call that failed.
+
+`search()` catches each exception from the model call and returns the stop value `error` with
+the text of the exception. An error in the first model call is not wrapped by Strands Agents,
+and Amazon Bedrock can raise many types there, so the code cannot name a short list.
+"""
+
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum

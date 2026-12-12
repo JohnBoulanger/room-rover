@@ -1,3 +1,8 @@
+"""The fake world is simple on purpose. The car moves in a straight line at a constant speed, and
+there are no walls. A test that passes there proves agent logic. It does not prove that the car
+can drive.
+"""
+
 import math
 from dataclasses import dataclass, field
 

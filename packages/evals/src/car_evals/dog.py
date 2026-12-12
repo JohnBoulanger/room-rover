@@ -1,3 +1,9 @@
+"""`car_evals/dog.py` adds an item of the kind `Dog` under a coffee table, a dining table, or a
+side table in another room than the start, with the table as its holder and its centre 0.2 m
+above the floor (decision 0045). `--dog` runs one row of one find for each house. A row of the
+`--out` file and the replay file hold the added items in `added`.
+"""
+
 import random
 from collections.abc import Iterable, Iterator
 

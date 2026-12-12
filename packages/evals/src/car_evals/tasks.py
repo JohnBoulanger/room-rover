@@ -1,3 +1,7 @@
+"""The `house_index` of a `SearchTask` is the position of the house in the house file, and the
+first house has the index 0.
+"""
+
 import random
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass

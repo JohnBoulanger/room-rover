@@ -1,3 +1,10 @@
+"""A `NavGrid` path length is the sum of straight and diagonal steps between cell centres. It can
+be up to about 8% longer than the straight line. A cell is blocked when its centre is less than
+0.15 m (`CAR_CLEARANCE_M`) from the footprint of a floor item whose box starts below 0.33 m
+(`CAR_TOP_M`). A blocked cell belongs to no room, so no path, start point, or stop lies on it
+(decision 0043).
+"""
+
 import heapq
 import math
 from collections.abc import Collection, Iterator

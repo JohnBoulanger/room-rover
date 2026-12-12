@@ -1,3 +1,13 @@
+/**
+ * `npm run record -- --replay <file> --trial <n> --out <file>` writes an MP4, a GIF (`--gif`,
+ * 12 frames per second at 4 times the speed), or one PNG (`--at <seconds>`). It needs Chrome or
+ * Edge (`--browser <path>`) and ffmpeg on PATH. It closes the browser and removes its `home-
+ * replay-*` profile folder in the temp folder also when it fails.
+ *
+ * The recorder also takes `--until <seconds>` to stop at that time of the replay, and `--hold
+ * <seconds>` to repeat the last frame. At a `--speed` other than 1, each frame shows the speed,
+ * for example `3x`, in the lower right corner.
+ */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";

@@ -1,3 +1,10 @@
+"""Runs the scripted demo row in house 2 of `packages/sim/tests/data/procthor_sample.jsonl`
+(DeskLamp, Toaster, CreditCard, with the program with no model and the model agent) and writes
+its replay to `viewer/home-replay/tests/fixtures/demo-row.json`. `uv run poe demo-replay` runs
+it. A Python test fails when the export changes and the fixture is old. The TypeScript tests
+read the same file.
+"""
+
 import json
 import sys
 from collections.abc import Sequence

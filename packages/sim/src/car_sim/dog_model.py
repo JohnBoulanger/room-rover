@@ -1,3 +1,7 @@
+"""`car_sim/dog_model.py` holds the drawn dog: 16 ellipsoids in metres, `x` forward, `y` to the
+left, `z` up, with the feet at `z` 0. `dog_faces()` gives 960 faces.
+"""
+
 import math
 from dataclasses import dataclass
 

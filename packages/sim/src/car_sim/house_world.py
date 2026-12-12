@@ -1,3 +1,14 @@
+"""The car in a `HouseWorld` always stands at the centre of a grid cell. A start point and a goal
+point snap to the nearest free cell. A goal on a blocked cell gives a stop at the reachable free
+cell of its room nearest to the goal (`NavGrid.stop_cell`), and on arrival the car faces the
+goal. Otherwise, on arrival, the car takes the yaw of the goal. After a timeout, the car stands
+at the last cell that it reached in time, its yaw points along its last step, and the clock has
+advanced by the full timeout.
+
+`HouseWorld.look_steps` holds one number for each look: the index in `trail` of the cell where
+the car stood.
+"""
+
 import math
 import random
 from collections import Counter

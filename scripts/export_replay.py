@@ -1,3 +1,36 @@
+"""A model trial of the loop design has no record of where each drive ended. The script finds it
+from the text of each `go_to` result, "The car is at (x, y)". That text rounds to 0.01 m, so the
+script takes the first trail point from the current one on that is within 0.0051 m in x and in
+y. The script stops with an error when the tool calls do not give the trail and the looks of the
+trial.
+
+A replay of a row run has the format 3 (decision 0039). It holds the trail, the new cells of
+each scan with the area of each cell, the wall pieces, the finds, and the steps. Each step holds
+the find that it belongs to, its messages, the open frontiers and the areas of the map at that
+step, and `seen`, the things that the look of that step returned. `seen` is empty for a step
+that is not a look. Each message of a find belongs to one step: the message with the tool calls
+belongs to the first step that the calls make, and each later message belongs to the last step
+so far, so a message with the results of a drive and a look belongs to the look.
+`finds[k].labels` gives each successful `name_area` call with the number of the message that
+holds it. `keeps_notes` is false for the searcher "model agent, no notes", whose agent starts
+each find with empty notes. The last message of a find that the harness ended has the role
+`harness`. A drive to a named place also holds `goal`, the position that the messages gave for
+that name, found by the name with spaces removed and with no difference between capital and
+small letters, as `go_to` reads it. That text rounds to 0.01 m, so the app takes a frontier as
+the goal when it is within 0.0051 m in x and in y. The file also holds the full trail and all
+finds, so the app must not show a part before its time. The only true positions in the file are
+`finds[k].targets`. The exporter rebuilds the map from the scans of the trial.
+
+A wall piece is a part of the outline of a room. The pieces of one straight line are joined, the
+openings on that line are cut out, and the rest is cut at each multiple of the cell size (0.25
+m) along the line and at each end of a side of a room. So a piece is at most one cell long, two
+rooms that share a wall share its pieces, no piece lies across an opening, and each piece lies
+wholly on the sides of the rooms that hold it. A piece shows from the first scan that sees a
+cell of a room that holds the piece, with the centre of the cell at most one cell size from the
+piece. A cell of a room on the other side of a wall, such as at a T-junction, does not show the
+piece. A piece that no such seen cell is near is not in the file.
+"""
+
 import argparse
 import json
 import math

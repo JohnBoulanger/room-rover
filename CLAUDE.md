@@ -28,7 +28,7 @@ The owner must be able to explain every part in an interview, down to how a moto
 
 - A design choice adds a decision record in `docs/decisions/` that names the options that lost.
 - Make a learning page in `docs/learn/` only when the owner asks for one. Keep the existing pages correct when the code they show changes.
-- Notes are limited to `docs/decisions/`, `docs/learn/`, `docs/devlog.md`, and `docs/conventions.md`. Do not add other kinds.
+- Notes are limited to `docs/decisions/`, `docs/learn/`, and `docs/devlog.md`. Do not add other kinds. Facts that the code cannot state, such as units, go in the docstring of the module that they describe.
 
 ## Limits that no tool fully checks
 

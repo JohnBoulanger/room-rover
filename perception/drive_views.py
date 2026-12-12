@@ -1,3 +1,11 @@
+"""Writes a folder with `views.json` (format 1) and, for each row, `trial-<n>/<shot>.car.jpg` and
+`<shot>.chase.jpg`. A drive shot is named `d<number>`, and a look shot `l<trail index>-<turn in
+degrees>`. `views.json` lists for each row the house number, the trail length, the distance
+along the trail of each drive shot, and the turn of each look shot. The app shows the drive shot
+nearest to the distance that the car has driven, and during a look the look shot nearest to 360
+degrees times the share of the look that has passed.
+"""
+
 import argparse
 import gzip
 import itertools

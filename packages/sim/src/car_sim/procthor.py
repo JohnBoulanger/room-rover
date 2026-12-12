@@ -1,3 +1,7 @@
+"""In a ProcTHOR house record, the two numbers of a door hole are distances along `wall0`, from the
+first floor corner in the polygon of that wall. Decision 0018 has the measurement.
+"""
+
 import gzip
 import json
 from collections import defaultdict

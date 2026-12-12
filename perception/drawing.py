@@ -1,3 +1,9 @@
+"""Draws faces in the world into a rendered frame with the depth image of the same camera. It skips
+the faces that point away, draws far faces first, and draws a pixel only where the face is
+nearer than the depth plus 0.04 m. `perception/drive_views.py` uses it for the car and the dog.
+The share it returns counts only the faces marked `counted`, the car.
+"""
+
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
