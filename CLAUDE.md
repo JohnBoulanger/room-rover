@@ -23,6 +23,9 @@ The owner must be able to explain every part in an interview, down to how a moto
 - When a choice is the owner's, give your recommendation and one reason, then ask one clear question.
 - After each change: what it does, how it works, and why this way, in one or two sentences each. Then say if it is committed and pushed.
 - Teach with small interactive HTML pages in `docs/learn/`, not with long text in the chat.
+
+## Records
+
 - A design choice adds a decision record in `docs/decisions/` that names the options that lost.
 - A new robot tool or mechanism gets a learning page in `docs/learn/`.
 - Notes are limited to `docs/decisions/`, `docs/learn/`, `docs/devlog.md`, and `docs/conventions.md`. Do not add other kinds.
