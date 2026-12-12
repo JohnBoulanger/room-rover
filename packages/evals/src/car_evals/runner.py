@@ -1,6 +1,7 @@
 """The SPL of a trial is 0 on a failure. On a success it is the shortest path divided by the longer
 of the shortest path and the driven path. The shortest path goes from the start to the nearest
-cell from which a look returns a target.
+cell from which a look returns a target by the 1.5 m rule, also with the detector of decision
+0046. With the detector, a report counts when a look of the trial returned a target within 0.5 m.
 """
 
 import random
@@ -11,7 +12,7 @@ from typing import Protocol
 
 from car_agent import SearchResult, rated_search, search
 from car_core import Car, House, Metres, Point2D, Sighting
-from car_sim import Fault, Faults, HouseWorld, grid_of
+from car_sim import Detector, Fault, Faults, HouseWorld, grid_of
 from strands.models import Model
 from strands.types import Limits
 from strands.types.content import Message
@@ -65,14 +66,40 @@ DESIGNS: dict[str, tuple[str, AgentSearch]] = {
 }
 
 
-def model_entrant(
+def search_with_a_detector(  # noqa: PLR0913
+    car: Car,
+    house: House,
+    target_kind: str,
+    model: Model,
+    *,
+    limits: Limits,
+    on_message: Callable[[Message], None] | None,
+    memory: Sequence[Sighting],
+) -> SearchResult:
+    return search(
+        car,
+        house,
+        target_kind,
+        model,
+        limits=limits,
+        on_message=on_message,
+        memory=memory,
+        detector=True,
+    )
+
+
+def model_entrant(  # noqa: PLR0913
     model: Model,
     price: Price,
     limits: Limits,
     on_message: Callable[[Message], None] | None = None,
     design: str = "loop",
+    *,
+    detector: bool = False,
 ) -> Entrant:
     name, agent_search = DESIGNS[design]
+    if detector and design == "loop":
+        agent_search = search_with_a_detector
 
     def search_with_the_model(
         car: Car, home: HomeMap, target_kind: str, _rng: random.Random
@@ -139,6 +166,10 @@ def trial_faults(task: SearchTask, repeat: int) -> Faults:
     return Faults(task.target_kind, seed=f"faults {task.seed} {repeat}")
 
 
+def trial_detector(seed: int, repeat: int) -> Detector:
+    return Detector(f"detector {seed} {repeat}")
+
+
 def run_task(  # noqa: PLR0913
     task: SearchTask,
     house: House,
@@ -148,6 +179,7 @@ def run_task(  # noqa: PLR0913
     condition: Condition = Condition.FURNITURE,
     faults: bool = False,
     memory: bool = False,
+    detector: bool = False,
 ) -> tuple[Trial, ...]:
     house = house_with_moves(house, task)
     full_map = HomeMap(house, grid_of(house))
@@ -167,16 +199,23 @@ def run_task(  # noqa: PLR0913
         rng = searcher_rng(task)
         for repeat in range(trials):
             world = HouseWorld(
-                house, task.start, faults=trial_faults(task, repeat) if faults else None
+                house,
+                task.start,
+                faults=trial_faults(task, repeat) if faults else None,
+                detector=trial_detector(task.seed, repeat) if detector else None,
+                target_kind=task.target_kind,
             )
             report = entrant.search(world, home, task.target_kind, rng)
             looked_from = [world.trail[step] for step in world.look_steps]
+            found_ids = frozenset[str]().union(*world.returned_ids) if detector else None
             graded.append(
                 Trial(
                     task=task,
                     searcher=entrant.name,
                     repeat=repeat,
-                    outcome=grade(report, task.target_kind, house, looked_from),
+                    outcome=grade(
+                        report, task.target_kind, house, looked_from, found_ids=found_ids
+                    ),
                     shortest_path_m=shortest.path_m,
                     path_m=world.distance_driven,
                     sim_time_s=world.clock.now(),
@@ -205,13 +244,21 @@ def run_tasks(  # noqa: PLR0913
     condition: Condition = Condition.FURNITURE,
     faults: bool = False,
     memory: bool = False,
+    detector: bool = False,
 ) -> tuple[Trial, ...]:
     ran: list[Trial] = []
     for task in tasks:
         house = houses[task.house_index]
         ran.extend(
             run_task(
-                task, house, entrants, trials, condition=condition, faults=faults, memory=memory
+                task,
+                house,
+                entrants,
+                trials,
+                condition=condition,
+                faults=faults,
+                memory=memory,
+                detector=detector,
             )
         )
         if stop_before(ran):

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -29,12 +29,14 @@ class Report:
     model_use: ModelUse | None = None
 
 
-def grade(
+def grade(  # noqa: PLR0913
     report: Report,
     target_kind: str,
     house: House,
     looked_from: Sequence[Point2D],
     in_view: InView = is_in_view,
+    *,
+    found_ids: Collection[str] | None = None,
 ) -> Outcome:
     if report.found is None:
         return Outcome.NOT_FOUND
@@ -43,7 +45,11 @@ def grade(
     car_saw_a_target_there = any(
         item.kind == target_kind
         and item.position.distance_to(report.found.position) <= FOUND_TOLERANCE
-        and any(in_view(house, eye, item) for eye in looked_from)
+        and (
+            any(in_view(house, eye, item) for eye in looked_from)
+            if found_ids is None
+            else item.id in found_ids
+        )
         for item in items_in_the_open(house)
     )
     return Outcome.SUCCESS if car_saw_a_target_there else Outcome.FALSE_FIND

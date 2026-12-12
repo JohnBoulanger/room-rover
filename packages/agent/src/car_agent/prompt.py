@@ -90,6 +90,28 @@ the distance: the car adds the distances itself and chooses each drive.
 
 Give all the ratings in one call of give_ratings. A name that you leave out gets 0."""
 
+DETECTOR_SIGHT = (
+    "The camera finds a small thing only by chance, when no wall hides it: one look finds about "
+    "one small thing in three within 2 m, one in four at 2 to 3 m, and fewer from farther. A "
+    "second look from the same place misses the same small things again, but a look from "
+    "another place gives a new chance."
+)
+_DETECTOR_EDITS = (
+    ("It shows the small things only within about 1.5 m, when no wall hides them.", DETECTOR_SIGHT),
+    ("It shows the small things only within about 1.5 m.", DETECTOR_SIGHT),
+    ("look again before you report it", "look again from the same place before you report it"),
+    (
+        "a look from nearer shows nothing more",
+        "a look from the same place shows a real thing again",
+    ),
+)
+
+
+def with_detector(prompt: str) -> str:
+    for old, new in _DETECTOR_EDITS:
+        prompt = prompt.replace(old, new)
+    return prompt
+
 
 def xy(point: Point2D) -> str:
     return f"({point.x:.2f}, {point.y:.2f})"
