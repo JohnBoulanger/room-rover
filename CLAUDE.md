@@ -10,14 +10,19 @@ Check work with `uv run poe check-quick`. CI runs the full check, with every tes
 
 The owner must be able to explain every part in an interview, down to how a motor gets its power.
 
-- Agents write all of `packages/agent`: the loop study with no framework, the Strands agent, the system prompt, and the tool descriptions. Choose the design that is best for the agent. Decision 0022 records this.
-- The owner's answers in a learning assignment are for learning only. Review them for correctness, and do not use them as requirements for the design.
-- The eval task definitions and the grader functions are on the owner's list in decision 0015. A coding agent wrote the first ones, by decision 0020.
-- The owner must be able to read all of `packages/agent`. Keep it small and plain.
-- The owner must understand each tool and each design choice well, and the other code at a high level.
-- The AI model harness comes first. The owner wants the deepest understanding there: the agent loop, the tools, the prompts, the context, the evals, the cost, and the safety limits. The robot software needs less depth.
-- Teach with small interactive HTML pages in `docs/learn/` and with short answers. Long text does not help the owner learn.
-- Explain each change in plain words: what it does, how it works, and why this way.
+- Agents write all of `packages/agent`: the agent, the system prompt, and the tool descriptions. Choose the design that is best for the agent (decision 0022). Keep it small and plain, so the owner can read all of it.
+- The owner's answers in a learning assignment are for learning only. Review them for correctness, and do not use them as design requirements.
+- The eval tasks and the graders are the owner's to own (decision 0015), though a coding agent wrote the first ones (decision 0020).
+- Depth: the AI model harness comes first. The owner must know the agent loop, the tools, the prompts, the context, the evals, the cost, and the safety limits in depth, and the robot software and other code at a high level.
+
+## How to answer the owner
+
+- Short by default: a few lines or a few bullets. Give the answer or the result first, then only what the owner needs to act.
+- Plain words. Name a term only after saying what it does, for example "OWLv2, the object detector".
+- Each number has its unit and what it is compared with.
+- When a choice is the owner's, give your recommendation and one reason, then ask one clear question.
+- After each change: what it does, how it works, and why this way, in one or two sentences each. Then say if it is committed and pushed.
+- Teach with small interactive HTML pages in `docs/learn/`, not with long text in the chat.
 - A design choice adds a decision record in `docs/decisions/` that names the options that lost.
 - A new robot tool or mechanism gets a learning page in `docs/learn/`.
 - Notes are limited to `docs/decisions/`, `docs/learn/`, `docs/devlog.md`, and `docs/conventions.md`. Do not add other kinds.
