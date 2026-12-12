@@ -1,8 +1,9 @@
 name: CI
 
+# A push runs CI on any branch. A pull request shows the result of the push for its head commit,
+# so CI has no pull_request trigger, which would run every check a second time.
 on:
   push:
-  pull_request:
 
 permissions:
   contents: read
@@ -11,8 +12,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The three jobs run at the same time. Together they run what `uv run poe check` runs.
 jobs:
-  checks:
+  static:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -22,4 +24,26 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run poe check
+      - run: uv run poe check-static
+
+  tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest
+
+  viewer:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: viewer/home-replay/package-lock.json
+      - run: npm --prefix viewer/home-replay ci --no-audit --no-fund
+      - run: npm --prefix viewer/home-replay run check

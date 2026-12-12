@@ -119,6 +119,8 @@ addopts = [
     "--import-mode=importlib",
     "--disable-socket",
     "--allow-hosts=127.0.0.1",
+    "--numprocesses=auto",
+    "--dist=loadfile",
 ]
 strict_xfail = true
 filterwarnings = ["error"]
@@ -197,19 +199,15 @@ cmd = "python scripts/export_replay.py"
 help = "Write the replay of the scripted demo row, the test fixture of viewer/home-replay."
 cmd = "python scripts/make_demo_replay.py"
 
-[tool.poe.tasks.check-python]
-help = "Run all Python checks. Stop at the first failure."
+[tool.poe.tasks.check-static]
+help = "Lint and type-check the Python code and lint the shell scripts, with no tests. CI runs it as one of its three jobs."
 sequence = [
     { cmd = "ruff format --check ." },
     { cmd = "ruff check ." },
     { cmd = "pyright" },
     { cmd = "lint-imports", env = { PYTHONIOENCODING = "utf-8" } },
-    { cmd = "pytest" },
+    { cmd = "shellcheck scripts/*.sh perception/*.sh .githooks/pre-commit" },
 ]
-
-[tool.poe.tasks.check-shell]
-help = "Lint the shell scripts."
-cmd = "shellcheck scripts/*.sh perception/*.sh .githooks/pre-commit"
 
 [tool.poe.tasks.check-viewer]
 help = "Type-check and test the TypeScript of viewer/home-replay."
@@ -228,8 +226,8 @@ sequence = [
 [tool.poe.tasks.check]
 help = "Run all checks for Python, the shell scripts, and the replay app."
 sequence = [
-    { ref = "check-python" },
-    { ref = "check-shell" },
+    { ref = "check-static" },
+    { cmd = "pytest" },
     { ref = "check-viewer" },
 ]
 

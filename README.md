@@ -63,7 +63,7 @@ uv run poe setup    # turn on the commit hook
 uv run poe check    # run every check that CI runs
 ```
 
-The commit hook and CI both run `uv run poe check`. `uv run poe format` fixes the Python formatting.
+The commit hook runs `uv run poe check-quick`, the lint and the type checks. CI runs everything that `uv run poe check` runs, in three jobs at the same time. The tests run on every CPU core. `uv run poe format` fixes the Python formatting.
 
 The ROS 2 tools and the simulator run on Ubuntu 24.04. On Windows, that is Ubuntu inside WSL2. Install them once:
 

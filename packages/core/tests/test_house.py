@@ -126,3 +126,7 @@ def test_a_step_crosses_a_segment_only_when_it_passes_through_it(
     step_start: Point2D, step_end: Point2D, *, crosses: bool
 ) -> None:
     assert step_crosses_segment(step_start, step_end, DOOR.start, DOOR.end) is crosses
+
+
+def test_a_room_with_no_outline_contains_no_point() -> None:
+    assert not Room("empty", "Kitchen", ()).contains(Point2D(0.0, 0.0))

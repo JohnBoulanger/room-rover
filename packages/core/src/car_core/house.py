@@ -44,13 +44,17 @@ class Room:
         return list(zip(corners, corners[1:] + corners[:1], strict=True))
 
     def contains(self, point: Point2D) -> bool:
+        if not self.outline:
+            return False
+        x, y = point.x, point.y
         inside = False
-        for start, end in self._edges():
-            edge_spans_point = (start.y > point.y) != (end.y > point.y)
-            if edge_spans_point:
-                edge_x = start.x + (point.y - start.y) * (end.x - start.x) / (end.y - start.y)
-                if point.x < edge_x:
+        start = self.outline[-1]
+        for end in self.outline:
+            if (start.y > y) != (end.y > y):
+                edge_x = start.x + (y - start.y) * (end.x - start.x) / (end.y - start.y)
+                if x < edge_x:
                     inside = not inside
+            start = end
         return inside
 
     def inside_point(self) -> Point2D:
