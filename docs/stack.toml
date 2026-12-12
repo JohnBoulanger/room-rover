@@ -12,6 +12,9 @@ why = "Runs the tests. It is the standard Python test runner and its plain asser
 [python.pytest-cov]
 why = "Measures test coverage while pytest runs and fails the run when line or branch coverage drops below 95 percent."
 
+[python.pytest-xdist]
+why = "Runs the tests on all CPU cores at once, so the full check in CI takes minutes instead of half an hour."
+
 [python.pytest-socket]
 why = "Blocks network connections during tests. The tests must run on a PC with no car and no network, so a test that tries to reach another host fails. Only 127.0.0.1 is allowed, because asyncio on Windows joins two local sockets to wake its event loop."
 
