@@ -1,4 +1,4 @@
 #!/bin/sh
-# Runs every check before a commit. Turn the hook on with: uv run poe setup
-uv run poe check
+# Runs the quick check before a commit. CI runs the full check. Turn the hook on with: uv run poe setup
+uv run poe check-quick
 exit $?

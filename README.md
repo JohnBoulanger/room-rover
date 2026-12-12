@@ -18,6 +18,8 @@ Start with the project map, [`docs/learn/project-map.html`](docs/learn/project-m
 
 ## Status
 
+Now: stage 4, the rendered 3D level. Next: the detector in the loop of the agent, then stage 5, voice in simulation.
+
 Stages 1 to 3 are done, and stage 4 has started. The search agent runs on Strands Agents in two designs: in the loop design, the model chooses each drive, and in the rated design, the model rates the furniture one time and code chooses each drive. Both designs can use a memory of an earlier search, check a detection, and try a failed drive again. In a home that it does not know, the car maps the rooms with a simulated lidar while it drives, the model names the rooms and chooses where to explore, and the map and the notes stay for the next find. A local object detector, OWLv2 on the GPU, finds about a third of the small objects within 1.5 m in rendered houses. The path grid holds the furniture, so the car stops beside a piece of furniture, not inside it. A run can be driven again in AI2-THOR, with a camera on the car and a low camera behind it that goes round furniture, and the replay app shows both next to the map. A demo task hides a dog under a table, and a drawn dog shows in the rendered frames. ROS 2, Gazebo, and Nav2 run on my PC. No hardware exists yet.
 
 ## How it will work

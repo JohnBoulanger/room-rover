@@ -32,6 +32,8 @@ Added on 21 November 2026: two more checks in `tests/test_repo_rules.py`. `test_
 
 Changed on 11 December 2026: the Stop hook runs `uv run poe check-quick`, not the full check. The full check had grown to about 24 minutes, and the hook has a limit of 10 minutes, so it timed out before it gave a result. `check-quick` runs the format check, the lint, pyright, the import contracts, and `tsc` for the replay app, with no test. It took 7 s in the cloud container on 11 December 2026. The pre-commit hook and CI still run the full `uv run poe check`, with every test. Options that lost: a longer hook limit, because the agent would wait 24 minutes at each stop; only the tests of the changed packages, because a change in `car_sim` can break a test in `car_evals`, and the rule for which tests to pick would be one more thing to keep right; and `shellcheck` in the hook, because it is not installed in the cloud container, so the hook would block each stop there.
 
+Changed on 12 December 2026: the pre-commit hook also runs `uv run poe check-quick`, and only CI runs the full check. The full check took 32 minutes in the cloud container on 11 December 2026, too long to wait for at each commit. CI now runs on a push to any branch, not only to `main`, so the branches of the coding agent get the full check too. Option that lost: keep the full check in the commit hook, which blocks each commit for half an hour.
+
 ## The result
 
 - I removed 5 comments from the Python code. The facts from them are now in units such as `Metres` and `Seconds`, in tests, and in `docs/conventions.md`. Three `# pyright: ignore` comments stay, because they are instructions to a tool.

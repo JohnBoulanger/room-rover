@@ -2,9 +2,9 @@
 
 A home robot car. It takes spoken commands, drives itself on a map of the home, and does open tasks such as "find my dog". One person builds it, for a resume and for the learning.
 
-The AI agent is the centerpiece, not the hardware. The agent is built and measured in simulation first. The car, the voice, the shell, and the website follow. There is no fixed date. The owner starts to apply for jobs in January 2027, so the agent and its eval results come first. `README.md` holds the order of work.
+The AI agent is the centerpiece, not the hardware. The agent is built and measured in simulation first. The car, the voice, the shell, and the website follow. `README.md` holds the order of work.
 
-Check work with `uv run poe check`. Fix formatting with `uv run poe format`.
+Check work with `uv run poe check-quick`. CI runs the full check, with every test, on each push. Fix formatting with `uv run poe format`.
 
 ## Understanding ranks above speed
 
