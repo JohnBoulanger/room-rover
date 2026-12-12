@@ -34,6 +34,8 @@ class NavGrid:
         self._previous: dict[Cell, dict[Cell, Cell]] = {}
         self._steps: dict[Cell, tuple[tuple[Cell, Metres], ...]] = {}
         self._passages: dict[tuple[Cell, Cell], tuple[Cell, ...] | None] = {}
+        self._centres: dict[Cell, Point2D] = {}
+        self._snaps: dict[Point2D, Cell | None] = {}
         for room in house.rooms:
             columns = [corner.x / cell_size for corner in room.outline]
             rows = [corner.y / cell_size for corner in room.outline]
@@ -104,12 +106,21 @@ class NavGrid:
         )
 
     def centre(self, cell: Cell) -> Point2D:
-        return Point2D((cell[0] + 0.5) * self._cell_size, (cell[1] + 0.5) * self._cell_size)
+        centre = self._centres.get(cell)
+        if centre is None:
+            size = self._cell_size
+            centre = self._centres[cell] = Point2D((cell[0] + 0.5) * size, (cell[1] + 0.5) * size)
+        return centre
 
     def centres(self) -> tuple[Point2D, ...]:
         return tuple(self.centre(cell) for cell in sorted(self._room_of))
 
     def snap_to_cell(self, point: Point2D) -> Cell | None:
+        if point not in self._snaps:
+            self._snaps[point] = self._find_cell(point)
+        return self._snaps[point]
+
+    def _find_cell(self, point: Point2D) -> Cell | None:
         room = self._house.room_at(point)
         column = math.floor(point.x / self._cell_size)
         row = math.floor(point.y / self._cell_size)
