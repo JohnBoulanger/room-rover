@@ -2,6 +2,14 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-12 A recorder speed for the looks
+
+- Why: the owner found the dog video not smooth. At `--speed 3`, a look of 1.4 s in the replay plays in 0.47 s of video, so its 24 camera shots of 15 degrees go by in 14 frames, 12 times in the dog run.
+- New: `--look-speed <n>` of the recorder plays each look at that speed and the rest at `--speed`. The speed changes along a ramp of 0.4 replay seconds before and after each look. The label in the corner shows the speed, 3x or 1x. `src/pace.ts` gives the replay time of each frame.
+- Result on the demo row, model trial, no camera views: `--speed 3` gave 932 frames (31.1 s), and `--speed 3 --look-speed 1` gave 1,197 frames (39.9 s). The video of the dog run is not made again here, because its camera views are on the PC.
+- Tests: 7 Vitest tests of the pace. The app check passes with 37 tests.
+- No picture: the change is in the timing of a video, and the frames look the same as before.
+
 ## 2026-12-11 Furniture in the grid, a lower chase camera, and a dog to find
 
 - Why: in the rendered replay the car stood inside furniture, and the owner wanted a lower chase view and a short video of a real search for a dog. Decisions 0043, 0044, and 0045 have the designs.
