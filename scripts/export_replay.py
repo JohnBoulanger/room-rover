@@ -57,6 +57,7 @@ from car_sim import (
     MapScan,
     NavGrid,
     SeenMap,
+    grid_of,
     items_in_a_look,
     read_houses,
 )
@@ -489,7 +490,7 @@ def seen_in_look(house: House, eye: Sequence[float]) -> list[Record]:
 
 
 def row_steps(record: Record, house: House) -> list[Record]:
-    grid = NavGrid(house)
+    grid = grid_of(house)
     seen = SeenMap(grid)
     scans = map_scans(record)
     steps: list[Record] = []
@@ -558,7 +559,7 @@ def row_find(find: Record, house: House) -> Record:
 
 
 def row_trial(record: Record, house: House) -> Record:
-    grid = NavGrid(house)
+    grid = grid_of(house)
     scans = row_scans(record, grid)
     return {
         **{key: record[key] for key in ROW_TRIAL_KEYS},

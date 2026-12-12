@@ -27,7 +27,7 @@ from car_core import (
 )
 
 from car_sim.faults import PHANTOM_CLEARANCE_M, Fault, Faults
-from car_sim.nav_grid import NavGrid
+from car_sim.nav_grid import grid_of
 from car_sim.sight import visible_items
 from car_sim.world import SimClock
 
@@ -61,7 +61,7 @@ class HouseWorld:
                 msg = f"The {name} must be greater than 0, got {value}."
                 raise ValueError(msg)
         self._house = house
-        self._grid = NavGrid(house)
+        self._grid = grid_of(house)
         start_cell = self._grid.snap_to_cell(start)
         if start_cell is None:
             msg = f"The start ({start.x}, {start.y}) is not on the floor of the house."

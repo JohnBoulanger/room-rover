@@ -11,7 +11,7 @@ from typing import Protocol
 
 from car_agent import SearchResult, rated_search, search
 from car_core import Car, House, Metres, Point2D, Sighting
-from car_sim import Fault, Faults, HouseWorld, NavGrid
+from car_sim import Fault, Faults, HouseWorld, grid_of
 from strands.models import Model
 from strands.types import Limits
 from strands.types.content import Message
@@ -150,7 +150,7 @@ def run_task(  # noqa: PLR0913
     memory: bool = False,
 ) -> tuple[Trial, ...]:
     house = house_with_moves(house, task)
-    full_map = HomeMap(house, NavGrid(house))
+    full_map = HomeMap(house, grid_of(house))
     known_map = HomeMap(known_part(house, condition), full_map.grid)
     shortest = goal_of_valid_task(task, house, full_map.grid)
     if shortest is None:

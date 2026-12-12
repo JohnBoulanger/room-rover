@@ -44,7 +44,7 @@ from car_sim.mapping_world import (
     scan,
     wall_between,
 )
-from car_sim.nav_grid import Cell, NavGrid
+from car_sim.nav_grid import Cell, NavGrid, grid_of
 from car_sim.procthor import load_house, read_houses
 from car_sim.sight import (
     CLOSED_HOLDER_KINDS,
@@ -103,6 +103,7 @@ __all__ = [
     "dog_size",
     "footprint_of",
     "frontier_groups",
+    "grid_of",
     "has_clear_line",
     "is_in_sight",
     "is_in_sight_through_a_door",

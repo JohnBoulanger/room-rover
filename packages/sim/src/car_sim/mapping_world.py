@@ -24,6 +24,7 @@ the room of the goal and within the distance of that stop plus 0.5 m (`STANDOFF_
 look also returns the floor things of other rooms within 6 m that no wall hides.
 """
 
+import functools
 import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -91,18 +92,30 @@ def _walls_hit(grid: NavGrid, cell: Cell, there: Cell) -> set[Wall]:
     return hit
 
 
+RAY_DIRECTIONS: tuple[tuple[float, float], ...] = tuple(
+    (math.cos(2 * math.pi * ray / RAYS), math.sin(2 * math.pi * ray / RAYS)) for ray in range(RAYS)
+)
+
+
 def scan(grid: NavGrid, eye: Point2D, scan_range: Metres = SCAN_RANGE_M) -> Scan:
+    return _scan_of(grid, eye, scan_range)
+
+
+@functools.lru_cache(maxsize=4096)
+def _scan_of(grid: NavGrid, eye: Point2D, scan_range: Metres) -> Scan:
     start = grid.cell_of(eye)
     seen = {start}
     walls: set[Wall] = set()
-    ray_step = grid.cell_size / 2
-    for ray in range(RAYS):
-        angle = 2 * math.pi * ray / RAYS
+    size = grid.cell_size
+    ray_step = size / 2
+    steps = range(1, math.floor(scan_range / ray_step) + 1)
+    for cos, sin in RAY_DIRECTIONS:
         cell = start
-        for step in range(1, math.floor(scan_range / ray_step) + 1):
+        for step in steps:
             reach = step * ray_step
-            there = grid.cell_of(
-                Point2D(eye.x + reach * math.cos(angle), eye.y + reach * math.sin(angle))
+            there = (
+                math.floor((eye.x + reach * cos) / size),
+                math.floor((eye.y + reach * sin) / size),
             )
             if there == cell:
                 continue

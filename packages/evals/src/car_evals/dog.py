@@ -8,7 +8,7 @@ import random
 from collections.abc import Iterable, Iterator
 
 from car_core import House, Item, Metres
-from car_sim import NavGrid
+from car_sim import grid_of
 
 from car_evals.rows import RowTask, is_in_row_view
 from car_evals.tasks import MAX_SEED, nearest_viewpoint
@@ -31,7 +31,7 @@ def dog_under(table: Item) -> Item:
 
 def make_dog_task(house: House, house_index: int, seed: int) -> RowTask | None:
     rng = random.Random(seed)
-    grid = NavGrid(house)
+    grid = grid_of(house)
     centres = grid.centres()
     if not centres:
         return None

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from car_core import FURNITURE_KINDS, House, Item, Metres, Point2D, Sighting
-from car_sim import DEFAULT_SIGHT_RANGE, NavGrid, is_in_sight, items_in_the_open
+from car_sim import DEFAULT_SIGHT_RANGE, NavGrid, grid_of, is_in_sight, items_in_the_open
 
 MAX_SEED = 2**32
 
@@ -99,7 +99,7 @@ def is_valid_task(task: SearchTask, house: House, grid: NavGrid) -> bool:
 
 def make_task(house: House, house_index: int, seed: int) -> SearchTask | None:
     rng = random.Random(seed)
-    grid = NavGrid(house)
+    grid = grid_of(house)
     centres = grid.centres()
     if not centres:
         return None

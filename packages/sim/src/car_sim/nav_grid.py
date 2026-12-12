@@ -5,6 +5,7 @@ be up to about 8% longer than the straight line. A cell is blocked when its cent
 (decision 0043).
 """
 
+import functools
 import heapq
 import math
 from collections.abc import Collection, Iterator
@@ -31,6 +32,8 @@ class NavGrid:
         self._room_of: dict[Cell, str] = {}
         self._distances: dict[Cell, dict[Cell, Metres]] = {}
         self._previous: dict[Cell, dict[Cell, Cell]] = {}
+        self._steps: dict[Cell, tuple[tuple[Cell, Metres], ...]] = {}
+        self._passages: dict[tuple[Cell, Cell], tuple[Cell, ...] | None] = {}
         for room in house.rooms:
             columns = [corner.x / cell_size for corner in room.outline]
             rows = [corner.y / cell_size for corner in room.outline]
@@ -81,6 +84,12 @@ class NavGrid:
         return self.passage(cell, neighbour) is not None
 
     def passage(self, cell: Cell, neighbour: Cell) -> tuple[Cell, ...] | None:
+        key = (cell, neighbour)
+        if key not in self._passages:
+            self._passages[key] = self._find_passage(cell, neighbour)
+        return self._passages[key]
+
+    def _find_passage(self, cell: Cell, neighbour: Cell) -> tuple[Cell, ...] | None:
         if neighbour[0] == cell[0] or neighbour[1] == cell[1]:
             can_step = cell in self._room_of and self._can_step_straight(cell, neighbour)
             return (neighbour,) if can_step else None
@@ -178,7 +187,10 @@ class NavGrid:
             distance, cell = heapq.heappop(queue)
             if distance > best[cell]:
                 continue
-            for neighbour, step_length in self._steps_from(cell):
+            steps = self._steps.get(cell)
+            if steps is None:
+                steps = self._steps[cell] = tuple(self._steps_from(cell))
+            for neighbour, step_length in steps:
                 if allowed is not None and neighbour not in allowed:
                     continue
                 candidate = distance + step_length
@@ -214,3 +226,9 @@ class NavGrid:
         return self._house.has_opening_across(
             room, other_room, self.centre(cell), self.centre(neighbour)
         )
+
+
+@functools.cache
+def grid_of(house: House) -> NavGrid:
+    """Give one shared grid for each house, so its found paths serve every trial in the house."""
+    return NavGrid(house)

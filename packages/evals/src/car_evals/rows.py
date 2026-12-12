@@ -20,7 +20,7 @@ from car_sim import (
     SCAN_RANGE_M,
     MappingWorld,
     MapScan,
-    NavGrid,
+    grid_of,
     is_in_sight_through_a_door,
 )
 from strands.models import Model
@@ -60,7 +60,7 @@ def house_of_task(task: RowTask, house: House) -> House:
 
 def make_row_task(house: House, house_index: int, seed: int, length: int) -> RowTask | None:
     rng = random.Random(seed)
-    grid = NavGrid(house)
+    grid = grid_of(house)
     centres = grid.centres()
     if not centres:
         return None
