@@ -1,6 +1,6 @@
 # 0045 A dog under a table for a demo search
 
-Status: accepted. Date: 2026-12-11. Area: agent.
+Status: accepted. Date: 2026-12-11. Area: evals.
 
 ## Question
 

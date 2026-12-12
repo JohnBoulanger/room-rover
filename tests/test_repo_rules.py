@@ -96,6 +96,7 @@ DECISION_AREAS = (
     "navigation",
     "perception",
     "agent",
+    "evals",
     "cloud",
     "tooling",
     "website",
