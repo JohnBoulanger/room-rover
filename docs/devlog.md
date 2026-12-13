@@ -2,6 +2,16 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-13 Claude with the measured detector: fewer false finds than the program
+
+- Run: `--row 4 --seed 1 --detector owlv2` on the first 20 training houses, 19 rows, one trial each, Claude Haiku 4.5 on Amazon Bedrock in the loop design. Cost: US$2.5396, against an estimate of US$2 to 4.
+- Result, success at finds 1 to 4: Claude 78.9, 89.5, 73.7, 89.5%; "nearest place first" 63.2, 57.9, 68.4, 84.2%. Over all 76 finds: Claude 63 found, 3 false finds, 10 not found; the program 52 found, 21 false finds, 3 not found.
+- Result, SPL at finds 1 to 4: Claude 0.425, 0.292, 0.412, 0.471; the program 0.386, 0.307, 0.479, 0.370. Claude drove 2.0 to 4.3 times as far (41.6, 36.2, 31.0, 20.2 m against 12.8, 8.4, 9.0, 10.0 m). SPL with the detector is not the measure of the runs without it (decision 0046).
+- Finding: the program reports the first target that a look returns, so 21 of its 76 finds were phantoms. Claude made 3 false finds. With the 1.5 m sight rule, there is no phantom, and the program beat Claude on later finds (README table).
+- The model named 19 of 79 areas, all 19 right. Model calls per find: 18.7, 16.6, 11.5, 9.1. Mean cost per find: 3.3 US cents.
+- Limit: 19 rows and one trial each; the training houses were used for tuning before.
+- No picture: the result is a table.
+
 ## 2026-12-13 Claude finds the dog in 11 of 14 homes
 
 - Why: the dog video of 11 December was lost with its cloud container, and the owner wanted a new, smoother one.
