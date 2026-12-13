@@ -2,6 +2,16 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-13 Claude finds the dog in 11 of 14 homes
+
+- Why: the dog video of 11 December was lost with its cloud container, and the owner wanted a new, smoother one.
+- Failure: the demo task again (validation house 12, `--dog --seed 4`) with Claude Haiku 4.5 failed 4 times of 4, for US$0.36. Each run stopped at the token limit of 400,000 input tokens after 40 to 42 model calls and 20 or 21 looks, with 156 to 194 m driven. Each run reached the living room of the dog and saw `DiningTable_4`, but drove to `DogBed_1`; the nearest look was 2.23 m from the dog, and the sight rule finds it within 1.5 m. The program "nearest place first" found it after 64.7 m, as on 11 December.
+- Check: the run on 11 December found the dog with the same code. The free run at commit `477b1c8` and now gives the same trail, scans, and areas, and the agent code differs only in docstrings. So that find was the lucky one of 5 runs, not a change of the code.
+- Result, first 20 validation houses, `--dog --seed 1`, 14 rows, one run each: Claude Haiku 4.5 found the dog in 11 of 14 (78.6%) with an SPL of 0.180, a mean of 88.0 m and 14.7 looks. "Nearest place first" found it in 14 of 14 with an SPL of 0.268 and 46.6 m. The model named 4 of 78 areas. Model cost: US$0.8555.
+- Best row: house 0, a find after 12.2 m against a shortest path of 11.1 m (SPL 0.91) and 5 looks. The 3 rows without a find (houses 9, 12, 18) drove 144 to 182 m.
+- Cost of the day: US$1.21 for model calls.
+- No picture: the result is a table; the new video stays outside the repository.
+
 ## 2026-12-12 The detector in the loop of the house world
 
 - Why: decision 0035 measured that OWLv2 finds about a third of the small objects near the car and fewer far away, but the house world still found every small object within 1.5 m and none farther. Decision 0046 has the design.
