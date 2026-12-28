@@ -2,6 +2,14 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-28 Coloured rooms in the race demo
+
+- Change: the furniture has colours again, and each of the 11 rooms has its own accent, a rug, a floor of boards or tiles, and small things. The home file did not change, so the search files stay valid.
+- Failure: the close-up at the end of a race showed only the desk top when the dog was under the spare desk. The camera now also tries low places, and a test checks the close-up of all 16 spots.
+- Failure: the first places of the dog bowls, the shoes, and the spare paper were on floor where a car drives. A new test found them.
+- Tests: 174 in `demo/tests/`.
+- No picture: the picture of the entry below shows the new rooms.
+
 ## 2026-12-28 A race against Claude that runs in the browser
 
 - Why: the real car is not planned for now, and a visitor should be able to try the project. Decision 0047 has the design.

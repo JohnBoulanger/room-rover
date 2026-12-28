@@ -15,7 +15,7 @@ The real car is not built, and it will not be soon. How can a visitor try the pr
 5. **A visitor can see more, at any time.** The home page and the end card link to three other views of the same house. The house tour tells one part of the project in each room. "Watch Claude think" shows what the model read, said, and did in each step. "See like the robot" shows only what the laser scanner found.
 6. **Failures stay.** A search that finds nothing is kept, and Claude's car gives up in the race.
 7. **A simple program stands in.** Until the searches of Claude are recorded, a program with a few rules (`car_evals/demo_stand_in.py`) drives the car through the same tools. The page says so.
-8. **The look.** The camera looks from above into a calm blue house with low walls. The scene is drawn 240 pixels high and shown in large pixels, with one pixel typeface. The car goes the way that the visitor pushes.
+8. **The look.** The camera looks from above into a pale house with low walls and coloured furniture. Each room has its own accent colour, a rug, and small things, which are in `demo/src/decor.ts` and only for the eye. No furniture has the red or the yellow of a car. The scene is drawn 240 pixels high and shown in large pixels, with one pixel typeface. The car goes the way that the visitor pushes.
 
 This changes decision 0010 in one point: a part of the showcase comes before the real car.
 
@@ -27,6 +27,7 @@ This changes decision 0010 in one point: a part of the showcase comes before the
 - **A ProcTHOR house.** The rooms of the evals are fair for tests, but their furniture is only names and boxes, and I cannot choose good hiding spots.
 - **Rules for Claude as in the evals, where furniture hides nothing.** The first version had them. Claude then saw the dog from across the room, while a visitor had to look behind the sofa.
 - **Many hiding places by chance.** Most free places on the floor are in plain view. The 16 spots show from 34% of the free floor of their room on average.
+- **A house all in blue.** The first build had it, so that only the cars and the dog had colour. The rooms looked alike and empty.
 - **A 3D view from behind the car, a painted look, and steering with left and right.** I tried them in mockups. From above, a visitor sees the room and the furniture at once, and one push needs no practice.
 
 ## What this costs

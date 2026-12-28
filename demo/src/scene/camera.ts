@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { HOME_DEPTH, HOME_WIDTH, type Point } from "../home.ts";
 import { clamp } from "../motion.ts";
 import type { Area } from "../picture.ts";
-import { canSee } from "../shapes.ts";
+import { isInFullView } from "../shapes.ts";
 
 type Pose = { from: THREE.Vector3; to: THREE.Vector3; fov: number; shiftX: number; shiftY: number; near: number };
 
@@ -21,19 +21,22 @@ const LONGEST_FLIGHT_M = 5;
 
 export type CheerSide = { angle: number; away: number; up: number };
 
-function cheerSpot(dog: Point, { angle, away, up }: CheerSide, seconds: number): [number, number, number] {
+export function cheerSpot(dog: Point, { angle, away, up }: CheerSide, seconds: number): [number, number, number] {
   const now = angle + seconds * CHEER_TURN_RADPS;
   return [dog[0] + Math.cos(now) * away, dog[1] + Math.sin(now) * away, up];
 }
 
+// A little to the left, a little to the right, then further, up to all the way round.
+const TURNS = Array.from({ length: 30 }, (_, i) => (i + 2) * 0.1).flatMap((turn) => [turn, -turn]);
+
 // The dog often sits behind furniture, so this looks for a side with nothing in front of him. It
-// starts at the winner's car.
+// starts at the winner's car. The last ones are low, for a dog under a desk.
 export function cheerSideOf(dog: Point, winner: Point): CheerSide {
   const start = Math.atan2(winner[1] - dog[1], winner[0] - dog[0]);
-  const sides = [[1.45, 0.85], [1.1, 1], [0.9, 1.25], [0.7, 1.45]].flatMap(([away, up]) =>
-    [0.2, -0.2, 0.6, -0.6, 1.1, -1.1, 1.7, -1.7, 2.4, -2.4, 3.1].map((turn) => ({ angle: start + turn, away: away!, up: up! })),
+  const sides = [[1.45, 0.85], [1.1, 1], [0.9, 1.25], [0.7, 1.45], [1.3, 0.42], [1, 0.36]].flatMap(([away, up]) =>
+    TURNS.map((turn) => ({ angle: start + turn, away: away!, up: up! })),
   );
-  const isOpen = (side: CheerSide) => [0, 1.5, 3].every((seconds) => canSee(cheerSpot(dog, side, seconds), dog));
+  const isOpen = (side: CheerSide) => [0, 1, 2, 3].every((seconds) => isInFullView(cheerSpot(dog, side, seconds), dog));
   return sides.find(isOpen) ?? { angle: start, away: 0.4, up: 1.7 };
 }
 

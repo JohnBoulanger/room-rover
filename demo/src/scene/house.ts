@@ -1,7 +1,8 @@
-// The home in calm blues: low walls, so that you look into each room from above, and furniture.
+// The home: low walls, so that you look into each room from above, furniture, rugs, and small things.
 import * as THREE from "three";
-import { type Box, footprint, FURNITURE, roomAt, ROOMS, WALLS } from "../home.ts";
-import { HOUSE, INK } from "../look.ts";
+import { type Rug, RUGS, SMALL_THINGS } from "../decor.ts";
+import { type Box, footprint, FURNITURE, type Point, type RoomId, roomAt, ROOMS, WALLS } from "../home.ts";
+import { HOUSE, INK, ROOM_LOOKS, type Tint, TINTS } from "../look.ts";
 import { blocksOf } from "../shapes.ts";
 import { Batches, cylinder, drawnTexture, flatPlane, sharpBox, softBox, darkWhereUnseen, paint } from "./meshes.ts";
 
@@ -15,14 +16,23 @@ const LEAVES = [[-0.12, 0.55, 0.06, 0.19], [0.13, 0.6, -0.04, 0.2], [0, 0.52, -0
 // One painted side of a wall: the wall runs from `from` to `to` along x ("flat") or along y.
 type WallSide = { flat: boolean; from: number; to: number; at: number; side: 1 | -1 };
 
+function colourOf(tint: Tint, at: Point): string {
+  if (tint !== "pop" && tint !== "popLight") return TINTS[tint];
+  return ROOM_LOOKS[roomAt(at)?.id ?? "hall"][tint];
+}
+
 export function houseModel(): THREE.Group {
   const house = new THREE.Group();
   const batches = new Batches();
   addFurniture(batches);
+  addSmallThings(batches);
+  RUGS.forEach((rug) => addRug(batches, rug));
   const sides = addWalls(batches);
   batches.addTo(house);
-  for (const { box: [left, top, right, bottom] } of ROOMS) {
-    const floor = new THREE.Mesh(flatPlane(right - left, bottom - top), darkWhereUnseen(paint(HOUSE.floor)));
+  for (const { id, box: [left, top, right, bottom] } of ROOMS) {
+    const material = paint("#ffffff");
+    material.map = floorTexture(id, right - left, bottom - top);
+    const floor = new THREE.Mesh(flatPlane(right - left, bottom - top), darkWhereUnseen(material));
     floor.position.set((left + right) / 2, 0, (top + bottom) / 2);
     floor.receiveShadow = true;
     house.add(floor);
@@ -39,14 +49,69 @@ function addFurniture(batches: Batches): void {
       const shape = ROUND_KINDS.has(thing.kind)
         ? cylinder((w / 2) * (isShade ? 0.7 : 1), w / 2, h)
         : softBox(w, h, d, SOFT_KINDS.has(thing.kind) ? 0.07 : 0.025);
-      batches.add(HOUSE[tint], shape.translate((x0 + x1) / 2, z0, (y0 + y1) / 2));
+      batches.add(colourOf(tint, [thing.x, thing.y]), shape.translate((x0 + x1) / 2, z0, (y0 + y1) / 2));
     }
     if (thing.kind !== "plant") continue;
     for (const [dx, z, dy, radius] of LEAVES) {
       const leaf = new THREE.SphereGeometry(radius * 1.1, 20, 14);
-      batches.add(HOUSE.thing, leaf.translate(thing.x + dx * 1.1, z * 1.1, thing.y + dy * 1.1));
+      batches.add(TINTS.leaf, leaf.translate(thing.x + dx * 1.1, z * 1.1, thing.y + dy * 1.1));
     }
   }
+}
+
+function addSmallThings(batches: Batches): void {
+  for (const thing of SMALL_THINGS) {
+    const shape =
+      thing.form === "ball" ? new THREE.SphereGeometry(thing.radius, 16, 12).translate(0, thing.radius, 0)
+      : thing.form === "round" ? cylinder(thing.radius, thing.radius * 0.92, thing.height)
+      : softBox(thing.w, thing.height, thing.d, 0.03);
+    batches.add(colourOf(thing.tint, [thing.x, thing.y]), shape.translate(thing.x, thing.z, thing.y));
+  }
+}
+
+// A white edge, then the colour of the rug. Stripes go across its long side.
+function addRug(batches: Batches, { room, box: [left, top, right, bottom], look }: Rug): void {
+  const slab = (colour: string, x0: number, y0: number, x1: number, y1: number, height: number) =>
+    batches.add(colour, sharpBox(x0, 0.002, y0, x1, height, y1));
+  slab(HOUSE.wall, left, top, right, bottom, 0.012);
+  const [x0, y0, x1, y1] = [left + 0.1, top + 0.1, right - 0.1, bottom - 0.1];
+  slab(ROOM_LOOKS[room].rug, x0, y0, x1, y1, 0.018);
+  if (look === "plain") {
+    slab(HOUSE.wall, x0 + 0.14, y0 + 0.14, x1 - 0.14, y1 - 0.14, 0.022);
+    slab(ROOM_LOOKS[room].rug, x0 + 0.2, y0 + 0.2, x1 - 0.2, y1 - 0.2, 0.026);
+    return;
+  }
+  const isWide = x1 - x0 > y1 - y0;
+  const [from, to] = isWide ? [x0, x1] : [y0, y1];
+  const count = Math.max(5, Math.round((to - from) / 0.48));
+  for (let i = 0; i < count; i++) {
+    const at = from + ((i + 0.5) * (to - from)) / count;
+    if (isWide) slab(HOUSE.wall, at - 0.04, y0, at + 0.04, y1, 0.024);
+    else slab(HOUSE.wall, x0, at - 0.04, x1, at + 0.04, 0.024);
+  }
+}
+
+const FLOOR_PIXELS_PER_M = 32;
+const BOARD_M = 0.5;
+const TILE_M = 0.6;
+
+// Pale boards or tiles. Each second row of boards starts half a board later.
+function floorTexture(room: RoomId, width: number, depth: number): THREE.Texture {
+  const { lay, colour, line } = ROOM_LOOKS[room].floor;
+  const texture = drawnTexture(width * FLOOR_PIXELS_PER_M, depth * FLOOR_PIXELS_PER_M, (g) => {
+    g.scale(FLOOR_PIXELS_PER_M, FLOOR_PIXELS_PER_M);
+    g.fillStyle = colour;
+    g.fillRect(0, 0, width, depth);
+    g.fillStyle = line;
+    const step = lay === "boards" ? BOARD_M : TILE_M;
+    for (let row = 0; row * step < depth; row++) {
+      g.fillRect(0, row * step, width, 0.05);
+      const across = lay === "boards" ? 2.4 : TILE_M;
+      for (let x = lay === "boards" && row % 2 === 1 ? across / 2 : 0; x < width; x += across) g.fillRect(x, row * step, 0.05, step);
+    }
+  });
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 // A white wall with a cap. The side to a room is a little darker, with a white skirting board.
