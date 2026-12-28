@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Beat Claude to the dog</title>
+    <meta name="description" content="A race through a 3D home. You drive one rover, and Claude drives the other in a real recorded search." />
+    <meta name="theme-color" content="#a5dffc" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='3' y='17' width='34' height='13' rx='5' fill='%23ff4b33'/%3E%3Crect x='10' y='9' width='17' height='11' rx='4' fill='%23fff'/%3E%3Ccircle cx='11' cy='31' r='5.5' fill='%2326314d'/%3E%3Ccircle cx='29' cy='31' r='5.5' fill='%2326314d'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <template id="car-picture">
+      <svg class="car" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="3" y="17" width="34" height="13" rx="5" fill="currentColor" />
+        <rect x="10" y="9" width="17" height="11" rx="4" fill="#fff" />
+        <rect x="21" y="11.5" width="5" height="6" rx="1.5" fill="#26314d" />
+        <rect x="13" y="4" width="9" height="6" rx="2" fill="#26314d" />
+        <circle cx="11" cy="31" r="5.5" fill="#26314d" /><circle cx="29" cy="31" r="5.5" fill="#26314d" />
+        <circle cx="11" cy="31" r="2.2" fill="#fff" /><circle cx="29" cy="31" r="2.2" fill="#fff" />
+      </svg>
+    </template>
+
+    <main id="game" data-phase="ready" tabindex="0" role="application" aria-label="You drive behind your car. Up drives, left and right steer, down reverses. Or hold the pointer to drive and steer.">
+      <canvas id="scene" aria-hidden="true"></canvas>
+
+      <section class="card start" data-show="ready">
+        <h1>Beat Claude to the dog</h1>
+        <p>A dog is hiding in this home. Claude has never been here, but you can see every room. It says what it is thinking as it searches.</p>
+        <button type="button" class="go" id="start">Start the race</button>
+        <div class="hides" role="group" aria-label="Where the dog hides"></div>
+      </section>
+
+      <section class="talk" data-show="race" aria-live="polite">
+        <div class="face claude-car"></div>
+        <div id="said"></div>
+      </section>
+
+      <aside class="map" data-show="count race">
+        <div class="frame"><canvas id="map" aria-hidden="true"></canvas></div>
+        <p>Yellow is what Claude has seen. A cross is where it looked and found nothing.</p>
+      </aside>
+
+      <div id="claude-pin" data-show="race">
+        <div>Claude<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5 14 8 3 13.5 6 8z" fill="currentColor" /></svg></div>
+      </div>
+
+      <div id="count" class="shout" data-show="count" aria-live="assertive"></div>
+      <div id="news" class="shout" data-show="race"></div>
+      <div id="cheer" class="shout" data-show="over" aria-live="polite"></div>
+
+      <section class="card end" data-show="card">
+        <h1 id="result"></h1>
+        <p id="where"></p>
+        <div class="frame">
+          <canvas id="end-map" role="img" aria-label="Both routes on the map of the home"></canvas>
+          <p class="ways">
+            <span class="player-car">You <b id="player-end"></b></span>
+            <span class="claude-car">Claude <b id="claude-end"></b></span>
+            <span>Shortest <b id="shortest"></b></span>
+          </p>
+        </div>
+        <button type="button" class="go" id="again">Race again</button>
+        <div class="hides" role="group" aria-label="Where the dog hides next"></div>
+      </section>
+
+      <footer>
+        <p class="metres" data-show="count race">
+          <span class="player-car"><b id="player-driven"></b></span>
+          <span class="claude-car"><b id="claude-driven"></b></span>
+        </p>
+        <p class="keys" id="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> to drive, or hold and drag</p>
+        <p class="touch" id="touch">Hold to drive, slide to steer</p>
+        <p class="note">Claude's route and words are from a real recorded search. <a href="https://github.com/JohnBoulanger/room-rover">See the code</a></p>
+      </footer>
+      <p id="no-3d" hidden>This race needs WebGL, the 3D drawing of the browser, and it is off here.</p>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

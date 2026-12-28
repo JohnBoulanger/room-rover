@@ -13,6 +13,7 @@ htmlcov/
 # The replay app: npm packages and the build output
 node_modules/
 viewer/home-replay/dist/
+demo/dist/
 
 # ROS 2 workspace output
 ros2_ws/build/
