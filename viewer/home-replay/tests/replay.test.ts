@@ -7,6 +7,7 @@ import { buildTimeline, MIN_VIEW_M } from "../src/timeline.ts";
 import demo from "./fixtures/demo-row.json?raw";
 
 const replay = parse(demo);
+const dogReplay = parse(demo.replaceAll("DeskLamp", "Dog"));
 
 function trialOf(searcher: string, source: Replay = replay): Trial {
   const found = source.trials.find((trial) => trial.searcher === searcher);
@@ -346,5 +347,30 @@ describe("the map", () => {
       return textBoxes(svg, "thing-name", 4.4, "middle").some((name) => taken.some((box) => overlaps(name, box)));
     });
     expect(clashes.map((frame) => frame.time)).toEqual([]);
+  });
+});
+
+describe("the dog", () => {
+  const dogModel = trialOf("model agent", dogReplay);
+  const shown = frames(dogModel, dogReplay, 0.25).filter((frame) => frame.find === 0);
+  const firstSeen = shown.findIndex((frame) => frame.things.some((thing) => thing.kind === "Dog"));
+
+  it("shows the cartoon dog on the map only once a look returned it", () => {
+    expect(firstSeen).toBeGreaterThan(0);
+    const drawn = shown.map((frame) => renderMap(frame, MAP).includes('<g class="dog"'));
+    expect(drawn.slice(0, firstSeen)).not.toContain(true);
+    expect(drawn.slice(firstSeen)).not.toContain(false);
+  });
+
+  it("draws the dog above the car, so the last frame shows it", () => {
+    const svg = renderMap(shown[shown.length - 1] as Frame, MAP);
+    expect(svg.indexOf('<g class="dog"')).toBeGreaterThan(svg.indexOf('class="car"'));
+  });
+
+  it("calls the dog plainly dog in the conversation, the tabs, and the chip, never Dog_1", () => {
+    const texts = shown.map((frame) => renderChat(frame, dogModel.searcher) + frame.chip);
+    expect(texts.join("")).not.toMatch(/\bDog(_\d+)?\b/);
+    expect(texts.join("")).toContain("dog");
+    expect(texts.join("")).toContain("report_found(dog)");
   });
 });

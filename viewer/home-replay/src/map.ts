@@ -1,6 +1,7 @@
 import type { Faded, Frame } from "./frame.ts";
 import type { Cell, Point, Wall } from "./replay.ts";
 import type { Box } from "./timeline.ts";
+import { DOG_KIND, DOG_PX, dogMark } from "./dog.ts";
 import { areaWords, escape, kindWords } from "./words.ts";
 
 export interface Size {
@@ -190,6 +191,12 @@ function markers(frame: Frame, view: View, labels: Labels): string {
       const x = view.x(thing.position[0]);
       const y = view.y(thing.position[1]);
       const name = kindWords(thing.kind);
+      if (thing.kind === DOG_KIND) {
+        const half = DOG_PX / 2;
+        labels.holdRoom({ left: x - half, top: y - half, right: x + half + 4 + name.length * TARGET_CHAR_PX, bottom: y + half });
+        return `<circle class="pulse" cx="${x}" cy="${y}" r="${half + 4}"/>${dogMark(x, y)}` +
+          `<text class="target-name" x="${round(x + half + 4)}" y="${round(y - half + 10)}">${escape(name)}</text>`;
+      }
       labels.holdRoom({ left: x - 13, top: y - 21, right: x + 10 + name.length * TARGET_CHAR_PX, bottom: y + 13 });
       return `<circle class="pulse" cx="${x}" cy="${y}" r="13"/><circle class="target" cx="${x}" cy="${y}" r="6"/>` +
         `<text class="target-name" x="${round(x + 10)}" y="${round(y - 9)}">${escape(name)}</text>`;
@@ -252,6 +259,6 @@ export function renderMap(frame: Frame, size: Size): string {
   const car = `<circle class="car" cx="${carX}" cy="${carY}" r="7.5"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}" role="img" aria-label="The map of the car at ${frame.time.toFixed(1)} s">` +
     floor(frame, view) + ring(frame, view) + walls(frame.walls, view) + trail(frame.trail, view) + looks.join("") +
-    thingMarks + frontiers(frame, view) + areaLabels + targetMarks + car + actionChip +
+    thingMarks + frontiers(frame, view) + areaLabels + car + targetMarks + actionChip +
     empty + "</svg>";
 }

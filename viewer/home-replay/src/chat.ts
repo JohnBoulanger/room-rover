@@ -1,18 +1,18 @@
 import type { Frame, ShownMessage } from "./frame.ts";
 import type { Line } from "./replay.ts";
-import { escape, kindWords, shortCall } from "./words.ts";
+import { escape, kindWords, plainNames, shortCall } from "./words.ts";
 
 const lines = (shown: ShownMessage, label: string) => shown.message.lines.filter((line) => line.label === label);
 
 function task(line: Line): string {
-  const [first = "", ...rest] = line.text.split("\n");
+  const [first = "", ...rest] = plainNames(line.text).split("\n");
   const notes = rest.some((text) => text.trim() !== "") ? " The task and what the car knows, sent by the harness." : " The task, sent by the harness.";
   return `<p class="task"><b>${escape(first)}.</b>${notes}</p>`;
 }
 
 function words(shown: ShownMessage): string {
-  const said = lines(shown, "model").map((line) => escape(line.text)).join(" ");
-  const calls = lines(shown, "model calls").map((line) => `<span class="call">${escape(shortCall(line.text))}</span>`);
+  const said = lines(shown, "model").map((line) => escape(plainNames(line.text))).join(" ");
+  const calls = lines(shown, "model calls").map((line) => `<span class="call">${escape(plainNames(shortCall(line.text)))}</span>`);
   const bubble = said === "" ? "" : `<p class="bubble${shown.current ? " current" : ""}">${said}</p>`;
   const pills = calls.length === 0 ? "" : `<div class="calls">${calls.join("")}</div>`;
   return `<div class="said">${bubble}${pills}</div>`;
@@ -23,7 +23,7 @@ function results(shown: ShownMessage): string {
     .map((line) => {
       if (line.label === "user") return task(line);
       const error = line.label.includes("error") ? " error" : "";
-      return `<p class="result${error}">${escape(line.text)}</p>`;
+      return `<p class="result${error}">${escape(plainNames(line.text))}</p>`;
     })
     .join("");
 }
