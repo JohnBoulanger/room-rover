@@ -11,8 +11,7 @@
     "check": "tsc --noEmit && vitest run && vite build"
   },
   "devDependencies": {
-    "@fontsource-variable/figtree": "^6.0.0",
-    "@fontsource/lilita-one": "^6.0.0",
+    "@fontsource/jersey-10": "^6.0.0",
     "@types/three": "^0.188.0",
     "three": "^0.188.0",
     "typescript": "^7.1.2",

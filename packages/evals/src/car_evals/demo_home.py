@@ -9,59 +9,56 @@ a larger y as north, and north is the top of the map of the app.
 `fingerprint` changes with each change of `home.json`. A recorded run keeps it, so a test can tell
 that the home changed after the recording.
 
-The dog sits on the floor with no holder. So a look returns it from anywhere in its room, and from
-up to 6 m through an open door, as it does for furniture. A visitor also sees the dog from across
-a room, because the camera of the app is above most furniture.
-
-`anywhere()` draws the hiding places that are not one of the usual spots. A place is a free cell
-with free cells around it, more than 5 m from the start of the visitor, and with a wall between
-it and both starts. The rooms take turns, so each room gets about the same number of places.
+`DemoWorld` is the simulator of the demo. Furniture hides the dog there, as it does for a visitor.
+A look returns the dog from anywhere in its room, and from up to 6 m through an open door, but
+only when no piece of furniture is on the line between them. From within 1.5 m, only a wall hides
+it. A car looks between the legs of a table, a chair, a stool, and a lamp, so these hide nothing.
 """
 
 import json
-import random
-from collections.abc import Iterator
+import math
 from dataclasses import dataclass, replace
 from hashlib import sha256
 from pathlib import Path
 from typing import Literal, TypedDict
 
 from car_core import House, Item, Metres, Opening, Point2D, Room
-from car_sim import grid_of, has_clear_line
+from car_sim import MappingWorld, has_clear_line
 
 from car_evals.dog import DOG_CENTRE_HEIGHT_M, DOG_KIND
 
 FURNITURE_HEIGHT_M: Metres = 0.45
-MIN_START_DISTANCE_M: Metres = 5.0
-MIN_PLACE_DISTANCE_M: Metres = 1.5
+CLOSE_M: Metres = 1.5
+SIGHT_STEP_M: Metres = 0.05
+OPEN_KINDS = frozenset({"Chair", "CoffeeTable", "DiningTable", "FloorLamp", "Stool"})
 
 KIND_NAMES = {
-    "bed": ("Bed", "bed"),
-    "bin": ("GarbageCan", "bin"),
-    "bookcase": ("Bookcase", "bookcase"),
-    "box": ("Box", "box"),
-    "chair": ("Chair", "chair"),
-    "coffee": ("CoffeeTable", "coffee table"),
-    "counter": ("CounterTop", "kitchen counter"),
-    "desk": ("Desk", "desk"),
-    "dogbed": ("DogBed", "dog bed"),
-    "dresser": ("Dresser", "dresser"),
-    "drums": ("DrumKit", "drums"),
-    "fridge": ("Fridge", "fridge"),
-    "island": ("CounterTop", "kitchen island"),
-    "lamp": ("FloorLamp", "floor lamp"),
-    "piano": ("Piano", "piano"),
-    "plant": ("HousePlant", "plant"),
-    "shelf": ("ShelvingUnit", "shelf"),
-    "sink": ("Sink", "sink"),
-    "sofa": ("Sofa", "sofa"),
-    "stool": ("Stool", "stool"),
-    "table": ("DiningTable", "table"),
-    "toilet": ("Toilet", "toilet"),
-    "tub": ("Bathtub", "bath tub"),
-    "tv": ("TVStand", "TV"),
-    "wardrobe": ("Wardrobe", "wardrobe"),
-    "washer": ("WashingMachine", "washing machine"),
+    "bed": "Bed",
+    "bin": "GarbageCan",
+    "bookcase": "Bookcase",
+    "box": "Box",
+    "chair": "Chair",
+    "coffee": "CoffeeTable",
+    "counter": "CounterTop",
+    "desk": "Desk",
+    "dogbed": "DogBed",
+    "dresser": "Dresser",
+    "drums": "DrumKit",
+    "fridge": "Fridge",
+    "island": "CounterTop",
+    "lamp": "FloorLamp",
+    "piano": "Piano",
+    "plant": "HousePlant",
+    "shelf": "ShelvingUnit",
+    "sink": "Sink",
+    "sofa": "Sofa",
+    "stool": "Stool",
+    "table": "DiningTable",
+    "toilet": "Toilet",
+    "tub": "Bathtub",
+    "tv": "TVStand",
+    "wardrobe": "Wardrobe",
+    "washer": "WashingMachine",
 }
 
 
@@ -118,8 +115,7 @@ class DemoHome:
     claude_start: Point2D
     player_start: Point2D
     room_names: dict[str, str]
-    item_names: dict[str, str]
-    usual_spots: tuple[HidingPlace, ...]
+    hiding_spots: tuple[HidingPlace, ...]
     fingerprint: str
 
 
@@ -139,7 +135,7 @@ def _furniture_item(number: int, record: FurnitureRecord, rooms: tuple[Room, ...
     half_w, half_d = record["w"] / 2, record["d"] / 2
     return Item(
         id=f"{record['kind']}_{number}",
-        kind=KIND_NAMES[record["kind"]][0],
+        kind=KIND_NAMES[record["kind"]],
         position=centre,
         height=FURNITURE_HEIGHT_M,
         room_id=next(room.id for room in rooms if room.contains(centre)),
@@ -168,11 +164,7 @@ def read_demo_home(path: Path) -> DemoHome:
         claude_start=Point2D(*record["claude_start"]),
         player_start=Point2D(*record["player_start"]),
         room_names={room["id"]: room["name"] for room in record["rooms"]},
-        item_names={
-            item.id: KIND_NAMES[furniture["kind"]][1]
-            for item, furniture in zip(items, record["furniture"], strict=True)
-        },
-        usual_spots=tuple(
+        hiding_spots=tuple(
             HidingPlace(spot["id"], Point2D(*spot["at"]), spot["label"])
             for spot in record["hiding_spots"]
         ),
@@ -208,13 +200,6 @@ def mirrored(home: DemoHome, house: House) -> House:
     )
 
 
-def _nearest_item(house: House, room_id: str, point: Point2D) -> Item:
-    return min(
-        (item for item in house.items if item.room_id == room_id),
-        key=lambda item: (item.position.distance_to(point), item.id),
-    )
-
-
 def with_dog(home: DemoHome, place: HidingPlace) -> House:
     house = home.house
     room = house.room_at(place.position)
@@ -231,48 +216,31 @@ def with_dog(home: DemoHome, place: HidingPlace) -> House:
     return House(house.rooms, house.openings, (*house.items, dog))
 
 
-def _open_floor(home: DemoHome) -> dict[str, list[Point2D]]:
-    grid = grid_of(home.house)
-    around = [(column, row) for column in (-1, 0, 1) for row in (-1, 0, 1)]
-    open_floor: dict[str, list[Point2D]] = {room.id: [] for room in home.house.rooms}
-    for point in grid.centres():
-        column, row = grid.cell_of(point)
-        room_id = grid.room_of((column, row))
-        if (
-            room_id is not None
-            and all(grid.room_of((column + dx, row + dy)) == room_id for dx, dy in around)
-            and point.distance_to(home.player_start) > MIN_START_DISTANCE_M
-            and not any(
-                has_clear_line(home.house, start, point)
-                for start in (home.claude_start, home.player_start)
-            )
-        ):
-            open_floor[room_id].append(point)
-    return open_floor
+def _is_on(item: Item, point: Point2D) -> bool:
+    xs = [corner.x for corner in item.footprint]
+    ys = [corner.y for corner in item.footprint]
+    return min(xs) < point.x < max(xs) and min(ys) < point.y < max(ys)
 
 
-def anywhere(home: DemoHome, seed: int) -> Iterator[HidingPlace]:
-    rng = random.Random(seed)
-    open_floor = _open_floor(home)
-    taken = [spot.position for spot in home.usual_spots]
-    number = 0
-    while True:
-        rooms = [room_id for room_id, points in open_floor.items() if points]
-        if not rooms:
-            return
-        rng.shuffle(rooms)
-        for room_id in rooms:
-            free = [
-                point
-                for point in open_floor[room_id]
-                if all(point.distance_to(other) >= MIN_PLACE_DISTANCE_M for other in taken)
-            ]
-            open_floor[room_id] = free
-            if not free:
-                continue
-            point = rng.choice(free)
-            taken.append(point)
-            number += 1
-            item = home.item_names[_nearest_item(home.house, room_id, point).id]
-            room_name = home.room_names[room_id].lower()
-            yield HidingPlace(f"anywhere-{number:02}", point, f"Near the {item} in the {room_name}")
+def furniture_hides(house: House, eye: Point2D, target: Point2D) -> bool:
+    solid = [item for item in house.items if item.footprint and item.kind not in OPEN_KINDS]
+    steps = max(1, math.ceil(eye.distance_to(target) / SIGHT_STEP_M))
+    return any(
+        _is_on(item, Point2D(eye.x + (target.x - eye.x) * part, eye.y + (target.y - eye.y) * part))
+        for part in (step / steps for step in range(1, steps))
+        for item in solid
+    )
+
+
+class DemoWorld(MappingWorld):
+    def _items_in_view(self) -> tuple[Item, ...]:
+        return tuple(
+            item
+            for item in super()._items_in_view()
+            if item.kind != DOG_KIND or self._shows(item.position)
+        )
+
+    def _shows(self, dog: Point2D) -> bool:
+        eye = self._position
+        is_close = eye.distance_to(dog) <= CLOSE_M and has_clear_line(self._house, eye, dog)
+        return is_close or not furniture_hides(self._house, eye, dog)

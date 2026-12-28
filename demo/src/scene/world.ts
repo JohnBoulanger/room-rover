@@ -1,25 +1,36 @@
-// Everything that is drawn in 3D: the home, the light, the two cars, the dog, and the effects.
+// Everything that is drawn in 3D. It draws one Picture (src/picture.ts) for each frame, small, and
+// the page shows it in large pixels.
 import * as THREE from "three";
 import { HOME_DEPTH, HOME_WIDTH, type Point } from "../home.ts";
-import { CLAUDE_COLOUR, GROUND_LIGHT, PLAYER_COLOUR, SKY, SUNLIGHT } from "../look.ts";
+import { BACK, CLAUDE_COLOUR, PIXEL_ROWS, PLAYER_COLOUR, SCAN, SKY_LIGHT, SUN, UNSEEN } from "../look.ts";
 import { easing } from "../motion.ts";
-import { TOP_SPEED_MPS } from "../player.ts";
-import type { Race } from "../race.ts";
-import { type Area, type CheerSide, cheerSideOf, ViewCamera } from "./camera.ts";
+import type { CarNow, Picture } from "../picture.ts";
 import { CarModel } from "./car.ts";
+import { type CheerSide, cheerSideOf, STAGE, ViewCamera } from "./camera.ts";
 import { DogModel } from "./cavalier.ts";
-import { Confetti, DogRing, Dust, LookRing, Track } from "./effects.ts";
-import { addHouse } from "./house.ts";
-import { drawnTexture, flatPlane } from "./meshes.ts";
+import { Confetti, DogRing, Dust, EdgeMarks, LookRing, Track } from "./effects.ts";
+import { houseModel } from "./house.ts";
+import { dark, flatPlane, seenPixels, showSeen } from "./meshes.ts";
+import { ScanModel } from "./scan.ts";
 
-// The camera goes round the dog for this long before the end card shows.
-export const CHEER_S = 2.8;
+const CAR_SIZE = 0.66;
+const DOG_SIZE = 1.16;
+const DUST_FROM_MPS = 1.2;
+const LIGHT_UP_RATE = 3;
 
 export class World {
   readonly view = new ViewCamera();
-  readonly dog = new DogModel();
+  private width = 0;
+  private height = 0;
+  private pixel = 0;
+  private readonly canvas: HTMLCanvasElement;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  private readonly sun = new THREE.DirectionalLight("#ffffff", SUN * Math.PI);
+  private readonly stageFloor = new THREE.Mesh(flatPlane(400, 400), new THREE.ShadowMaterial({ opacity: 0.2 }));
+  private readonly house = houseModel();
+  private readonly scan = new ScanModel();
+  private readonly dog = new DogModel();
   private readonly player = new CarModel(PLAYER_COLOUR);
   private readonly claude = new CarModel(CLAUDE_COLOUR);
   private readonly playerTrack = new Track(PLAYER_COLOUR);
@@ -28,98 +39,140 @@ export class World {
   private readonly confetti = new Confetti();
   private readonly lookRing = new LookRing();
   private readonly dogRing = new DogRing();
-  private readonly canvas: HTMLCanvasElement;
+  private readonly marks = new EdgeMarks();
   private now = 0;
+  private lastShot: Picture["shot"]["kind"] | undefined;
   private cheerSide: CheerSide | undefined;
-  width = 0;
-  height = 0;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
-    this.addSkyAndLight();
-    addHouse(this.scene);
+    this.renderer.setPixelRatio(1);
+    this.scene.background = new THREE.Color(BACK);
+    this.addLight();
+    this.stageFloor.receiveShadow = true;
     this.scene.add(
-      this.player.group, this.claude.group, this.dog.group,
+      this.house, this.scan.group, this.stageFloor, this.player.group, this.claude.group, this.dog.group,
       this.playerTrack.mesh, this.claudeTrack.mesh, this.dust.mesh, this.confetti.mesh,
-      this.lookRing.mesh, this.dogRing.mesh,
+      this.lookRing.mesh, this.dogRing.mesh, this.marks.group,
     );
   }
 
-  private addSkyAndLight(): void {
-    this.scene.background = drawnTexture(4, 256, (g) => {
-      const fade = g.createLinearGradient(0, 0, 0, 256);
-      SKY.forEach((colour, i) => fade.addColorStop(i / (SKY.length - 1), colour));
-      g.fillStyle = fade;
-      g.fillRect(0, 0, 4, 256);
-    });
-    this.scene.background.colorSpace = THREE.SRGBColorSpace;
-    this.scene.add(new THREE.HemisphereLight("#ffffff", GROUND_LIGHT, 0.7 * Math.PI));
-    const sun = new THREE.DirectionalLight(SUNLIGHT, 0.55 * Math.PI);
-    sun.position.set(HOME_WIDTH / 2 + 6.5, 17, HOME_DEPTH / 2 + 7.5);
-    sun.target.position.set(HOME_WIDTH / 2, 0, HOME_DEPTH / 2);
+  private addLight(): void {
+    const { sun } = this;
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     sun.shadow.bias = -0.0006;
     sun.shadow.normalBias = 0.02;
     sun.shadow.radius = 4;
-    Object.assign(sun.shadow.camera, { left: -17, right: 17, top: 13, bottom: -13, near: 1, far: 60 });
-    this.scene.add(sun, sun.target);
-    const ground = new THREE.Mesh(flatPlane(90, 90), new THREE.ShadowMaterial({ opacity: 0.16, color: "#241942" }));
-    ground.position.y = -0.125;
-    ground.receiveShadow = true;
-    this.scene.add(ground);
+    Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 18, bottom: -18, near: 1, far: 60 });
+    this.scene.add(new THREE.HemisphereLight("#ffffff", "#ffffff", SKY_LIGHT * Math.PI), sun, sun.target);
   }
 
-  // Fits the picture to the page. True when the size changed.
-  fit(): boolean {
+  // Fits the picture to the page. The whole home is small, so it gets smaller pixels.
+  private fit(isFar: boolean): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    if (width === this.width && height === this.height) return false;
-    [this.width, this.height] = [width, height];
-    this.renderer.setSize(width, height, false);
+    const pixel = Math.max(2, Math.round((height / PIXEL_ROWS) * (isFar ? 0.6 : 1)));
+    if (width === this.width && height === this.height && pixel === this.pixel) return;
+    [this.width, this.height, this.pixel] = [width, height, pixel];
+    this.renderer.setSize(Math.ceil(width / pixel), Math.ceil(height / pixel), false);
     this.view.resize(width, height);
-    return true;
   }
 
   celebrate(at: Point): void {
     this.confetti.burst(at);
   }
 
-  draw(race: Race, dt: number, area: Area, isStill: boolean): void {
+  // After a change of view, the next picture does not fly there from the old one.
+  cut(): void {
+    this.lastShot = undefined;
+  }
+
+  draw(picture: Picture, dt: number, isStill: boolean): void {
     this.now += dt;
-    const { player, claude, dog } = race;
-    this.player.pose(player.at, player.heading, dt, this.now);
-    this.claude.pose(claude.at, claude.heading, dt, this.now);
-    this.playerTrack.draw([...player.trail, player.at]);
-    const isOver = race.phase === "over";
-    this.claudeTrack.draw([...claude.trail, claude.at]);
-    this.dog.group.visible = race.showsTheDog;
-    const friend = race.winner === "claude" ? claude.at : player.at;
-    this.dog.group.position.set(dog[0], isOver && !isStill ? Math.abs(Math.sin(this.now * 5.9)) * 0.16 : 0, dog[1]);
-    this.dog.group.rotation.y = -Math.atan2(friend[1] - dog[1], friend[0] - dog[0]);
-    this.dog.wag(isStill ? 0 : this.now);
-    if (race.phase === "race" && !isStill && Math.abs(this.player.speed) > 1.2) this.dust.from(player.at, player.heading, dt);
+    const { style, shot, player, claude } = picture;
+    const isStage = shot.kind === "stage";
+    const isFar = shot.kind === "whole home";
+    this.fit(isFar);
+    this.house.visible = style !== "scan" && !isStage;
+    this.scan.group.visible = style === "scan";
+    this.stageFloor.visible = isStage;
+    (this.scene.background as THREE.Color).set(style === "scan" ? SCAN.back : BACK);
+    this.light(isStage ? STAGE : [HOME_WIDTH / 2, HOME_DEPTH / 2]);
+    this.darken(picture, dt);
+    if (style === "scan" && player) this.scan.draw(picture.hits ?? [], player.at, isStill ? 0 : this.now);
+
+    this.place(this.player, this.playerTrack, player, dt, isFar);
+    this.place(this.claude, this.claudeTrack, claude, dt, isFar);
+    this.placeDog(picture, isStage ? 1.4 : isFar ? 2.6 : 1, isStill);
+    this.marks.group.visible = picture.marks !== undefined;
+    this.marks.draw(picture.marks ?? [], isStill ? 0 : this.now);
+    const isFast = shot.kind === "follow" && this.player.speed > DUST_FROM_MPS;
+    if (player && isFast && !isStill && style !== "scan") this.dust.from(player.at, player.heading, dt);
     this.dust.step(dt);
     this.confetti.step(dt);
-    this.lookRing.draw(claude.at, race.phase === "race" ? claude.looking : undefined);
-    this.dogRing.draw(isOver ? dog : undefined, this.now);
-    this.moveCamera(race, dt, area, isStill);
+    this.lookRing.draw(claude?.at, claude?.looking);
+    this.moveCamera(picture, dt, isStill);
     this.renderer.render(this.scene, this.view.camera);
   }
 
-  private moveCamera(race: Race, dt: number, area: Area, isStill: boolean): void {
-    const { player, dog, phase } = race;
-    const isCheering = phase === "over" && race.clock < CHEER_S && !isStill;
-    const rate = phase === "over" ? 2.4 : phase === "count" ? 2.6 : 7;
-    const ease = isStill || this.now === dt ? 1 : easing(dt, rate);
-    if (phase !== "over") this.cheerSide = undefined;
-    if (isCheering) {
-      this.cheerSide ??= cheerSideOf(dog, race.winner === "claude" ? race.claude.at : player.at);
-      this.view.around(dog, this.cheerSide, race.clock, ease);
-    } else if (phase === "ready" || phase === "over") this.view.above(area, ease);
-    else this.view.chase(player.at, player.heading + player.turning * 0.09, Math.max(0, player.speed) / TOP_SPEED_MPS, ease, isStill);
+  private place(model: CarModel, track: Track, car: CarNow | undefined, dt: number, isFar: boolean): void {
+    model.group.visible = car !== undefined;
+    track.draw(car === undefined ? [] : [...car.trail, car.at], isFar ? 2.4 : 1);
+    if (car === undefined) return;
+    model.group.scale.setScalar(CAR_SIZE * (isFar ? 2 : 1));
+    model.pose(car.at, car.heading, dt, this.now);
+  }
+
+  private placeDog({ dog }: Picture, size: number, isStill: boolean): void {
+    this.dog.group.visible = dog !== undefined;
+    this.dogRing.draw(dog?.mood === "is happy" ? dog.at : undefined, this.now);
+    if (dog === undefined) return;
+    const hop = { sits: 0, walks: 0.07, "is happy": 0.16 }[dog.mood];
+    const { group } = this.dog;
+    group.position.set(dog.at[0], isStill ? 0 : Math.abs(Math.sin(this.now * (dog.mood === "walks" ? 11 : 5.9))) * hop, dog.at[1]);
+    group.rotation.y = -Math.atan2(dog.towards[1] - dog.at[1], dog.towards[0] - dog.at[0]);
+    group.scale.setScalar(DOG_SIZE * size);
+    this.dog.wag(isStill ? 0 : this.now);
+  }
+
+  private light([x, y]: Point): void {
+    this.sun.position.set(x + 6.5, 17, y + 7.5);
+    this.sun.target.position.set(x, 0, y);
+  }
+
+  private darken({ style, seen }: Picture, dt: number): void {
+    dark.darkness.value = style === "home" ? 0 : 1;
+    if (style === "home" || seen === undefined) return;
+    dark.darkColour.value.set(style === "scan" ? SCAN.back : UNSEEN);
+    // New squares light up softly. When the search begins again, the old ones go dark at once.
+    const step = Math.max(1, Math.round(255 * easing(dt, LIGHT_UP_RATE)));
+    for (let cell = 0; cell < seen.length; cell++) {
+      seenPixels[cell * 4] = seen[cell] ? Math.min(255, seenPixels[cell * 4]! + step) : 0;
+    }
+    showSeen();
+  }
+
+  private moveCamera({ shot }: Picture, dt: number, isStill: boolean): void {
+    const isNew = this.lastShot === undefined;
+    const ease = isStill || isNew ? 1 : easing(dt, shot.kind === "follow" && !shot.isFlyingIn ? 7 : 2.5);
+    if (shot.kind !== "cheer") this.cheerSide = undefined;
+    switch (shot.kind) {
+      case "stage":
+        this.view.stage(shot.area);
+        break;
+      case "follow":
+        this.view.follow(shot.at, shot.area, ease);
+        break;
+      case "whole home":
+        this.view.wholeHome(shot.area, ease);
+        break;
+      case "cheer":
+        this.cheerSide ??= cheerSideOf(shot.dog, shot.winner);
+        this.view.around(shot.dog, this.cheerSide, shot.seconds, ease);
+    }
+    this.lastShot = shot.kind;
   }
 }

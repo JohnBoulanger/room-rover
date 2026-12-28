@@ -5,7 +5,6 @@ import { clamp, easing, turnBetween } from "../motion.ts";
 import { patchTexture, shadowMaterial } from "./house.ts";
 import { flatPlane, paint, softBox } from "./meshes.ts";
 
-const SCALE = 0.55;
 const WHEEL_RADIUS = 0.125;
 const DARK = "#26314d";
 
@@ -59,7 +58,6 @@ export class CarModel {
     shadow.position.y = 0.03;
     shadow.renderOrder = 2;
     this.group.add(this.body, shadow);
-    this.group.scale.setScalar(SCALE);
   }
 
   private part(parent: THREE.Object3D, shape: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
@@ -91,7 +89,7 @@ export class CarModel {
     this.body.position.y = Math.abs(this.speed) > 0.3 ? Math.sin(now * 22) * 0.0035 : 0;
     this.dome.rotation.y += dt * 9;
     for (const { hub, wheel, steers } of this.wheels) {
-      wheel.rotation.z -= (this.speed * dt) / (WHEEL_RADIUS * SCALE);
+      wheel.rotation.z -= (this.speed * dt) / (WHEEL_RADIUS * this.group.scale.x);
       if (steers) hub.rotation.y = -this.steer;
     }
   }

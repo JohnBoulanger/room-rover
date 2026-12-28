@@ -4,14 +4,15 @@ import { isAtTheDog } from "./grid.ts";
 import type { Point } from "./home.ts";
 import { type Drive, PlayerCar } from "./player.ts";
 import type { Run } from "./run.ts";
+import { carSees } from "./shapes.ts";
 
-export type Phase = "ready" | "count" | "race" | "over";
-export type Winner = "you" | "claude";
+type Phase = "count" | "race" | "over";
+type Winner = "you" | "claude";
 
 const COUNT_S = 0.75;
 
 export class Race {
-  phase: Phase = "ready";
+  phase: Phase = "count";
   // Seconds since the phase began.
   clock = 0;
   winner: Winner | undefined;
@@ -19,6 +20,8 @@ export class Race {
   readonly claude: ClaudeCar;
   readonly run: Run;
   readonly dog: Point;
+  // From above, no wall or sofa hides the dog. So he shows only when your car has a clear line to him.
+  showsTheDog = false;
 
   constructor(run: Run) {
     this.run = run;
@@ -30,16 +33,6 @@ export class Race {
     return 3 - Math.floor(this.clock / COUNT_S);
   }
 
-  // The dog is there for the whole race, so only walls and furniture hide him. Before the start,
-  // the home is seen from above, and that view must not give him away.
-  get showsTheDog(): boolean {
-    return this.phase === "race" || this.phase === "over";
-  }
-
-  start(): void {
-    this.enter("count");
-  }
-
   step(dt: number, drive: Drive): void {
     this.clock += dt;
     if (this.phase === "count" && this.count <= 0) this.enter("race");
@@ -47,12 +40,14 @@ export class Race {
     this.player.step(dt, drive);
     this.claude.step(dt);
     this.player.keepOff(this.claude.at);
+    this.showsTheDog ||= carSees(this.player.at, this.dog);
     if (isAtTheDog(this.player.at, this.dog)) this.finish("you");
     else if (this.claude.hasFound && isAtTheDog(this.claude.at, this.dog)) this.finish("claude");
   }
 
   private finish(winner: Winner): void {
     this.winner = winner;
+    this.showsTheDog = true;
     this.enter("over");
   }
 

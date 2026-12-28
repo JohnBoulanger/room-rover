@@ -181,7 +181,7 @@ export class DogModel {
   private readonly tail: THREE.Mesh;
 
   constructor() {
-    const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+    const fur = paint("#ffffff", 0.8, true);
     this.part(surfaceOf(dog, coat, [-0.22, -0.015, -0.15], [0.22, 0.52, 0.15]), fur, [0, 0, 0]).receiveShadow = true;
     this.tail = this.part(surfaceOf(tail, tailCoat, [-0.19, -0.04, -0.05], [0.04, 0.2, 0.05]), fur, [-0.165, 0.055, 0]);
     const ball = new THREE.SphereGeometry(1, 20, 16);

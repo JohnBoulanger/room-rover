@@ -1,24 +1,26 @@
 """Records the real Claude searches that the race demo plays again (decision 0047). It costs money.
 
-It makes one search for each usual hiding spot of `demo/src/home.json` and for a number of other
-places, and writes one file for each search to `demo/src/runs/`. A place that has a file is
-skipped, so a stopped run goes on where it stopped. A search that finds nothing is kept as it
-is: the demo shows it. The script stops before a search when the measured cost plus the bound of
-one search is above `--max-cost`. `uv run poe record-demo` runs it.
+It makes one search for each hiding spot of `demo/src/home.json` and writes one file for each search
+to `demo/src/runs/`. A spot is skipped when its file holds a search of the same model in the same
+home, so a stopped run goes on where it stopped. A search that finds nothing is kept as it is: the
+demo shows it. The script stops before a search when the measured cost plus the bound of one search
+is above `--max-cost`. `uv run poe record-demo` runs it.
+
+With `--stand-in`, a simple program searches in the place of Claude, and it costs nothing.
 """
 
 import argparse
 import json
 import sys
 from collections.abc import Sequence
-from itertools import islice
 from pathlib import Path
 
 from car_agent import bedrock_model
 from car_evals import price_of
-from car_evals.cost import TOKENS_PER_PRICE_UNIT
-from car_evals.demo_home import HidingPlace, anywhere, read_demo_home
+from car_evals.cost import TOKENS_PER_PRICE_UNIT, Price
+from car_evals.demo_home import read_demo_home
 from car_evals.demo_run import DEMO_TOTAL_TOKENS, DemoRun, record_search
+from car_evals.demo_stand_in import STAND_IN_ID, StandInModel
 from car_evals.show import message_lines
 from strands.models import Model
 from strands.types.content import Message
@@ -27,16 +29,15 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 HOME_FILE = REPO_ROOT / "demo" / "src" / "home.json"
 RUNS_FOLDER = REPO_ROOT / "demo" / "src" / "runs"
 MODEL_ID = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
-ANYWHERE_PLACES = 30
-ANYWHERE_SEED = 1
 DEFAULT_MAX_COST_USD = 8.0
+FREE = Price(input_usd=0.0, output_usd=0.0, cache_read_usd=0.0)
 
 
 def parse(arguments: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Record the Claude searches of the race demo.")
     parser.add_argument("--model", default=MODEL_ID)
-    parser.add_argument("--anywhere", type=int, default=ANYWHERE_PLACES)
-    parser.add_argument("--only", nargs="*", help="ids of the hiding places to record")
+    parser.add_argument("--stand-in", action="store_true", help="call no model")
+    parser.add_argument("--only", nargs="*", help="ids of the hiding spots to record")
     parser.add_argument("--max-cost", type=float, default=DEFAULT_MAX_COST_USD, help="US$")
     parser.add_argument("--show", action="store_true", help="print each message of the search")
     parser.add_argument("--home", type=Path, default=HOME_FILE)
@@ -54,32 +55,38 @@ def write_run(folder: Path, run: DemoRun) -> None:
     (folder / f"{run['id']}.json").write_text(text + "\n", encoding="utf-8", newline="\n")
 
 
+def has_run(file: Path, model_id: str, home: str) -> bool:
+    if not file.exists():
+        return False
+    run: DemoRun = json.loads(file.read_text(encoding="utf-8"))
+    return (run["model"], run["home"]) == (model_id, home)
+
+
 def main(arguments: Sequence[str] | None = None, model: Model | None = None) -> float:
     options = parse(arguments)
     home = read_demo_home(options.home)
-    places: list[HidingPlace] = [
-        *home.usual_spots,
-        *islice(anywhere(home, ANYWHERE_SEED), options.anywhere),
-    ]
+    model_id = STAND_IN_ID if options.stand_in else options.model
     wanted = [
-        place
-        for place in places
-        if (options.only is None or place.id in options.only)
-        and not (options.out / f"{place.id}.json").exists()
+        spot
+        for spot in home.hiding_spots
+        if (options.only is None or spot.id in options.only)
+        and not has_run(options.out / f"{spot.id}.json", model_id, home.fingerprint)
     ]
-    price = price_of(options.model)
+    price = FREE if options.stand_in else price_of(model_id)
     bound = DEMO_TOTAL_TOKENS * price.output_usd / TOKENS_PER_PRICE_UNIT
-    searcher = bedrock_model(options.model) if model is None else model
+    if options.stand_in:
+        model = StandInModel()
+    searcher = bedrock_model(model_id) if model is None else model
     spent = 0.0
-    for place in wanted:
+    for spot in wanted:
         if spent + bound > options.max_cost:
             sys.stdout.write(
-                f"Stopped before {place.id}: US${spent:.4f} spent plus the bound of one search "
+                f"Stopped before {spot.id}: US${spent:.4f} spent plus the bound of one search "
                 f"US${bound:.2f} is above --max-cost US${options.max_cost:.2f}.\n"
             )
             break
         on_message = show_message if options.show else None
-        run = record_search(home, place, searcher, options.model, price, on_message=on_message)
+        run = record_search(home, spot, searcher, model_id, price, on_message=on_message)
         spent += run["cost_usd"]
         write_run(options.out, run)
         sys.stdout.write(

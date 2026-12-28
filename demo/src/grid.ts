@@ -6,7 +6,7 @@ export const CELL = 0.25;
 export const COLUMNS = HOME_WIDTH / CELL;
 export const ROWS = HOME_DEPTH / CELL;
 export const CELLS = COLUMNS * ROWS;
-export const SIGHT_M = 1.6;
+const SIGHT_M = 1.6;
 
 const WALL_HALF = 0.13;
 const CAR_TO_WALL = 0.22;
@@ -26,20 +26,15 @@ export function cellAt([x, y]: Point): number | undefined {
 const near = ([x, y]: Point, [left, top, right, bottom]: Box, margin: number): boolean =>
   x > left - margin && x < right + margin && y > top - margin && y < bottom + margin;
 
-const isWall: boolean[] = [];
-const isBlocked: boolean[] = [];
-export const isFloor: boolean[] = [];
-for (let cell = 0; cell < CELLS; cell++) {
-  const point = centreOf(cell);
-  const floor = roomAt(point) !== undefined;
-  isFloor.push(floor);
-  isWall.push(!floor || WALLS.some((wall) => near(point, wall, WALL_HALF)));
-  isBlocked.push(
-    !floor ||
-      WALLS.some((wall) => near(point, wall, CAR_TO_WALL)) ||
-      FURNITURE.some((thing) => near(point, footprint(thing), CAR_TO_FURNITURE)),
-  );
-}
+const ALL_CENTRES = Array.from({ length: CELLS }, (_, cell) => centreOf(cell));
+export const isFloor: readonly boolean[] = ALL_CENTRES.map((point) => roomAt(point) !== undefined);
+const isWall: readonly boolean[] = ALL_CENTRES.map((point, cell) => !isFloor[cell] || WALLS.some((wall) => near(point, wall, WALL_HALF)));
+const isBlocked: readonly boolean[] = ALL_CENTRES.map(
+  (point, cell) =>
+    !isFloor[cell] ||
+    WALLS.some((wall) => near(point, wall, CAR_TO_WALL)) ||
+    FURNITURE.some((thing) => near(point, footprint(thing), CAR_TO_FURNITURE)),
+);
 
 export function isFree(point: Point): boolean {
   const cell = cellAt(point);
@@ -58,6 +53,32 @@ export function hasClearLine(from: Point, to: Point): boolean {
     if (isInWall([from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part])) return false;
   }
   return true;
+}
+
+// Like hasClearLine, but for the car itself: furniture is in the way too.
+export function hasFreeWay(from: Point, to: Point): boolean {
+  const steps = Math.ceil(distance(from, to) / RAY_STEP);
+  for (let step = 1; step <= steps; step++) {
+    const part = step / steps;
+    if (!isFree([from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part])) return false;
+  }
+  return true;
+}
+
+// The free square nearest to a place. A square behind a wall counts as farther.
+export function nearestFree(place: Point): Point | undefined {
+  if (isFree(place)) return place;
+  let best: Point | undefined;
+  let least = 2.5;
+  for (let cell = 0; cell < CELLS; cell++) {
+    if (isBlocked[cell] !== false) continue;
+    const point = centreOf(cell);
+    let gap = distance(point, place);
+    if (gap >= least) continue;
+    if (!hasClearLine(place, point)) gap += 1;
+    if (gap < least) [best, least] = [point, gap];
+  }
+  return best;
 }
 
 // Both cars win in the same way: near the dog, with no wall between.

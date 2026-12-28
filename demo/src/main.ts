@@ -1,76 +1,104 @@
-import "@fontsource/lilita-one/latin.css";
-import "@fontsource-variable/figtree/wght.css";
+// Starts the page and runs one view at a time. The part of the address after # names the view, so
+// each view has its own link and the back button works.
+import "@fontsource/jersey-10/latin-400.css";
 import "./style.css";
 import { Controls } from "./controls.ts";
-import { Hud } from "./hud.ts";
-import { Race } from "./race.ts";
-import { type Hides, pickRun, runOf } from "./runs.ts";
-import { CHEER_S, World } from "./scene/world.ts";
+import { HIDING_SPOTS, type Spot } from "./home.ts";
+import { byId, dressPage } from "./page.ts";
+import { isStandIn, type Run } from "./run.ts";
+import { another, pickRun, runOf } from "./runs.ts";
+import { World } from "./scene/world.ts";
+import { Tour } from "./tour.ts";
+import { homeView } from "./views/home.ts";
+import { RaceView } from "./views/race.ts";
+import { RobotView } from "./views/robot.ts";
+import { ThinkView } from "./views/think.ts";
+import { TourView } from "./views/tour.ts";
+import type { View } from "./views/view.ts";
 
 const LONGEST_STEP_S = 0.05;
-// A page that does not move needs few new pictures.
-const REST_AFTER_S = { ready: 2, over: 14 };
-const REST_FRAMES = 40;
+const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-const game = document.getElementById("game")!;
-const isStill = window.matchMedia("(prefers-reduced-motion: reduce)");
-
-// ?dog=sofa plays one chosen run, to show it to somebody or to test it.
+// ?dog=sofa plays one chosen search, to show it to somebody or to test it.
 const chosen = new URLSearchParams(location.search).get("dog");
+const nextRun = async (): Promise<Run> => (chosen === null ? undefined : await runOf(chosen)) ?? (await pickRun());
 
-async function main(world: World): Promise<void> {
-  let hides: Hides = chosen?.startsWith("anywhere") ? "anywhere" : "usual";
-  let race = new Race((chosen === null ? undefined : await runOf(chosen)) ?? (await pickRun(hides)));
-  let isLoading = false;
-  let hasCheered = false;
+let view: View = homeView();
+// The last race, so that "Watch Claude think" shows how Claude did in it.
+let lastRun: Run | undefined;
+let lastSpot: Spot | undefined;
+let tour: Tour | undefined;
+let asked = 0;
 
-  const deal = async () => {
-    race = new Race(await pickRun(hides));
-    hasCheered = false;
-  };
-  const start = async () => {
-    if (isLoading) return;
-    isLoading = true;
-    if (race.phase === "over") await deal();
-    isLoading = false;
-    controls.letGo();
-    race.start();
-    game.focus({ preventScroll: true });
-  };
-  const choose = async (next: Hides) => {
-    hides = next;
-    hud.showHides(hides);
-    if (race.phase === "ready") await deal();
-  };
-  const controls = new Controls(game, () => race.phase === "count" || race.phase === "race");
-  const hud = new Hud(() => void start(), (next) => void choose(next));
-  hud.showHides(hides);
+async function open(world: World, controls: Controls): Promise<void> {
+  const mine = ++asked;
+  const next = await viewFor(location.hash.slice(1), () => void open(world, controls));
+  // The visitor can ask for another view while a search loads.
+  if (mine !== asked) return;
+  view = next;
+  hasParty = false;
+  controls.letGo();
+  world.cut();
+  byId("game").focus({ preventScroll: true });
+}
 
+async function viewFor(name: string, again: () => void): Promise<View> {
+  const isStill = stillness.matches;
+  switch (name) {
+    case "race":
+      lastRun = await nextRun();
+      byId("stand-in").classList.toggle("is-gone", !isStandIn(lastRun));
+      byId("again").onclick = again;
+      return new RaceView(lastRun, isStill);
+    case "think":
+      lastRun ??= await nextRun();
+      return new ThinkView(lastRun, isStill, () => {
+        lastRun = undefined;
+        again();
+      });
+    case "tour":
+      // Coming back from another view goes on in the same room.
+      tour ??= new Tour();
+      return new TourView(tour);
+    case "robot":
+      lastSpot = another(HIDING_SPOTS, lastSpot);
+      byId("robot-again").onclick = again;
+      return new RobotView(HIDING_SPOTS.find(({ id }) => id === chosen) ?? lastSpot);
+    default:
+      return homeView();
+  }
+}
+
+let hasParty = false;
+
+function run(world: World, controls: Controls): void {
   let last = performance.now();
-  let frame = 0;
   const loop = (now: number) => {
     requestAnimationFrame(loop);
     const dt = Math.min(LONGEST_STEP_S, Math.max(0, (now - last) / 1000));
     last = now;
-    if (import.meta.env.DEV) Object.assign(window, { race });
-    const hasNewSize = world.fit();
-    const isResting = (race.phase === "ready" || race.phase === "over") && race.clock > REST_AFTER_S[race.phase];
-    race.step(dt, controls.drive);
-    if (isResting && !hasNewSize && frame++ % REST_FRAMES !== 0) return;
-    if (race.phase === "over" && !hasCheered) {
-      hasCheered = true;
-      if (!isStill.matches) world.celebrate(race.dog);
+    view.step(dt, controls.drive());
+    view.write(world.view);
+    const party = hasParty ? undefined : view.party?.();
+    if (party !== undefined) {
+      hasParty = true;
+      controls.letGo();
+      if (!stillness.matches) world.celebrate(party.at);
     }
-    const showsCard = race.phase === "over" && (isStill.matches || race.clock > CHEER_S);
-    hud.draw(race, dt, showsCard, world.view, world.height);
-    world.draw(race, dt, hud.area(world.width, world.height), isStill.matches);
+    world.draw(view.picture(), dt, stillness.matches);
+    if (import.meta.env.DEV) Object.assign(window, { view, world });
   };
   requestAnimationFrame(loop);
 }
 
 try {
-  await main(new World(document.getElementById("scene") as HTMLCanvasElement));
+  dressPage();
+  const world = new World(byId<HTMLCanvasElement>("scene"));
+  const controls = new Controls(byId("game"), byId("stick"), () => view.isDriving());
+  window.addEventListener("hashchange", () => void open(world, controls));
+  await open(world, controls);
+  run(world, controls);
 } catch (error) {
-  document.getElementById("no-3d")!.hidden = false;
+  byId("no-3d").hidden = false;
   throw error;
 }

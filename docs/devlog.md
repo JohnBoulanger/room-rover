@@ -2,6 +2,19 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-28 A race against Claude that runs in the browser
+
+- Why: the real car is not planned for now, and a visitor should be able to try the project. Decision 0047 has the design.
+- New: `demo/`, a race through a house of 11 rooms for a dog at one of 16 hiding spots, and three more views of the same house: a tour with the results, the search step by step, and the view of the laser scanner.
+- New: `scripts/record_demo_runs.py` records one search for each hiding spot with the `explore` agent, and `--stand-in` lets a simple program search with the same tools for free.
+- State: the 16 searches in `demo/src/runs/` are from the simple program, and the page says so. It found the dog 14 times and gave up 2 times. The searches of Claude are not recorded for this home.
+- First trial, in an older and smaller version of the home: 6 searches with Claude Haiku 4.5 cost US$0.256 together. One of them ended after it saw the dog and before the second look, at the 400,000 token limit of the evals, so the demo has a higher limit. Three more searches were cut off, and their cost was not measured. All of them are deleted, because the home changed.
+- Failure: the first rules were not fair. Claude saw the dog from anywhere in his room, and furniture hid nothing from it. In `DemoWorld`, furniture now hides the dog from both cars.
+- Failure: the first hiding spots were too easy. The new ones show from 34% of the free floor of their room on average, and from 52% at most.
+- Tests: 152 in `demo/tests/`. They win a race to each spot with a scripted driver, and they check that the numbers of the tour are in `README.md` or in this log.
+
+![Four views of the demo: the home page with the dog between two cars, a race seen from above, a search step by step on the map, and the view of the laser scanner](images/race-demo.png)
+
 ## 2026-12-13 Claude with the measured detector: fewer false finds than the program
 
 - Run: `--row 4 --seed 1 --detector owlv2` on the first 20 training houses, 19 rows, one trial each, Claude Haiku 4.5 on Amazon Bedrock in the loop design. Cost: US$2.5396, against an estimate of US$2 to 4.

@@ -75,7 +75,11 @@ give_up.
 
 The search ends only when you call report_found or give_up."""
 
-AUDIENCE_PROMPT = """
+DEMO_PROMPT = """
+
+In this home, furniture hides the object: a look does not show the object when a sofa, a bed, or \
+another large thing is between it and the car. From within about 1.5 m, only a wall hides it. So \
+think about where in each room the object can hide, and look from more than one place.
 
 People who do not know this car watch the search and read your words. So:
 - Before each drive, and when you see the object, write one sentence of at most 20 words: what \

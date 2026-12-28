@@ -1,22 +1,19 @@
-// The recorded runs. Each one is its own small file, and the page loads only the one it plays.
+// The recorded searches. Each one is its own small file, and the page loads only the one it plays.
 import type { Run } from "./run.ts";
 
-export type Hides = "usual" | "anywhere";
-
 const files = import.meta.glob<Run>("./runs/*.json", { import: "default" });
-const names = Object.keys(files);
-const isAnywhere = (name: string): boolean => name.includes("/anywhere-");
-let last = "";
 
-export const hasRunsFor = (hides: Hides): boolean => names.some((name) => isAnywhere(name) === (hides === "anywhere"));
+// One of the choices by chance, and never the last one again.
+export function another<T>(choices: readonly T[], last: T | undefined, chance = Math.random()): T {
+  const others = choices.length > 1 ? choices.filter((choice) => choice !== last) : choices;
+  return others[Math.floor(chance * others.length)]!;
+}
 
-// A random run, and never the same hiding place two times in a row.
-export async function pickRun(hides: Hides): Promise<Run> {
-  const choices = names.filter((name) => isAnywhere(name) === (hides === "anywhere") && name !== last);
-  last = choices[Math.floor(Math.random() * choices.length)]!;
+let last: string | undefined;
+
+export async function pickRun(): Promise<Run> {
+  last = another(Object.keys(files), last);
   return files[last]!();
 }
 
-export async function runOf(id: string): Promise<Run | undefined> {
-  return files[`./runs/${id}.json`]?.();
-}
+export const runOf = async (id: string): Promise<Run | undefined> => files[`./runs/${id}.json`]?.();

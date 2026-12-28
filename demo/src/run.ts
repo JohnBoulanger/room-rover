@@ -5,11 +5,13 @@
 import { distance, footprint, FURNITURE, type Box, type Point, WALLS } from "./home.ts";
 
 export type Call = { tool: string; input: Record<string, unknown> };
-export type Step = { trail_index: number; say: string; calls: Call[] };
+// got: what the model read just before this step, the first message or the results of its tools.
+export type Step = { trail_index: number; got: string; say: string; calls: Call[] };
 export type Run = {
   id: string;
   label: string;
   model: string;
+  home: string;
   dog: Point;
   outcome: string;
   // Where the car stood when Claude reported the dog. The trail after it is the drive to the dog.
@@ -21,6 +23,9 @@ export type Run = {
   steps: Step[];
   scans: { trail_index: number; cells: number[] }[];
 };
+
+// Until Claude has searched this home, a simple program drives its car, and the page says so.
+export const isStandIn = (run: Run): boolean => !run.model.includes("claude");
 
 export type Act =
   | { kind: "say"; text: string }

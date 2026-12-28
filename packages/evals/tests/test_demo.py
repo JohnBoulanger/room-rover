@@ -1,19 +1,30 @@
 import json
-from itertools import islice
 from pathlib import Path
 
 import pytest
 from car_agent import HomeNotes, ScriptedModel, ToolCall, Turn, explore
 from car_core import Point2D
 from car_evals import price_of
-from car_evals.demo_home import DemoHome, HidingPlace, anywhere, mirrored, read_demo_home, with_dog
+from car_evals.cost import Price
+from car_evals.demo_home import (
+    DemoHome,
+    DemoWorld,
+    HidingPlace,
+    mirrored,
+    read_demo_home,
+    with_dog,
+)
 from car_evals.demo_run import AT_THE_DOG_M, DemoRun, record_search
+from car_evals.demo_stand_in import STAND_IN_ID, StandInModel
+from car_evals.dog import DOG_KIND
 from car_sim import MappingWorld, grid_of, has_clear_line
 
-HOME_FILE = Path(__file__).resolve().parents[3] / "demo" / "src" / "home.json"
+DEMO_SOURCE = Path(__file__).resolve().parents[3] / "demo" / "src"
+HOME_FILE = DEMO_SOURCE / "home.json"
+RUN_FILES = sorted((DEMO_SOURCE / "runs").glob("*.json"))
 MODEL_ID = "global.anthropic.claude-haiku-4-5-20251001-v1:0"
-PLACES = 30
-AUDIENCE_LINE = "People who do not know this car watch the search"
+FREE = Price(0.0, 0.0, 0.0)
+VISITOR_LINE = "People who do not know this car watch the search"
 LOOK = ToolCall("look_around", {})
 
 
@@ -22,30 +33,20 @@ def home() -> DemoHome:
     return read_demo_home(HOME_FILE)
 
 
-@pytest.fixture(scope="module")
-def places(home: DemoHome) -> list[HidingPlace]:
-    return [*home.usual_spots, *islice(anywhere(home, 1), PLACES)]
-
-
 def record(home: DemoHome, place: HidingPlace, script: list[Turn]) -> DemoRun:
     return record_search(home, place, ScriptedModel(script), MODEL_ID, price_of(MODEL_ID))
 
 
 def spot(home: DemoHome, spot_id: str) -> HidingPlace:
-    return next(place for place in home.usual_spots if place.id == spot_id)
+    return next(place for place in home.hiding_spots if place.id == spot_id)
 
 
-def test_each_place_is_on_the_floor_and_hidden_from_both_starts(
-    home: DemoHome, places: list[HidingPlace]
-) -> None:
+def test_each_spot_can_be_reached_and_is_out_of_sight_of_the_start(home: DemoHome) -> None:
     grid = grid_of(home.house)
-    assert len({place.id for place in places}) == len(home.usual_spots) + PLACES
-    for place in places:
+    for place in home.hiding_spots:
         assert home.house.room_at(place.position) is not None
         assert grid.path(home.claude_start, place.position), place.id
-    for place in places[len(home.usual_spots) :]:
-        for start in (home.claude_start, home.player_start):
-            assert not has_clear_line(home.house, start, place.position), place.id
+        assert dogs_in_view(home, place, home.claude_start) == [], place.id
 
 
 def test_a_place_outside_the_home_is_refused(home: DemoHome) -> None:
@@ -115,19 +116,57 @@ def test_a_find_ends_with_the_car_at_the_dog(home: DemoHome) -> None:
     assert all("harness" not in step["say"] for step in run["steps"])
 
 
-def test_only_the_demo_asks_for_words_for_visitors(home: DemoHome) -> None:
+def dogs_in_view(home: DemoHome, place: HidingPlace, car: Point2D) -> list[str]:
+    seen = DemoWorld(with_dog(home, place), car).look_around()
+    return [thing.kind for thing in seen if thing.kind == DOG_KIND]
+
+
+def test_furniture_hides_the_dog_until_the_car_is_near(home: DemoHome) -> None:
+    sofa = spot(home, "sofa")
+    across_the_room = Point2D(6.0, 1.5)
+    beside_the_sofa = Point2D(0.6, 3.9)
+
+    assert has_clear_line(home.house, across_the_room, sofa.position)
+    assert dogs_in_view(home, sofa, across_the_room) == []
+    assert dogs_in_view(home, sofa, beside_the_sofa) == [DOG_KIND]
+
+
+def test_each_step_keeps_the_text_that_the_model_read(home: DemoHome) -> None:
+    run = record(home, spot(home, "desk"), [[LOOK], [ToolCall("give_up", {"reason": "test"})]])
+    first, second = run["steps"]
+    assert first["got"].startswith("Find: Dog")
+    assert second["got"].startswith("The car sees")
+
+
+def test_the_stand_in_finds_a_dog_with_the_real_tools(home: DemoHome) -> None:
+    run = record_search(home, spot(home, "desk"), StandInModel(), STAND_IN_ID, FREE)
+
+    assert run["outcome"] == "found"
+    assert run["cost_usd"] == 0
+    assert "simple program" in run["steps"][0]["say"]
+
+
+@pytest.mark.parametrize("file", RUN_FILES, ids=lambda file: file.stem)
+def test_each_run_of_the_app_is_of_the_home_as_it_is_now(home: DemoHome, file: Path) -> None:
+    run: DemoRun = json.loads(file.read_text(encoding="utf-8"))
+
+    assert run["home"] == home.fingerprint, "record the runs again: uv run poe record-demo"
+    assert run["model"] in {STAND_IN_ID, MODEL_ID}
+
+
+def test_only_the_demo_tells_of_visitors_and_hidden_things(home: DemoHome) -> None:
     prompts: list[str] = []
-    for audience in (True, False):
+    for demo in (True, False):
         model = ScriptedModel([[ToolCall("give_up", {"reason": "test"})]])
         explore(
             MappingWorld(home.house, home.claude_start),
             "Dog",
             model,
             notes=HomeNotes(),
-            audience=audience,
+            demo=demo,
         )
         prompts.append(str(model.requests[0]))
-    assert [AUDIENCE_LINE in prompt for prompt in prompts] == [True, False]
+    assert [VISITOR_LINE in prompt for prompt in prompts] == [True, False]
 
 
 def test_a_model_error_makes_no_record(home: DemoHome) -> None:
