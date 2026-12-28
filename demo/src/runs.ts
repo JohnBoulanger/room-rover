@@ -8,6 +8,8 @@ const names = Object.keys(files);
 const isAnywhere = (name: string): boolean => name.includes("/anywhere-");
 let last = "";
 
+export const hasRunsFor = (hides: Hides): boolean => names.some((name) => isAnywhere(name) === (hides === "anywhere"));
+
 // A random run, and never the same hiding place two times in a row.
 export async function pickRun(hides: Hides): Promise<Run> {
   const choices = names.filter((name) => isAnywhere(name) === (hides === "anywhere") && name !== last);

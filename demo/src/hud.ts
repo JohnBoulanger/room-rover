@@ -4,7 +4,7 @@ import { drawChart } from "./chart.ts";
 import { isAtTheDog, lengthOf, shortestWay } from "./grid.ts";
 import { distance, PLAYER_START, roomAt } from "./home.ts";
 import type { Race } from "./race.ts";
-import type { Hides } from "./runs.ts";
+import { type Hides, hasRunsFor } from "./runs.ts";
 import { type Area, type ViewCamera } from "./scene/camera.ts";
 
 export const WIDE_PX = 760;
@@ -43,6 +43,7 @@ export class Hud {
         button.type = "button";
         button.textContent = HIDE_NAMES[hides];
         button.dataset["hides"] = hides;
+        button.disabled = !hasRunsFor(hides);
         button.addEventListener("click", () => onHides(hides));
         group.append(button);
       }

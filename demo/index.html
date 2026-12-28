@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Beat Claude to the dog</title>
+    <meta name="claude:search" content="A 3D racing game in a bright, painted toy home. You drive a small red rover with the arrow keys or your finger and race a yellow rover to find a hidden dog. The yellow one plays back a real recorded search by an AI, with its messages and a map." />
     <meta name="description" content="A race through a 3D home. You drive one rover, and Claude drives the other in a real recorded search." />
     <meta name="theme-color" content="#a5dffc" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect x='3' y='17' width='34' height='13' rx='5' fill='%23ff4b33'/%3E%3Crect x='10' y='9' width='17' height='11' rx='4' fill='%23fff'/%3E%3Ccircle cx='11' cy='31' r='5.5' fill='%2326314d'/%3E%3Ccircle cx='29' cy='31' r='5.5' fill='%2326314d'/%3E%3C/svg%3E" />
@@ -68,8 +69,8 @@
           <span class="player-car"><b id="player-driven"></b></span>
           <span class="claude-car"><b id="claude-driven"></b></span>
         </p>
-        <p class="keys" id="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> to drive, or hold and drag</p>
-        <p class="touch" id="touch">Hold to drive, slide to steer</p>
+        <p class="keys" data-show="ready count race" id="keys"><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> to drive, or hold and drag</p>
+        <p class="touch" data-show="ready count race" id="touch">Hold to drive, slide to steer</p>
         <p class="note">Claude's route and words are from a real recorded search. <a href="https://github.com/JohnBoulanger/room-rover">See the code</a></p>
       </footer>
       <p id="no-3d" hidden>This race needs WebGL, the 3D drawing of the browser, and it is off here.</p>

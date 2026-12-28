@@ -60,10 +60,11 @@ export function actsOf(run: Run): Act[] {
 
 const MOST_LETTERS = 170;
 
-// The words of Claude with the marks for bold text taken out, and with a long message cut after a
+// The words of Claude with the marks for bold text taken out, with Area_3 as
+// "Area 3", and with a long message cut after a
 // whole sentence. No word is changed.
 export function spoken(say: string): string {
-  const plain = say.replace(/\*\*|`|^#+ /gm, "").replace(/\s+/g, " ").trim();
+  const plain = say.replace(/\*\*|`|^#+ /gm, "").replace(/(\w)_(\d)/g, "$1 $2").replace(/\s+/g, " ").trim();
   if (plain.length <= MOST_LETTERS) return plain;
   let kept = "";
   for (const sentence of plain.match(/[^.!?]+[.!?]+["')]*\s*|[^.!?]+$/g) ?? [plain]) {

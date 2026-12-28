@@ -17,6 +17,7 @@ const CORNERS = [0, HOME_WIDTH].flatMap((x) =>
 const CHASE_BACK_M = 2.5;
 const CHASE_UP_M = 1.85;
 const CHASE_AHEAD_M = 2;
+const PHONE_SHIFT = 0.1;
 const CHEER_TURN_RADPS = 0.16;
 const LONGEST_FLIGHT_M = 5;
 
@@ -88,7 +89,8 @@ export class ViewCamera {
       to: new THREE.Vector3(at[0] + cos * CHASE_AHEAD_M, 0.3, at[1] + sin * CHASE_AHEAD_M),
       fov: 56 + (isStill ? 0 : speedPart * 7),
       shiftX: 0,
-      shiftY: 0,
+      // On a phone the numbers at the bottom would cover the car.
+      shiftY: this.width < this.height ? -this.height * PHONE_SHIFT : 0,
     }, ease);
   }
 

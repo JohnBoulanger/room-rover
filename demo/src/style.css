@@ -51,6 +51,7 @@ button { border: 0; cursor: pointer; font: 700 16px "Figtree Variable", sans-ser
 button:hover { filter: brightness(1.15); }
 button:active { transform: translateY(3px); }
 button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.hides button:disabled { opacity: 0.5; cursor: default; filter: none; }
 .go {
   min-height: 58px;
   padding: 0 30px;
