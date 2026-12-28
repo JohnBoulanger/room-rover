@@ -1,6 +1,7 @@
 import { renderChat } from "./chat.ts";
 import { type Frame, frameAt } from "./frame.ts";
 import { renderMap } from "./map.ts";
+import { frameTimes, lookSpans, type Pace, speedAt } from "./pace.ts";
 import { parse, type Replay, ReplayError, type Trial } from "./replay.ts";
 import { buildTimeline, type Timeline } from "./timeline.ts";
 import { parseViews, shotAt, type TrialViews, type Views, viewsOfTrial } from "./views.ts";
@@ -19,6 +20,7 @@ interface Shown {
 interface RecordHandle {
   readonly ready: Promise<void>;
   duration(): number;
+  pace(pace: Pace, fps: number, end: number): { times: number[]; speeds: number[] };
   renderAt(seconds: number): Promise<void>;
 }
 
@@ -419,6 +421,13 @@ if (new URLSearchParams(location.search).has("record")) {
   window.replay = {
     ready: loading,
     duration: () => state.shown?.timeline.duration ?? 0,
+    pace: (pace, fps, end) => {
+      const shown = state.shown;
+      if (shown === null) throw new ReplayError("No replay is open.");
+      const spans = lookSpans(shown.trial, shown.timeline);
+      const times = frameTimes(spans, pace, fps, end);
+      return { times, speeds: times.map((time) => speedAt(spans, pace, time)) };
+    },
     renderAt: async (seconds) => {
       seek(seconds);
       await Promise.all([imageReady(page.chaseView), imageReady(page.carView)]);

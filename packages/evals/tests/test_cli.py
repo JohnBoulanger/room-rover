@@ -12,7 +12,7 @@ from strands.models import Model
 SAMPLE_FILE = Path(__file__).parents[2] / "sim" / "tests" / "data" / "procthor_sample.jsonl"
 FURNITURE_LINE = (
     "Condition: furniture. In it, the known map has the rooms, the doors, and the furniture. "
-    "Failures: off. Find again: off. Memory: off."
+    "Failures: off. Find again: off. Memory: off. Detector: the 1.5 m sight rule."
 )
 BASELINE_NAMES = ["random room order", "nearest room first", "perfect searcher"]
 
@@ -89,7 +89,7 @@ def test_the_condition_option_rooms_names_the_condition_first_and_writes_it(
 
     assert rooms_lines[0] == (
         "Condition: rooms. In it, the known map has the rooms and the doors, and no furniture. "
-        "Failures: off. Find again: off. Memory: off."
+        "Failures: off. Find again: off. Memory: off. Detector: the 1.5 m sight rule."
     )
     assert furniture_lines[0] == FURNITURE_LINE
     assert rooms_lines[5] == furniture_lines[5]
@@ -439,7 +439,7 @@ def test_the_faults_option_names_the_failures_first_and_counts_them_after_the_ta
     assert lines[0] == (
         "Condition: furniture. In it, the known map has the rooms, the doors, and the furniture. "
         "Failures: on (blocked drive 0.1, timeout 0.1, miss 0.2, phantom 0.05). Find again: off. "
-        "Memory: off."
+        "Memory: off. Detector: the 1.5 m sight rule."
     )
     assert lines[-1] == (
         "Failures met (blocked drives, timeouts, misses, phantoms): "
@@ -473,7 +473,9 @@ def test_the_find_again_option_names_itself_first_and_counts_the_skipped_tasks(
 
     lines = capsys.readouterr().out.splitlines()
     result = json.loads(out.read_text(encoding="utf-8"))
-    assert lines[0].endswith("Failures: off. Find again: on. Memory: off.")
+    assert lines[0].endswith(
+        "Failures: off. Find again: on. Memory: off. Detector: the 1.5 m sight rule."
+    )
     assert lines[1] == FIND_AGAIN_LINE
     assert lines[2] == "8 tasks in 3 houses, 1 trials for each task"
     assert {trial["kind"] for trial in result["trials"]} == {"find_again"}
@@ -494,8 +496,8 @@ def test_the_memory_option_gives_the_sightings_to_the_model_agent_and_not_to_the
 
     result = json.loads(out.read_text(encoding="utf-8"))
     sightings = {trial["searcher"]: trial["sightings"] for trial in result["trials"]}
-    assert with_memory[0].endswith("Find again: on. Memory: on.")
-    assert without[0].endswith("Find again: on. Memory: off.")
+    assert with_memory[0].endswith("Find again: on. Memory: on. Detector: the 1.5 m sight rule.")
+    assert without[0].endswith("Find again: on. Memory: off. Detector: the 1.5 m sight rule.")
     assert [line[:20].strip() for line in with_memory[5:9]] == [*BASELINE_NAMES, "model agent"]
     assert with_memory[5:8] == without[5:8]
     assert [sightings[name] for name in BASELINE_NAMES] == [[], [], []]

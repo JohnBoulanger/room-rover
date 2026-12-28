@@ -1,6 +1,12 @@
 from car_agent.explore import ROOM_KINDS, HomeNotes, explore
 from car_agent.names import PlaceNames
-from car_agent.prompt import EXPLORE_PROMPT, RATING_PROMPT, SYSTEM_PROMPT
+from car_agent.prompt import (
+    DETECTOR_SIGHT,
+    EXPLORE_PROMPT,
+    RATING_PROMPT,
+    SYSTEM_PROMPT,
+    with_detector,
+)
 from car_agent.rated import FLOOR, K_M, next_place, rated_search
 from car_agent.scripted_model import ScriptedModel, ToolCall, Turn
 from car_agent.search import (
@@ -14,6 +20,7 @@ from car_agent.search import (
 
 __all__ = [
     "DEFAULT_LIMITS",
+    "DETECTOR_SIGHT",
     "EXPLORE_PROMPT",
     "FLOOR",
     "K_M",
@@ -33,4 +40,5 @@ __all__ = [
     "next_place",
     "rated_search",
     "search",
+    "with_detector",
 ]

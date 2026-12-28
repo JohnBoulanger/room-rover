@@ -6,7 +6,9 @@
  *
  * The recorder also takes `--until <seconds>` to stop at that time of the replay, and `--hold
  * <seconds>` to repeat the last frame. At a `--speed` other than 1, each frame shows the speed,
- * for example `3x`, in the lower right corner.
+ * for example `3x`, in the lower right corner. `--look-speed <n>` plays each look of the car at
+ * that speed in place of `--speed`, with a short ramp between them (`src/pace.ts`), so the
+ * camera views of a turn do not blur.
  */
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -35,7 +37,7 @@ const GIF = { fps: "12", speed: "4", size: "960x540" };
 const BROWSER_EXIT_MS = 5000;
 const USAGE =
   "npm run record -- --replay <file> --trial <n> --out <file.mp4|file.gif|file.png> " +
-  "[--views <folder>] [--fps 30] [--size 1280x720] [--speed 1] [--until <seconds>] [--hold <seconds>] [--at <seconds>] " +
+  "[--views <folder>] [--fps 30] [--size 1280x720] [--speed 1] [--look-speed <n>] [--until <seconds>] [--hold <seconds>] [--at <seconds>] " +
   "[--gif] [--browser <path>]";
 const SPEED_LABEL =
   "position:fixed;right:12px;bottom:10px;z-index:99;padding:2px 8px;border-radius:4px;" +
@@ -51,6 +53,7 @@ function options() {
       fps: { type: "string" },
       size: { type: "string" },
       speed: { type: "string" },
+      "look-speed": { type: "string" },
       until: { type: "string" },
       hold: { type: "string", default: "0" },
       at: { type: "string", default: "0" },
@@ -62,6 +65,9 @@ function options() {
   const kind = values.gif || extname(values.out) === ".gif" ? "gif" : extname(values.out) === ".png" ? "png" : "mp4";
   const [width, height] = (values.size ?? (kind === "gif" ? GIF.size : "1280x720")).split("x").map(Number);
   if (!(width > 0 && height > 0)) throw new Error(`--size must look like 1280x720, got ${values.size}.`);
+  for (const name of ["speed", "look-speed", "fps"]) {
+    if (values[name] !== undefined && !(Number(values[name]) > 0)) throw new Error(`--${name} must be more than 0.`);
+  }
   for (const name of ["until", "hold"]) {
     if (values[name] !== undefined && !(Number(values[name]) >= 0)) throw new Error(`--${name} must be 0 or more seconds.`);
   }
@@ -75,6 +81,7 @@ function options() {
     kind,
     fps: Number(values.fps ?? (kind === "gif" ? GIF.fps : "30")),
     speed: Number(values.speed ?? (kind === "gif" ? GIF.speed : "1")),
+    lookSpeed: values["look-speed"] === undefined ? null : Number(values["look-speed"]),
     at: Number(values.at),
     until: values.until === undefined ? null : Number(values.until),
     hold: Number(values.hold),
@@ -213,6 +220,12 @@ async function stopBrowser(browser, exited, send) {
   }
 }
 
+/** The label of the nearer of the two set speeds, so a ramp does not show odd numbers. */
+function speedLabel(speed, pace) {
+  const nearer = Math.abs(speed - pace.lookSpeed) < Math.abs(speed - pace.speed) ? pace.lookSpeed : pace.speed;
+  return `${nearer}x`;
+}
+
 async function render(chosen, page) {
   const duration = await page.evaluate("window.replay.duration()");
   if (chosen.kind === "png") {
@@ -222,19 +235,27 @@ async function render(chosen, page) {
     return;
   }
   const end = Math.min(duration, chosen.until ?? duration);
-  const frames = Math.floor((end / chosen.speed) * chosen.fps) + 1;
+  const pace = { speed: chosen.speed, lookSpeed: chosen.lookSpeed ?? chosen.speed };
+  const { times, speeds } = await page.evaluate(`window.replay.pace(${JSON.stringify(pace)}, ${chosen.fps}, ${end})`);
+  const frames = times.length;
   const held = Math.round(chosen.hold * chosen.fps);
-  if (chosen.speed !== 1) {
-    const label = JSON.stringify(`${chosen.speed}x`);
+  const labelled = pace.speed !== 1 || pace.lookSpeed !== 1;
+  if (labelled) {
     await page.evaluate(
-      `{ const tag = document.createElement("div"); tag.textContent = ${label}; ` +
+      `{ const tag = document.createElement("div"); tag.id = "speed-label"; ` +
         `tag.style.cssText = ${JSON.stringify(SPEED_LABEL)}; document.body.append(tag); }`,
     );
   }
   const output = encoder(chosen);
   let last = null;
+  let shownLabel = null;
   for (let frame = 0; frame < frames; frame += 1) {
-    await page.evaluate(`window.replay.renderAt(${Math.min(end, (frame * chosen.speed) / chosen.fps)})`);
+    const label = speedLabel(speeds[frame], pace);
+    if (labelled && label !== shownLabel) {
+      await page.evaluate(`document.getElementById("speed-label").textContent = ${JSON.stringify(label)}`);
+      shownLabel = label;
+    }
+    await page.evaluate(`window.replay.renderAt(${times[frame]})`);
     last = await page.shot();
     await output.write(last);
     if (frame % (chosen.fps * 10) === 0) process.stdout.write(`frame ${frame + 1} of ${frames + held}\n`);

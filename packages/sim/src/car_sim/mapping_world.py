@@ -44,6 +44,7 @@ from car_core import (
     Pose2D,
 )
 
+from car_sim.detector import Detector
 from car_sim.house_world import HouseWorld
 from car_sim.nav_grid import Cell, NavGrid
 from car_sim.sight import items_in_a_look
@@ -213,11 +214,18 @@ class SeenMap:
 
 
 class MappingWorld(HouseWorld):
-    def __init__(self, house: House, start: Point2D, *, scan_range: Metres = SCAN_RANGE_M) -> None:
+    def __init__(
+        self,
+        house: House,
+        start: Point2D,
+        *,
+        scan_range: Metres = SCAN_RANGE_M,
+        detector: Detector | None = None,
+    ) -> None:
         if scan_range <= 0:
             msg = f"The scan range must be greater than 0, got {scan_range}."
             raise ValueError(msg)
-        super().__init__(house, start)
+        super().__init__(house, start, detector=detector)
         self._scan_range = scan_range
         self.map = SeenMap(self._grid)
         self.scans: list[MapScan] = []

@@ -14,6 +14,7 @@ from car_sim.camera_path import (
     views_file,
     views_of_trial,
 )
+from car_sim.detector import FIND_CHANCES, Detector, find_chance, is_small_object
 from car_sim.dog_model import CAVALIER, Face, Part, dog_faces, dog_size
 from car_sim.faults import (
     P_BLOCK,
@@ -68,6 +69,7 @@ __all__ = [
     "CLOSED_HOLDER_KINDS",
     "DEFAULT_SIGHT_RANGE",
     "DRIVE_SPACING_M",
+    "FIND_CHANCES",
     "LOOK_TURN_DEG",
     "PHANTOM_CLEARANCE_M",
     "P_BLOCK",
@@ -77,6 +79,7 @@ __all__ = [
     "SCAN_RANGE_M",
     "Cell",
     "ChaseCamera",
+    "Detector",
     "Face",
     "FakeWorld",
     "Fault",
@@ -101,12 +104,14 @@ __all__ = [
     "distance_to_footprint",
     "dog_faces",
     "dog_size",
+    "find_chance",
     "footprint_of",
     "frontier_groups",
     "grid_of",
     "has_clear_line",
     "is_in_sight",
     "is_in_sight_through_a_door",
+    "is_small_object",
     "items_in_a_look",
     "items_in_the_open",
     "load_house",

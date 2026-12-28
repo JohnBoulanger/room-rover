@@ -6,7 +6,10 @@ at the last cell that it reached in time, its yaw points along its last step, an
 advanced by the full timeout.
 
 `HouseWorld.look_steps` holds one number for each look: the index in `trail` of the cell where
-the car stood.
+the car stood. With a `Detector`, `HouseWorld.returned_ids` holds, for each look, the ids of the
+real items that the look returned, and a phantom takes the kind `target_kind`. With a
+detector, the misses and the phantoms of `Faults` are not drawn, because the detector has its
+own. A miss of the detector is counted when the 1.5 m rule would have returned the target.
 """
 
 import math
@@ -26,9 +29,10 @@ from car_core import (
     Pose2D,
 )
 
+from car_sim.detector import Detector, is_small_object
 from car_sim.faults import PHANTOM_CLEARANCE_M, Fault, Faults
 from car_sim.nav_grid import grid_of
-from car_sim.sight import visible_items
+from car_sim.sight import has_clear_line, is_in_sight, items_in_the_open, visible_items
 from car_sim.world import SimClock
 
 DEFAULT_SPEED_MPS = 0.3
@@ -51,6 +55,8 @@ class HouseWorld:
         turn_rate_radps: float = DEFAULT_TURN_RATE_RADPS,
         sight_range: Metres = DEFAULT_SIGHT_RANGE,
         faults: Faults | None = None,
+        detector: Detector | None = None,
+        target_kind: str | None = None,
     ) -> None:
         for name, value in (
             ("speed", speed_mps),
@@ -72,7 +78,13 @@ class HouseWorld:
         self._look_duration_s = 2 * math.pi / turn_rate_radps
         self._sight_range = sight_range
         self._faults = faults
-        self._rng = random.Random("" if faults is None else faults.seed)
+        self._detector = detector
+        self.target_kind = target_kind
+        self._rng = random.Random(faults.seed if faults else detector.seed if detector else "")
+        self._small_objects = tuple(
+            item for item in items_in_the_open(house) if is_small_object(item)
+        )
+        self.returned_ids: list[frozenset[str]] = []
         self._blocked_goals: set[Point2D] = set()
         self.clock = SimClock()
         self.distance_driven: Metres = 0.0
@@ -129,6 +141,11 @@ class HouseWorld:
     def look_around(self) -> tuple[Detection, ...]:
         self.clock.advance(self._look_duration_s)
         self.look_steps.append(len(self.trail) - 1)
+        if self._detector is not None:
+            seen = self._detected(self._detector)
+            if self.target_kind is None:
+                return seen
+            return self._with_phantom(seen, self.target_kind, self._detector.p_phantom)
         seen = tuple(Detection(item.kind, item.position) for item in self._items_in_view())
         if self._faults is None:
             return seen
@@ -136,6 +153,22 @@ class HouseWorld:
 
     def _items_in_view(self) -> tuple[Item, ...]:
         return visible_items(self._house, self._position, self._sight_range)
+
+    def _detected(self, detector: Detector) -> tuple[Detection, ...]:
+        others = [item for item in self._items_in_view() if not is_small_object(item)]
+        cell = self._grid.cell_of(self._position)
+        found: list[Item] = []
+        for item in self._small_objects:
+            if detector.finds(item, cell, self._position.distance_to(item.position)):
+                if has_clear_line(self._house, self._position, item.position):
+                    found.append(item)
+            elif item.kind == self.target_kind and is_in_sight(
+                self._house, self._position, item, self._sight_range
+            ):
+                self.faults_met[Fault.MISSED] += 1
+        seen = (*others, *found)
+        self.returned_ids.append(frozenset(item.id for item in seen))
+        return tuple(Detection(item.kind, item.position) for item in seen)
 
     def _with_wrong_detections(
         self, seen: tuple[Detection, ...], faults: Faults
@@ -145,17 +178,22 @@ class HouseWorld:
             for thing in seen
             if thing.kind != faults.target_kind or not self._happens(Fault.MISSED, faults.p_miss)
         )
-        targets = [item.position for item in self._house.items if item.kind == faults.target_kind]
+        return self._with_phantom(kept, faults.target_kind, faults.p_phantom)
+
+    def _with_phantom(
+        self, seen: tuple[Detection, ...], target_kind: str, p_phantom: float
+    ) -> tuple[Detection, ...]:
+        targets = [item.position for item in self._house.items if item.kind == target_kind]
         places = [
             thing
-            for thing in kept
+            for thing in seen
             if thing.kind in FURNITURE_KINDS
             and all(thing.position.distance_to(target) > PHANTOM_CLEARANCE_M for target in targets)
         ]
-        if places and self._happens(Fault.PHANTOM, faults.p_phantom):
+        if places and self._happens(Fault.PHANTOM, p_phantom):
             place = self._rng.choice(places)
-            kept = (*kept, Detection(faults.target_kind, place.position))
-        return kept
+            return (*seen, Detection(target_kind, place.position))
+        return seen
 
     def _happens(self, fault: Fault, probability: float) -> bool:
         if self._rng.random() >= probability:

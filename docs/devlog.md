@@ -2,6 +2,49 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-13 Claude with the measured detector: fewer false finds than the program
+
+- Run: `--row 4 --seed 1 --detector owlv2` on the first 20 training houses, 19 rows, one trial each, Claude Haiku 4.5 on Amazon Bedrock in the loop design. Cost: US$2.5396, against an estimate of US$2 to 4.
+- Result, success at finds 1 to 4: Claude 78.9, 89.5, 73.7, 89.5%; "nearest place first" 63.2, 57.9, 68.4, 84.2%. Over all 76 finds: Claude 63 found, 3 false finds, 10 not found; the program 52 found, 21 false finds, 3 not found.
+- Result, SPL at finds 1 to 4: Claude 0.425, 0.292, 0.412, 0.471; the program 0.386, 0.307, 0.479, 0.370. Claude drove 2.0 to 4.3 times as far (41.6, 36.2, 31.0, 20.2 m against 12.8, 8.4, 9.0, 10.0 m). SPL with the detector is not the measure of the runs without it (decision 0046).
+- Finding: the program reports the first target that a look returns, so 21 of its 76 finds were phantoms. Claude made 3 false finds. With the 1.5 m sight rule, there is no phantom, and the program beat Claude on later finds (README table).
+- The model named 19 of 79 areas, all 19 right. Model calls per find: 18.7, 16.6, 11.5, 9.1. Mean cost per find: 3.3 US cents.
+- Limit: 19 rows and one trial each; the training houses were used for tuning before.
+- No picture: the result is a table.
+
+## 2026-12-13 Claude finds the dog in 11 of 14 homes
+
+- Why: the dog video of 11 December was lost with its cloud container, and the owner wanted a new, smoother one.
+- Failure: the demo task again (validation house 12, `--dog --seed 4`) with Claude Haiku 4.5 failed 4 times of 4, for US$0.36. Each run stopped at the token limit of 400,000 input tokens after 40 to 42 model calls and 20 or 21 looks, with 156 to 194 m driven. Each run reached the living room of the dog and saw `DiningTable_4`, but drove to `DogBed_1`; the nearest look was 2.23 m from the dog, and the sight rule finds it within 1.5 m. The program "nearest place first" found it after 64.7 m, as on 11 December.
+- Check: the run on 11 December found the dog with the same code. The free run at commit `477b1c8` and now gives the same trail, scans, and areas, and the agent code differs only in docstrings. So that find was the lucky one of 5 runs, not a change of the code.
+- Result, first 20 validation houses, `--dog --seed 1`, 14 rows, one run each: Claude Haiku 4.5 found the dog in 11 of 14 (78.6%) with an SPL of 0.180, a mean of 88.0 m and 14.7 looks. "Nearest place first" found it in 14 of 14 with an SPL of 0.268 and 46.6 m. The model named 4 of 78 areas. Model cost: US$0.8555.
+- Best row: house 0, a find after 12.2 m against a shortest path of 11.1 m (SPL 0.91) and 5 looks. The 3 rows without a find (houses 9, 12, 18) drove 144 to 182 m.
+- Cost of the day: US$1.21 for model calls.
+- No picture: the result is a table; the new video stays outside the repository.
+
+## 2026-12-12 The detector in the loop of the house world
+
+- Why: decision 0035 measured that OWLv2 finds about a third of the small objects near the car and fewer far away, but the house world still found every small object within 1.5 m and none farther. Decision 0046 has the design.
+- New: `--detector owlv2` gives each small object a chance to be found for its distance band, from the camera at 1 m of decision 0035: 0.33 at 0 to 1 m, 0.35 at 1 to 1.5 m, 0.32, 0.25, 0.18, 0.12, and 0.08 at 8 m or more. The draw depends on the seed, the object, and the cell of the car, so a second look from the same cell gives the same answer. Each look adds a phantom with 0.05. With `--faults`, the detector replaces the guessed miss of 0.2 and the phantom. The furniture comes back as before.
+- New: the loop and explore agents get a system prompt that says a look finds a small thing by chance, and that a look from another place gives a new chance. The prompt without the option does not change. The grader accepts a target that a look returned, also from beyond 1.5 m.
+- Result, first 100 training houses, seed 1, no model, commits `c458552` and `0d84a0d`: single finds (300 tasks), success and SPL before and after. Random room order 95.3% and 0.280, then 58.7% and 0.252. Nearest room first 95.3% and 0.316, then 59.7% and 0.293. The perfect searcher 100% and 1.000, then 39.0% and 0.390, because it looks one time.
+- Result, rows of 4 (97 rows), nearest place first: success 95.9, 95.9, 95.9, 99.0% before and 68.0, 63.9, 58.8, 67.0% after. SPL 0.287, 0.636, 0.715, 0.727 before and 0.366, 0.362, 0.390, 0.395 after. SPL of find 1 rose, because 19 of its 66 finds came from farther than 1.5 m on a path shorter than the shortest path of the rule.
+- Cause of most lost finds: phantoms. The baselines report the first target that a look returns, so nearest room first made 73 false finds in 300 tasks. With the phantom rate set to 0 in a script, it found 76.3%, and the rows found 91.8, 76.3, 62.9, and 66.0%.
+- Without the option, the single finds, the rows, and a run with `--faults` give the same tables as before. Two runs with the option give the same table.
+- Failure: my first grader with the detector knew only the small objects that a look returned, so a target that stands on the floor counted as a false find. With no phantoms, the baselines still had 1.0% to 1.7% false finds. A test now holds this, and the false finds with no phantoms are 0.
+- Not done: a model run with the detector. It costs money, so the owner decides.
+- Tests: 26 new tests in `car_sim`, 10 in `car_evals`, and 4 in `car_agent`. The quick check passes.
+- No model was called. Cost: US$0.
+- No picture: the results are tables from the eval runner; no image was rendered in this container, which has no GPU.
+
+## 2026-12-12 A recorder speed for the looks
+
+- Why: the owner found the dog video not smooth. At `--speed 3`, a look of 1.4 s in the replay plays in 0.47 s of video, so its 24 camera shots of 15 degrees go by in 14 frames, 12 times in the dog run.
+- New: `--look-speed <n>` of the recorder plays each look at that speed and the rest at `--speed`. The speed changes along a ramp of 0.4 replay seconds before and after each look. The label in the corner shows the speed, 3x or 1x. `src/pace.ts` gives the replay time of each frame.
+- Result on the demo row, model trial, no camera views: `--speed 3` gave 932 frames (31.1 s), and `--speed 3 --look-speed 1` gave 1,197 frames (39.9 s). The video of the dog run is not made again here, because its camera views are on the PC.
+- Tests: 7 Vitest tests of the pace. The app check passes with 37 tests.
+- No picture: the change is in the timing of a video, and the frames look the same as before.
+
 ## 2026-12-11 Furniture in the grid, a lower chase camera, and a dog to find
 
 - Why: in the rendered replay the car stood inside furniture, and the owner wanted a lower chase view and a short video of a real search for a dog. Decisions 0043, 0044, and 0045 have the designs.

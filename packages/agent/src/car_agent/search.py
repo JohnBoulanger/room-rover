@@ -22,7 +22,7 @@ from strands.types.content import Message, Messages
 from strands.types.event_loop import StopReason, Usage
 
 from car_agent.names import PlaceNames
-from car_agent.prompt import SYSTEM_PROMPT, first_message
+from car_agent.prompt import SYSTEM_PROMPT, first_message, with_detector
 from car_agent.tools import Found, GaveUp, Outcome, SearchTools
 
 MAX_TURNS = 60
@@ -127,6 +127,7 @@ def search(  # noqa: PLR0913
     limits: Limits = DEFAULT_LIMITS,
     on_message: Callable[[Message], None] | None = None,
     memory: Sequence[Sighting] = (),
+    detector: bool = False,
 ) -> SearchResult:
     names = PlaceNames()
     pose = car.pose()
@@ -136,7 +137,7 @@ def search(  # noqa: PLR0913
     result = run_model(
         model,
         [tools.go_to, tools.look_around, tools.report_found, tools.give_up],
-        SYSTEM_PROMPT,
+        with_detector(SYSTEM_PROMPT) if detector else SYSTEM_PROMPT,
         prompt,
         ended=lambda: tools.outcome is not None,
         limits=limits,

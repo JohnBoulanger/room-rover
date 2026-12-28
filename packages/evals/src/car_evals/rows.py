@@ -6,6 +6,9 @@ The program "nearest place first" looks at the start of each find. Then it drive
 the target kind that an earlier look saw, or else to the nearest open frontier or piece of
 furniture that it has not driven to, by the path on the seen cells. It reports the first thing
 of the target kind that a look returns.
+
+With the detector of decision 0046, the shortest path still uses the 1.5 m rule, and a report
+counts when a look of the find returned a target within 0.5 m.
 """
 
 import random
@@ -29,7 +32,7 @@ from strands.types.content import Message
 
 from car_evals.cost import Price
 from car_evals.grader import ModelUse, Outcome, Report, grade
-from car_evals.runner import never_stop
+from car_evals.runner import never_stop, trial_detector
 from car_evals.tasks import MAX_SEED, is_in_view, nearest_viewpoint, target_kinds
 
 NAV_TIMEOUT_S = 600.0
@@ -154,11 +157,14 @@ class ModelSearcher:
         price: Price,
         limits: Limits,
         on_message: Callable[[Message], None] | None,
+        *,
+        detector: bool = False,
     ) -> None:
         self._model = model
         self._price = price
         self._limits = limits
         self._on_message = on_message
+        self._detector = detector
         self._notes = HomeNotes()
 
     def room_kinds(self) -> Mapping[str, str]:
@@ -172,6 +178,7 @@ class ModelSearcher:
             notes=self._notes,
             limits=self._limits,
             on_message=self._on_message,
+            detector=self._detector,
         )
         return Report(result.found, ModelUse(result, self._price.cost_usd(result)))
 
@@ -179,16 +186,17 @@ class ModelSearcher:
 PLAIN_LIST_ENTRANT = RowEntrant(PLAIN_LIST, NearestPlaceFirst)
 
 
-def model_row_entrants(
+def model_row_entrants(  # noqa: PLR0913
     model: Model,
     price: Price,
     limits: Limits,
     on_message: Callable[[Message], None] | None = None,
     *,
     no_notes: bool = False,
+    detector: bool = False,
 ) -> list[RowEntrant]:
     def make() -> RowSearcher:
-        return ModelSearcher(model, price, limits, on_message)
+        return ModelSearcher(model, price, limits, on_message, detector=detector)
 
     entrants = [RowEntrant(MODEL_AGENT, make)]
     if no_notes:
@@ -235,9 +243,16 @@ class RowTrial:
     areas: tuple[NamedArea, ...]
 
 
-def run_find(
-    world: MappingWorld, house: House, searcher: RowSearcher, number: int, target_kind: str
+def run_find(  # noqa: PLR0913
+    world: MappingWorld,
+    house: House,
+    searcher: RowSearcher,
+    number: int,
+    target_kind: str,
+    *,
+    detector: bool = False,
 ) -> FindTrial:
+    world.target_kind = target_kind
     pose = world.pose()
     viewpoint = nearest_viewpoint(
         house, world.grid, Point2D(pose.x, pose.y), target_kind, is_in_row_view
@@ -248,10 +263,11 @@ def run_find(
     first_step = len(world.trail) - 1
     report = searcher.find(world, target_kind)
     looked_from = [world.trail[step] for step in world.look_steps[first_look:]]
+    found_ids = frozenset[str]().union(*world.returned_ids[first_look:]) if detector else None
     return FindTrial(
         number=number,
         target_kind=target_kind,
-        outcome=grade(report, target_kind, house, looked_from, is_in_row_view),
+        outcome=grade(report, target_kind, house, looked_from, is_in_row_view, found_ids=found_ids),
         shortest_path_m=0.0 if viewpoint is None else viewpoint.path_m,
         path_m=world.distance_driven - path_before,
         sim_time_s=world.clock.now() - time_before,
@@ -272,19 +288,30 @@ def named_areas(world: MappingWorld, house: House, given: Mapping[str, str]) -> 
 
 
 def run_row(
-    task: RowTask, house: House, entrants: Iterable[RowEntrant], trials: int = 1
+    task: RowTask,
+    house: House,
+    entrants: Iterable[RowEntrant],
+    trials: int = 1,
+    *,
+    detector: bool = False,
 ) -> tuple[RowTrial, ...]:
     ran: list[RowTrial] = []
     for entrant in entrants:
         for repeat in range(trials):
-            world = MappingWorld(house, task.start)
+            world = MappingWorld(
+                house,
+                task.start,
+                detector=trial_detector(task.seed, repeat) if detector else None,
+            )
             searcher = entrant.make()
             given: dict[str, str] = {}
             finds: list[FindTrial] = []
             for number, target_kind in enumerate(task.targets):
                 if entrant.new_for_each_find and number > 0:
                     searcher = entrant.make()
-                finds.append(run_find(world, house, searcher, number, target_kind))
+                finds.append(
+                    run_find(world, house, searcher, number, target_kind, detector=detector)
+                )
                 given.update(searcher.room_kinds())
             ran.append(
                 RowTrial(
@@ -301,16 +328,19 @@ def run_row(
     return tuple(ran)
 
 
-def run_rows(
+def run_rows(  # noqa: PLR0913
     tasks: Iterable[RowTask],
     houses: Sequence[House],
     entrants: Sequence[RowEntrant],
     trials: int = 1,
     stop_before: Callable[[Sequence[RowTrial]], bool] = never_stop,
+    *,
+    detector: bool = False,
 ) -> tuple[RowTrial, ...]:
     ran: list[RowTrial] = []
     for task in tasks:
-        ran.extend(run_row(task, house_of_task(task, houses[task.house_index]), entrants, trials))
+        house = house_of_task(task, houses[task.house_index])
+        ran.extend(run_row(task, house, entrants, trials, detector=detector))
         if stop_before(ran):
             break
     return tuple(ran)

@@ -7,7 +7,16 @@ const OUTCOMES: Readonly<Record<Outcome, string>> = {
   not_found: "not found",
 };
 
+const PLAIN_NAMES: Readonly<Record<string, string>> = { Dog: "dog" };
+const PLAIN_NAME = new RegExp(`\\b(${Object.keys(PLAIN_NAMES).join("|")})(?:_\\d+)?\\b`, "g");
+
+export function plainNames(text: string): string {
+  return text.replace(PLAIN_NAME, (name: string, kind: string) => PLAIN_NAMES[kind] ?? name);
+}
+
 export function kindWords(kind: string): string {
+  const plain = PLAIN_NAMES[kind];
+  if (plain !== undefined) return plain;
   const words = kind.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Z])([A-Z][a-z])/g, "$1 $2").split(" ");
   return words.map((word, index) => (index > 0 && /^[A-Z][a-z]/.test(word) ? word.toLowerCase() : word)).join(" ");
 }
