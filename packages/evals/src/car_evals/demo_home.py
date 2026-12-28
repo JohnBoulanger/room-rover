@@ -3,6 +3,12 @@ The demo app draws it, and this module makes a `House` from it, so the real agen
 same rooms, doors, and furniture that a visitor drives through. Positions are in metres: x grows
 to the right and y grows down on the map of the app. A `box` is [left, top, right, bottom].
 
+`mirrored()` is the same home with y growing up. The agent searches that one, because a model takes
+a larger y as north, and north is the top of the map of the app.
+
+`fingerprint` changes with each change of `home.json`. A recorded run keeps it, so a test can tell
+that the home changed after the recording.
+
 The dog sits on the floor with no holder. So a look returns it from anywhere in its room, and from
 up to 6 m through an open door, as it does for furniture. A visitor also sees the dog from across
 a room, because the camera of the app is above most furniture.
@@ -15,7 +21,8 @@ it and both starts. The rooms take turns, so each room gets about the same numbe
 import json
 import random
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from hashlib import sha256
 from pathlib import Path
 from typing import Literal, TypedDict
 
@@ -113,6 +120,7 @@ class DemoHome:
     room_names: dict[str, str]
     item_names: dict[str, str]
     usual_spots: tuple[HidingPlace, ...]
+    fingerprint: str
 
 
 def _box_corners(
@@ -167,6 +175,35 @@ def read_demo_home(path: Path) -> DemoHome:
         usual_spots=tuple(
             HidingPlace(spot["id"], Point2D(*spot["at"]), spot["label"])
             for spot in record["hiding_spots"]
+        ),
+        fingerprint=sha256(json.dumps(record, sort_keys=True).encode()).hexdigest()[:12],
+    )
+
+
+def mirrored_point(home: DemoHome, point: Point2D) -> Point2D:
+    return Point2D(point.x, home.size[1] - point.y)
+
+
+def mirrored(home: DemoHome, house: House) -> House:
+    def flip(point: Point2D) -> Point2D:
+        return mirrored_point(home, point)
+
+    return House(
+        tuple(
+            replace(room, outline=tuple(flip(corner) for corner in room.outline))
+            for room in house.rooms
+        ),
+        tuple(
+            replace(opening, start=flip(opening.start), end=flip(opening.end))
+            for opening in house.openings
+        ),
+        tuple(
+            replace(
+                item,
+                position=flip(item.position),
+                footprint=tuple(flip(corner) for corner in item.footprint),
+            )
+            for item in house.items
         ),
     )
 

@@ -14,11 +14,11 @@ from collections.abc import Sequence
 from itertools import islice
 from pathlib import Path
 
-from car_agent import MAX_TOTAL_TOKENS, bedrock_model
+from car_agent import bedrock_model
 from car_evals import price_of
 from car_evals.cost import TOKENS_PER_PRICE_UNIT
 from car_evals.demo_home import HidingPlace, anywhere, read_demo_home
-from car_evals.demo_run import DemoRun, record_search
+from car_evals.demo_run import DEMO_TOTAL_TOKENS, DemoRun, record_search
 from car_evals.show import message_lines
 from strands.models import Model
 from strands.types.content import Message
@@ -68,7 +68,7 @@ def main(arguments: Sequence[str] | None = None, model: Model | None = None) -> 
         and not (options.out / f"{place.id}.json").exists()
     ]
     price = price_of(options.model)
-    bound = MAX_TOTAL_TOKENS * price.output_usd / TOKENS_PER_PRICE_UNIT
+    bound = DEMO_TOTAL_TOKENS * price.output_usd / TOKENS_PER_PRICE_UNIT
     searcher = bedrock_model(options.model) if model is None else model
     spent = 0.0
     for place in wanted:

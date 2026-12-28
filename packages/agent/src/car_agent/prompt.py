@@ -75,6 +75,16 @@ give_up.
 
 The search ends only when you call report_found or give_up."""
 
+AUDIENCE_PROMPT = """
+
+People who do not know this car watch the search and read your words. So:
+- Before each drive, and when you see the object, write one sentence of at most 20 words: what \
+you see, or where you go next and why. Before a look, write nothing.
+- Use plain words for rooms and things, such as the kitchen, the dog bed, or a doorway to the \
+east. x grows to the east and y grows to the north.
+- Never write a name that has a number, such as Frontier_3, Area_2, or Dog_1, and never write the \
+word frontier. Only the tools need those names."""
+
 RATING_PROMPT = """\
 You help a small robot car that searches a home for one object.
 

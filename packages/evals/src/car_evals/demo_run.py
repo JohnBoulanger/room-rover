@@ -2,6 +2,7 @@
 and `record_search` keeps what the app needs to play that search again.
 
 - `model`: the id of the model that searched.
+- `home`: the fingerprint of the home that it searched.
 - `trail`: each cell centre that the car stood on, in metres.
 - `steps`: each message of the model, with its words, its tool calls, and the `trail_index` where
   the car stood when the message came.
@@ -10,25 +11,32 @@ and `record_search` keeps what the app needs to play that search again.
   the cells in one row of the home, plus its column.
 - `found_at`: the `trail_index` of the report, or null when the search ended without the dog. The
   trail after it is not a choice of the model: code sends the car to the dog that it reported.
+
+The agent searches the home with y growing up (`demo_home.mirrored`), and the record turns each
+position back to the map of the app. The model also gets the audience prompt, so that its words
+make sense to a visitor, and a higher token limit than the evals: with their 400,000 tokens, one
+of the first six searches ended after it saw the dog and before the second look.
 """
 
 from collections.abc import Callable
 from typing import Any, TypedDict
 
-from car_agent import DEFAULT_LIMITS, HomeNotes, Stop, explore
-from car_agent.search import HARNESS_END
-from car_core import Metres, Pose2D
+from car_agent import HomeNotes, Stop, explore
+from car_agent.search import HARNESS_END, MAX_TURNS
+from car_core import Metres, Point2D, Pose2D
 from car_sim import MappingWorld
 from strands.models import Model
 from strands.types import Limits
 from strands.types.content import Message
 
 from car_evals.cost import Price
-from car_evals.demo_home import DemoHome, HidingPlace, with_dog
+from car_evals.demo_home import DemoHome, HidingPlace, mirrored, mirrored_point, with_dog
 from car_evals.dog import DOG_KIND
 
 DRIVE_TIMEOUT_S = 600.0
 AT_THE_DOG_M: Metres = 1.0
+DEMO_TOTAL_TOKENS = 600_000
+DEMO_LIMITS: Limits = {"turns": MAX_TURNS, "total_tokens": DEMO_TOTAL_TOKENS}
 
 
 class CallRecord(TypedDict):
@@ -51,6 +59,7 @@ class DemoRun(TypedDict):
     id: str
     label: str
     model: str
+    home: str
     dog: tuple[Metres, Metres]
     outcome: str
     found_at: int | None
@@ -83,10 +92,13 @@ def record_search(  # noqa: PLR0913
     model_id: str,
     price: Price,
     *,
-    limits: Limits = DEFAULT_LIMITS,
+    limits: Limits = DEMO_LIMITS,
     on_message: Callable[[Message], None] | None = None,
 ) -> DemoRun:
-    world = MappingWorld(with_dog(home, place), home.claude_start)
+    dog = mirrored_point(home, place.position)
+    world = MappingWorld(
+        mirrored(home, with_dog(home, place)), mirrored_point(home, home.claude_start)
+    )
     steps: list[StepRecord] = []
 
     def keep(message: Message) -> None:
@@ -95,34 +107,48 @@ def record_search(  # noqa: PLR0913
         if on_message is not None:
             on_message(message)
 
-    result = explore(world, DOG_KIND, model, notes=HomeNotes(), limits=limits, on_message=keep)
+    result = explore(
+        world,
+        DOG_KIND,
+        model,
+        notes=HomeNotes(),
+        limits=limits,
+        on_message=keep,
+        audience=True,
+    )
     if result.stop is Stop.ERROR:
         msg = f"The search for {place.id!r} ended with an error: {result.error}"
         raise RuntimeError(msg)
-    found = result.found is not None and result.found.position == place.position
+    found = result.found is not None and result.found.position == dog
     found_at = len(world.trail) - 1 if found else None
     if found:
-        world.go_to(Pose2D(place.position.x, place.position.y), timeout_s=DRIVE_TIMEOUT_S)
-        if world.trail[-1].distance_to(place.position) > AT_THE_DOG_M:
+        world.go_to(Pose2D(dog.x, dog.y), timeout_s=DRIVE_TIMEOUT_S)
+        if world.trail[-1].distance_to(dog) > AT_THE_DOG_M:
             msg = f"The car did not get to the dog at {place.id!r}."
             raise RuntimeError(msg)
-    cells_in_a_row = round(home.size[0] / world.grid.cell_size)
+    columns, rows = (round(side / world.grid.cell_size) for side in home.size)
+
+    def on_the_map(point: Point2D) -> tuple[Metres, Metres]:
+        back = mirrored_point(home, point)
+        return back.x, back.y
+
     return DemoRun(
         id=place.id,
         label=place.label,
         model=model_id,
+        home=home.fingerprint,
         dog=(place.position.x, place.position.y),
         outcome=result.stop.value,
         found_at=found_at,
         model_calls=result.model_calls,
         cost_usd=round(price.cost_usd(result), 4),
-        trail=[(point.x, point.y) for point in world.trail],
+        trail=[on_the_map(point) for point in world.trail],
         looks=list(world.look_steps),
         steps=[step for step in steps if step["say"] or step["calls"]],
         scans=[
             ScanRecord(
                 trail_index=scan.trail_index,
-                cells=[row * cells_in_a_row + column for column, row in scan.cells],
+                cells=[(rows - 1 - row) * columns + column for column, row in scan.cells],
             )
             for scan in world.scans
         ],
