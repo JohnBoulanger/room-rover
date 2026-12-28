@@ -1,14 +1,12 @@
-// The house tour on the page: a panel with the words, the chart, and the picture of each room.
+// "About this project" on the page: a panel with the words, the chart, and the picture of each room.
 import picture from "../../../docs/images/dog-under-dining-table.jpg";
-import { ROOMS } from "../home.ts";
-import { besidePanel, byId, howToDrive, showScene, write } from "../page.ts";
+import { besidePanel, byId, isTouch, showScene, write } from "../page.ts";
 import type { Picture } from "../picture.ts";
 import type { Drive } from "../player.ts";
 import { type Chart, ORDER, STOPS, Tour } from "../tour.ts";
 import type { View } from "./view.ts";
 
 const CODE = "https://github.com/JohnBoulanger/room-rover";
-const RACE = { to: "race", words: "Race Claude" };
 const HINT_M = 3;
 
 const wordsOf = (value: number, unit: string | undefined): string =>
@@ -33,17 +31,22 @@ function chartOf({ title, bars }: Chart): HTMLElement {
   return figure;
 }
 
-export class TourView implements View {
+export class AboutView implements View {
   private readonly tour: Tour;
   private written: string | undefined;
 
   constructor(tour: Tour) {
     this.tour = tour;
-    byId("stop-next").onclick = () => tour.goToNext();
+    byId("stop-next").onclick = () => {
+      if (tour.isAtEnd) location.hash = "race";
+      else tour.go(1);
+    };
+    byId("stop-back").onclick = () => tour.go(-1);
   }
 
+  // On a phone the panel leaves no room for a thumb, so the two buttons do all the driving.
   isDriving(): boolean {
-    return true;
+    return !isTouch();
   }
 
   step(dt: number, drive: Drive): void {
@@ -51,17 +54,18 @@ export class TourView implements View {
   }
 
   write(): void {
-    showScene("tour");
-    const { room, visited, player, isDone } = this.tour;
+    showScene("about");
+    const { room, player } = this.tour;
     write("news", "");
-    write("how", player.driven < HINT_M ? howToDrive() : "");
-    write("stop-count", isDone ? "You saw all rooms" : `${visited.size} of ${ORDER.length} rooms`);
+    write("how", player.driven < HINT_M && !isTouch() ? "You can also drive with the arrow keys" : "");
     if (this.written === room) return;
     this.written = room;
-    const { title, text, charts = [], note, picture: hasPicture } = STOPS[room];
-    const link = STOPS[room].link ?? (isDone ? RACE : undefined);
+    const { title, text, charts = [], note, picture: hasPicture, link } = STOPS[room];
+    const at = ORDER.indexOf(room);
     byId("stop-title").parentElement!.scrollTop = 0;
-    write("stop-room", ROOMS.find(({ id }) => id === room)!.name);
+    write("stop-count", `${at + 1} of ${ORDER.length}`);
+    byId<HTMLButtonElement>("stop-back").disabled = at === 0;
+    write("stop-next", this.tour.isAtEnd ? "Race Claude" : "Next");
     write("stop-title", title);
     write("stop-text", text);
     write("stop-note", note ?? "");

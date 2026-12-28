@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Where's the dog? Race Claude to find him</title>
-    <meta name="description" content="Drive a small rover through a pixel house and find the hidden dog before Claude does. Then see how Claude searches, what its robot sees, and how well it does in tests." />
+    <meta name="description" content="Drive a small rover through a pixel house and find the hidden dog before Claude does. Then ride with Claude, see what its robot sees, and read how the project works." />
     <meta name="theme-color" content="#bcd0e4" />
     <link rel="icon" href="data:," />
   </head>
@@ -25,14 +25,14 @@
       <p id="count" class="shout" data-show="count" aria-live="assertive" hidden></p>
       <p id="cheer" class="shout" data-show="cheer" aria-live="polite" hidden></p>
 
-      <section class="talk" data-show="race" aria-live="polite" hidden>
+      <section class="talk" data-show="race ride" aria-live="polite" hidden>
         <span class="claude-car"></span>
         <p id="said"></p>
       </section>
-      <canvas id="map" data-show="count race" aria-hidden="true" hidden></canvas>
+      <canvas id="map" data-show="count race ride" aria-hidden="true" hidden></canvas>
       <p id="pin" data-show="race" hidden>Claude <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5 14 8 3 13.5 6 8z" fill="currentColor" /></svg></p>
 
-      <div class="hints" data-show="count race robot tour" hidden>
+      <div class="hints" data-show="count race robot about" hidden>
         <p id="news" aria-live="polite"></p>
         <p id="how"></p>
       </div>
@@ -58,32 +58,38 @@
         <nav class="more" data-but="robot" aria-label="More to see"></nav>
       </section>
 
-      <section class="panel stop" data-show="tour" aria-live="polite" hidden>
-        <p class="small"><span id="stop-room"></span><span id="stop-count"></span></p>
+      <section class="panel stop" data-show="about" aria-live="polite" hidden>
+        <p class="small"><span>About this project</span><span id="stop-count"></span></p>
         <h2 id="stop-title"></h2>
         <p id="stop-text"></p>
         <img id="stop-picture" alt="A drawn dog under a dining table in a simulated house" hidden />
         <div id="stop-charts"></div>
         <p id="stop-note" class="small"></p>
+        <a id="stop-link" href="#"></a>
         <p class="buttons">
-          <button type="button" class="go" id="stop-next">Next room</button>
-          <a class="go second" id="stop-link" href="#"></a>
+          <button type="button" class="go second" id="stop-back">Back</button>
+          <button type="button" class="go" id="stop-next">Next</button>
         </p>
       </section>
 
-      <section class="panel think" data-show="think" hidden>
-        <p class="small"><span id="think-step"></span><span id="think-where"></span></p>
-        <h2 class="quiet" id="think-reads">Claude reads</h2>
-        <pre id="think-got" tabindex="0"></pre>
-        <h2 class="quiet">Claude says</h2>
-        <p id="think-says"></p>
-        <ul id="think-does" aria-label="Claude does"></ul>
-        <input type="range" id="think-slider" min="0" value="0" aria-label="Step of the search" />
+      <section class="panel ride" data-show="ride" hidden>
+        <p class="small"><span>Ride with Claude</span><span id="ride-step"></span></p>
+        <p id="ride-does"></p>
+        <input type="range" id="ride-slider" min="0" value="0" aria-label="Step of the search" />
+        <div class="side">
+          <details id="ride-raw">
+            <summary>Show the raw text</summary>
+            <h2 class="quiet">Claude reads</h2>
+            <pre id="ride-got" tabindex="0"></pre>
+            <h2 class="quiet">Claude picks</h2>
+            <pre id="ride-picks"></pre>
+          </details>
+          <button type="button" class="link" id="ride-other">Other search</button>
+        </div>
         <p class="buttons">
-          <button type="button" class="go second" id="think-back">Back</button>
-          <button type="button" class="go" id="think-play">Pause</button>
-          <button type="button" class="go second" id="think-on">Next</button>
-          <button type="button" class="go second" id="think-other">Other search</button>
+          <button type="button" class="go second" id="ride-back">Back</button>
+          <button type="button" class="go" id="ride-play">Pause</button>
+          <button type="button" class="go second" id="ride-on">Next</button>
         </p>
       </section>
 
@@ -93,9 +99,9 @@
           <span class="claude-car" data-show="count race"><b id="claude-driven"></b></span>
           <span data-show="robot"><b id="mapped"></b></span>
         </p>
-        <p id="stand-in" data-show="home card think" hidden>Preview: a simple program stands in for Claude's car.</p>
+        <p id="stand-in" data-show="home card ride" hidden>Preview: a simple program stands in for Claude's car.</p>
         <p class="links">
-          <a href="#" data-show="count race card tour think robot robot-card" hidden>Home</a>
+          <a href="#" data-show="count race card about ride robot robot-card" hidden>Home</a>
           <a href="https://github.com/JohnBoulanger/room-rover" data-show="home">See the code</a>
         </p>
       </footer>

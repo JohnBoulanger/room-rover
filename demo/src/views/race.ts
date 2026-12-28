@@ -90,7 +90,9 @@ export class RaceView implements View {
     if (phase === "count") write("count", String(Math.max(1, race.count)));
     if (phase === "race") this.point(camera);
     if (phase === "over") this.writeEnd();
-    if (this.frames++ % 3 === 0) drawChart(byId<HTMLCanvasElement>(phase === "over" ? "end-map" : "map"), race, phase === "over");
+    if (this.frames++ % 3 !== 0) return;
+    if (phase === "over") drawChart(byId<HTMLCanvasElement>("end-map"), { claude, player, dog: race.dog });
+    else drawChart(byId<HTMLCanvasElement>("map"), { claude, player, seen: claude.seen });
   }
 
   private writeEnd(): void {

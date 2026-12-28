@@ -19,10 +19,13 @@ const CORNERS = [0, HOME_WIDTH].flatMap((x) =>
 const CHEER_TURN_RADPS = 0.16;
 const LONGEST_FLIGHT_M = 5;
 
+// The camera turns for this long. The side is chosen so that nothing hides the dog in that time.
+const TURN_S = 3;
+
 export type CheerSide = { angle: number; away: number; up: number };
 
 export function cheerSpot(dog: Point, { angle, away, up }: CheerSide, seconds: number): [number, number, number] {
-  const now = angle + seconds * CHEER_TURN_RADPS;
+  const now = angle + Math.min(seconds, TURN_S) * CHEER_TURN_RADPS;
   return [dog[0] + Math.cos(now) * away, dog[1] + Math.sin(now) * away, up];
 }
 
@@ -95,13 +98,13 @@ export class ViewCamera {
   }
 
   // Slowly round the dog, from the side of the winner.
-  around(at: Point, side: CheerSide, seconds: number, ease: number): void {
+  around(at: Point, side: CheerSide, seconds: number, ease: number, area?: Area): void {
     const [x, y, z] = cheerSpot(at, side, seconds);
     const [from, to] = [new THREE.Vector3(x, z, y), new THREE.Vector3(at[0], 0.21, at[1])];
     // Claude can win at the other end of the home. The view then cuts to the dog, because a flight
     // there goes through walls.
     const isFar = (this.pose?.from.distanceTo(from) ?? 0) > LONGEST_FLIGHT_M;
-    this.moveTo({ from, to, fov: 40, shiftX: 0, shiftY: 0, near: 0.1 }, isFar ? 1 : ease);
+    this.moveTo({ from, to, fov: 40, near: 0.1, shiftX: area ? this.shiftTo(area).shiftX : 0, shiftY: 0 }, isFar ? 1 : ease);
   }
 
   private moveTo(goal: Pose, ease: number): void {

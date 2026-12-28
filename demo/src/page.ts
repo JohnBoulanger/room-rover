@@ -4,9 +4,9 @@ import { CLAUDE_ICON, addressOf, DOG_ICON, PLAYER_ICON } from "./icons.ts";
 import { BACK, CLAUDE_COLOUR, INK, PANEL, PLAYER_COLOUR } from "./look.ts";
 import type { Area } from "./picture.ts";
 
-export type Scene = "home" | "count" | "race" | "cheer" | "card" | "tour" | "think" | "robot" | "robot-card";
+export type Scene = "home" | "count" | "race" | "cheer" | "card" | "about" | "ride" | "robot" | "robot-card";
 
-const MORE = { race: "Race Claude", tour: "House tour", think: "Watch Claude think", robot: "See like the robot" } as const;
+const MORE = { race: "Race Claude", about: "About this project", ride: "Ride with Claude", robot: "See like the robot" } as const;
 const WIDE_PX = 760;
 const EDGE_PX = 16;
 
@@ -46,13 +46,14 @@ export function dressPage(): void {
 const isWide = (width: number): boolean => width >= WIDE_PX;
 export const wholePage = (): Area => ({ left: 0, top: 0, right: byId("game").clientWidth, bottom: byId("game").clientHeight });
 
-// The part of the page beside the panel that shows now, or above or below it on a narrow screen.
+// The part of the page to the right of the panel that shows now. When the panel is in the middle, or
+// as wide as the screen, it is the part above or below.
 export function besidePanel(): Area {
   const page = wholePage();
   const panel = [...document.querySelectorAll(".panel")].find((one) => one.clientHeight > 0);
   if (panel === undefined) return page;
   const box = panel.getBoundingClientRect();
-  if (isWide(page.right)) return { left: box.right + EDGE_PX, top: EDGE_PX, right: page.right - EDGE_PX, bottom: page.bottom - 50 };
+  if (isWide(page.right) && box.left <= EDGE_PX) return { left: box.right + EDGE_PX, top: EDGE_PX, right: page.right - EDGE_PX, bottom: page.bottom - 50 };
   return box.top > page.bottom - box.bottom
     ? { left: EDGE_PX, top: EDGE_PX, right: page.right - EDGE_PX, bottom: Math.max(180, box.top - EDGE_PX) }
     : { left: EDGE_PX, top: Math.min(box.bottom + EDGE_PX, page.bottom - 200), right: page.right - EDGE_PX, bottom: page.bottom - 50 };

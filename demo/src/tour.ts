@@ -1,5 +1,5 @@
-// The house tour: you drive through the same house, the dog comes along, and each room tells one
-// part of the project. tests/tour.test.ts checks that README.md or the dev log holds each number.
+// "About this project": a tour of the same house. The car drives from room to room, the dog comes
+// along, and each room tells one part of the project. tests/tour.test.ts checks that README.md or the dev log holds each number.
 import { CELLS, centreOf, isFree } from "./grid.ts";
 import { distance, PLAYER_START, type Point, type RoomId, roomAt, ROOMS } from "./home.ts";
 import { type Drive, PlayerCar, TOP_SPEED_MPS } from "./player.ts";
@@ -14,7 +14,7 @@ type Stop = {
   note?: string;
   // The one picture of the tour: the dog of the dev log under his table.
   picture?: true;
-  link?: { to: "think" | "robot" | "race" | "code"; words: string };
+  link?: { to: "ride" | "robot" | "code"; words: string };
 };
 
 const SCORE = "Score: found by the shortest way is 1, not found is 0.";
@@ -36,7 +36,7 @@ export const STOPS: Record<RoomId, Stop> = {
   study: {
     title: "How Claude searches",
     text: "Claude reads the map as text and picks one tool: drive to a place, look around, name a room, report the find, or give up. It reads the result and picks again, until the search ends.",
-    link: { to: "think", words: "Watch it think" },
+    link: { to: "ride", words: "Ride with Claude" },
   },
   bath: {
     title: "A map from laser light",
@@ -70,15 +70,6 @@ export const STOPS: Record<RoomId, Stop> = {
     text: "OWLv2, the object detector, finds about a third of the small things within 1.5 m, and sometimes it sees things that are not there. Claude looks twice before it reports.",
     charts: [versus("Wrong finds in 76 searches, fewer is better", 3, 21), versus("Right finds in 76 searches", 63, 52)],
   },
-  spare: {
-    title: "Three simulators",
-    text: "A fast house in plain Python runs hundreds of searches. AI2-THOR draws rendered rooms for the camera. Gazebo runs the real navigation software. The next steps are voice, a kit car in Gazebo, and then the real car.",
-  },
-  music: {
-    title: "Inside one search",
-    text: "Each search is a short chain of decisions. Step through one: what Claude reads, what it says, and which tool it picks.",
-    link: { to: "think", words: "Watch Claude think" },
-  },
   laundry: {
     title: "What a search costs",
     text: "In the first design, Claude picks each drive. In the second, it rates the furniture once and code picks the drives. With a known map, both designs find things equally well.",
@@ -89,6 +80,15 @@ export const STOPS: Record<RoomId, Stop> = {
         { name: "Claude rates once", value: 0.32, who: "claude", unit: "US cents" },
       ],
     }],
+  },
+  music: {
+    title: "Inside one search",
+    text: "Each search is a short chain of decisions. Step through one: what Claude reads, what it says, and which tool it picks.",
+    link: { to: "ride", words: "Ride with Claude" },
+  },
+  spare: {
+    title: "Three simulators",
+    text: "A fast house in plain Python runs hundreds of searches. AI2-THOR draws rendered rooms for the camera. Gazebo runs the real navigation software. The next steps are voice, a kit car in Gazebo, and then the real car.",
   },
 };
 export const ORDER = Object.keys(STOPS) as RoomId[];
@@ -109,43 +109,29 @@ export function openPlaceOf(id: RoomId): Point {
 
 export class Tour {
   readonly player = new PlayerCar();
-  readonly visited = new Set<RoomId>();
   room: RoomId = "hall";
   dog: Point = [PLAYER_START[0] - DOG_BEHIND_M, PLAYER_START[1]];
   isDogWalking = false;
   private route: Route | undefined;
-  private goal: RoomId | undefined;
   private dogNext = 0;
 
-  constructor() {
-    this.visited.add(this.room);
+  get isAtEnd(): boolean {
+    return this.room === ORDER.at(-1);
   }
 
-  get isDone(): boolean {
-    return this.visited.size === ORDER.length;
-  }
-
-  // The next room that you have not seen, and after all of them just the next one.
-  get next(): RoomId {
-    const at = ORDER.indexOf(this.room);
-    const after = [...ORDER.slice(at + 1), ...ORDER.slice(0, at)];
-    return after.find((room) => !this.visited.has(room)) ?? after[0]!;
-  }
-
-  goToNext(): void {
-    this.goal = this.next;
-    this.route = new Route(this.player.at, openPlaceOf(this.goal));
+  // Goes one stop on, or back with -1. The words change at once, and the car drives there.
+  go(by: 1 | -1): void {
+    const next = ORDER[ORDER.indexOf(this.room) + by];
+    if (next === undefined) return;
+    this.room = next;
+    this.route = new Route(this.player.at, openPlaceOf(next));
   }
 
   step(dt: number, drive: Drive): void {
     if (drive !== undefined || this.route?.isDone) this.route = undefined;
     this.player.step(dt, drive ?? this.route?.drive(this.player));
-    const room = roomAt(this.player.at)?.id;
-    // On the way to the next room, the rooms between do not open.
-    if (room !== undefined && (this.route === undefined || room === this.goal)) {
-      this.room = room;
-      this.visited.add(room);
-    }
+    // On the way to a stop, the rooms between do not change the words.
+    if (this.route === undefined) this.room = roomAt(this.player.at)?.id ?? this.room;
     this.walkTheDog(dt);
   }
 

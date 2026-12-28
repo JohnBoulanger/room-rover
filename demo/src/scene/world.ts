@@ -6,9 +6,9 @@ import { BACK, CLAUDE_COLOUR, PIXEL_ROWS, PLAYER_COLOUR, SCAN, SKY_LIGHT, SUN, U
 import { easing } from "../motion.ts";
 import type { CarNow, Picture } from "../picture.ts";
 import { CarModel } from "./car.ts";
-import { type CheerSide, cheerSideOf, STAGE, ViewCamera } from "./camera.ts";
+import { type CheerSide, cheerSideOf, cheerSpot, STAGE, ViewCamera } from "./camera.ts";
 import { DogModel } from "./cavalier.ts";
-import { Confetti, DogRing, Dust, EdgeMarks, LookRing, Track } from "./effects.ts";
+import { Confetti, DogRing, Dust, GoalMark, LookRing, Track } from "./effects.ts";
 import { houseModel } from "./house.ts";
 import { dark, flatPlane, seenPixels, showSeen } from "./meshes.ts";
 import { ScanModel } from "./scan.ts";
@@ -39,7 +39,7 @@ export class World {
   private readonly confetti = new Confetti();
   private readonly lookRing = new LookRing();
   private readonly dogRing = new DogRing();
-  private readonly marks = new EdgeMarks();
+  private readonly goalMark = new GoalMark();
   private now = 0;
   private lastShot: Picture["shot"]["kind"] | undefined;
   private cheerSide: CheerSide | undefined;
@@ -56,7 +56,7 @@ export class World {
     this.scene.add(
       this.house, this.scan.group, this.stageFloor, this.player.group, this.claude.group, this.dog.group,
       this.playerTrack.mesh, this.claudeTrack.mesh, this.dust.mesh, this.confetti.mesh,
-      this.lookRing.mesh, this.dogRing.mesh, this.marks.group,
+      this.lookRing.mesh, this.dogRing.mesh, this.goalMark.group,
     );
   }
 
@@ -106,9 +106,10 @@ export class World {
 
     this.place(this.player, this.playerTrack, player, dt, isFar);
     this.place(this.claude, this.claudeTrack, claude, dt, isFar);
+    if (shot.kind !== "cheer") this.cheerSide = undefined;
+    else this.cheerSide ??= cheerSideOf(shot.dog, shot.winner);
     this.placeDog(picture, isStage ? 1.4 : isFar ? 2.6 : 1, isStill);
-    this.marks.group.visible = picture.marks !== undefined;
-    this.marks.draw(picture.marks ?? [], isStill ? 0 : this.now);
+    this.goalMark.draw(picture.goal, isStill ? 0 : this.now);
     const isFast = shot.kind === "follow" && this.player.speed > DUST_FROM_MPS;
     if (player && isFast && !isStill && style !== "scan") this.dust.from(player.at, player.heading, dt);
     this.dust.step(dt);
@@ -130,10 +131,12 @@ export class World {
     this.dog.group.visible = dog !== undefined;
     this.dogRing.draw(dog?.mood === "is happy" ? dog.at : undefined, this.now);
     if (dog === undefined) return;
-    const hop = { sits: 0, walks: 0.07, "is happy": 0.16 }[dog.mood];
+    const hop = { sits: 0, walks: 0.07, "is happy": 0.07 }[dog.mood];
     const { group } = this.dog;
     group.position.set(dog.at[0], isStill ? 0 : Math.abs(Math.sin(this.now * (dog.mood === "walks" ? 11 : 5.9))) * hop, dog.at[1]);
-    group.rotation.y = -Math.atan2(dog.towards[1] - dog.at[1], dog.towards[0] - dog.at[0]);
+    // In the close-up he looks at the camera, or some spots show only the back of his head.
+    const [x, y] = this.cheerSide ? cheerSpot(dog.at, this.cheerSide, 1.5) : dog.towards;
+    group.rotation.y = -Math.atan2(y - dog.at[1], x - dog.at[0]);
     group.scale.setScalar(DOG_SIZE * size);
     this.dog.wag(isStill ? 0 : this.now);
   }
@@ -158,7 +161,6 @@ export class World {
   private moveCamera({ shot }: Picture, dt: number, isStill: boolean): void {
     const isNew = this.lastShot === undefined;
     const ease = isStill || isNew ? 1 : easing(dt, shot.kind === "follow" && !shot.isFlyingIn ? 7 : 2.5);
-    if (shot.kind !== "cheer") this.cheerSide = undefined;
     switch (shot.kind) {
       case "stage":
         this.view.stage(shot.area);
@@ -170,8 +172,7 @@ export class World {
         this.view.wholeHome(shot.area, ease);
         break;
       case "cheer":
-        this.cheerSide ??= cheerSideOf(shot.dog, shot.winner);
-        this.view.around(shot.dog, this.cheerSide, shot.seconds, ease);
+        this.view.around(shot.dog, this.cheerSide!, shot.seconds, ease, shot.area);
     }
     this.lastShot = shot.kind;
   }

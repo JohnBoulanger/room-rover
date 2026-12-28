@@ -2,7 +2,6 @@
 import * as THREE from "three";
 import { distance, type Point } from "../home.ts";
 import { CLAUDE_COLOUR, INK, PLAYER_COLOUR } from "../look.ts";
-import type { Mark } from "../think.ts";
 import { softBox } from "./meshes.ts";
 
 const DOT_EVERY_M = 0.27;
@@ -172,30 +171,21 @@ export class DogRing {
   }
 }
 
-// The open edges of the map that Claude could pick, and the one that it picked.
-export class EdgeMarks {
+// The place that Claude picked for its next drive.
+export class GoalMark {
   readonly group = new THREE.Group();
-  private readonly open = new THREE.InstancedMesh(new THREE.RingGeometry(0.2, 0.36, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: INK }), 60);
-  private readonly picked = new THREE.Group();
 
   constructor() {
-    this.open.frustumCulled = false;
-    for (const [radius, colour, z] of [[0.72, INK, 0], [0.5, CLAUDE_COLOUR, 0.02]] as const) {
+    for (const [radius, colour, z] of [[0.36, INK, 0.05], [0.25, CLAUDE_COLOUR, 0.06]] as const) {
       const disc = new THREE.CircleGeometry(radius, 32).rotateX(-Math.PI / 2).translate(0, z, 0);
-      this.picked.add(new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: colour })));
+      this.group.add(new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: colour })));
     }
-    this.group.add(this.open, this.picked);
   }
 
-  draw(marks: readonly Mark[], now: number): void {
-    const others = marks.filter((mark) => !mark.isPicked);
-    others.forEach(({ at }, i) => this.open.setMatrixAt(i, new THREE.Matrix4().makeTranslation(at[0], 0.62, at[1])));
-    this.open.count = others.length;
-    this.open.instanceMatrix.needsUpdate = true;
-    const goal = marks.find((mark) => mark.isPicked);
-    this.picked.visible = goal !== undefined;
-    if (goal === undefined) return;
-    this.picked.position.set(goal.at[0], 0.63, goal.at[1]);
-    this.picked.scale.setScalar(1 + 0.14 * Math.sin(now * 5));
+  draw(at: Point | undefined, now: number): void {
+    this.group.visible = at !== undefined;
+    if (at === undefined) return;
+    this.group.position.set(at[0], 0, at[1]);
+    this.group.scale.setScalar(1 + 0.14 * Math.sin(now * 5));
   }
 }

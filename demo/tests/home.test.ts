@@ -30,7 +30,7 @@ describe("the hiding spots", () => {
   it.each(HIDING_SPOTS)("$id shows the dog in the close-up at the end", ({ at }) => {
     const winner = shortestWay(PLAYER_START, (point) => isAtTheDog(point, at))!.at(-1)!;
     const side = cheerSideOf(at, winner);
-    for (const seconds of [0, 1, 2, 3]) expect(isInFullView(cheerSpot(at, side, seconds), at)).toBe(true);
+    for (const seconds of [0, 1, 2, 3, 60]) expect(isInFullView(cheerSpot(at, side, seconds), at)).toBe(true);
   });
 
   it("are hidden from most of their rooms", () => {

@@ -2,13 +2,22 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-28 Easier pages about the project and about a search
+
+- Change: "House tour" is now "About this project". Back and Next move the car and the dog from room to room, and on a phone nobody has to push the car.
+- Change: "Watch Claude think" is now "Ride with Claude". The camera follows the car, the page says in plain words what Claude does, and the raw text is behind a click.
+- Failure: at the end of a ride, the camera turned on until furniture hid the dog, because the clear view was only checked for 3 s. It now stops after 3 s, and the test also checks 60 s.
+- Failure: in 3 of the 14 searches that find the dog, the close-up showed the back of his head. He now looks at the camera.
+- Tests: 177 in `demo/tests/`. I looked at four screen sizes in a browser, from 360 x 640 to 1280 x 800 pixels, and not at a real phone.
+- No picture: the picture of the first entry about the race demo shows the new ride.
+
 ## 2026-12-28 Coloured rooms in the race demo
 
 - Change: the furniture has colours again, and each of the 11 rooms has its own accent, a rug, a floor of boards or tiles, and small things. The home file did not change, so the search files stay valid.
 - Failure: the close-up at the end of a race showed only the desk top when the dog was under the spare desk. The camera now also tries low places, and a test checks the close-up of all 16 spots.
 - Failure: the first places of the dog bowls, the shoes, and the spare paper were on floor where a car drives. A new test found them.
 - Tests: 174 in `demo/tests/`.
-- No picture: the picture of the entry below shows the new rooms.
+- No picture: the picture of the first entry about the race demo shows the new rooms.
 
 ## 2026-12-28 A race against Claude that runs in the browser
 
@@ -21,7 +30,7 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 - Failure: the first hiding spots were too easy. The new ones show from 34% of the free floor of their room on average, and from 52% at most.
 - Tests: 152 in `demo/tests/`. They win a race to each spot with a scripted driver, and they check that the numbers of the tour are in `README.md` or in this log.
 
-![Four views of the demo: the home page with the dog between two cars, a race seen from above, a search step by step on the map, and the view of the laser scanner](images/race-demo.png)
+![Four views of the demo: the home page with the dog between two cars, a race seen from above, a ride along with a search, and the view of the laser scanner](images/race-demo.png)
 
 ## 2026-12-13 Claude with the measured detector: fewer false finds than the program
 

@@ -9,11 +9,11 @@ import { isStandIn, type Run } from "./run.ts";
 import { another, pickRun, runOf } from "./runs.ts";
 import { World } from "./scene/world.ts";
 import { Tour } from "./tour.ts";
+import { AboutView } from "./views/about.ts";
 import { homeView } from "./views/home.ts";
 import { RaceView } from "./views/race.ts";
+import { RideView } from "./views/ride.ts";
 import { RobotView } from "./views/robot.ts";
-import { ThinkView } from "./views/think.ts";
-import { TourView } from "./views/tour.ts";
 import type { View } from "./views/view.ts";
 
 const LONGEST_STEP_S = 0.05;
@@ -24,7 +24,7 @@ const chosen = new URLSearchParams(location.search).get("dog");
 const nextRun = async (): Promise<Run> => (chosen === null ? undefined : await runOf(chosen)) ?? (await pickRun());
 
 let view: View = homeView();
-// The last race, so that "Watch Claude think" shows how Claude did in it.
+// The last race, so that "Ride with Claude" shows how Claude did in it.
 let lastRun: Run | undefined;
 let lastSpot: Spot | undefined;
 let tour: Tour | undefined;
@@ -50,16 +50,16 @@ async function viewFor(name: string, again: () => void): Promise<View> {
       byId("stand-in").classList.toggle("is-gone", !isStandIn(lastRun));
       byId("again").onclick = again;
       return new RaceView(lastRun, isStill);
-    case "think":
+    case "ride":
       lastRun ??= await nextRun();
-      return new ThinkView(lastRun, isStill, () => {
+      return new RideView(lastRun, isStill, () => {
         lastRun = undefined;
         again();
       });
-    case "tour":
+    case "about":
       // Coming back from another view goes on in the same room.
       tour ??= new Tour();
-      return new TourView(tour);
+      return new AboutView(tour);
     case "robot":
       lastSpot = another(HIDING_SPOTS, lastSpot);
       byId("robot-again").onclick = again;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CELLS } from "../src/grid.ts";
-import { HIDING_SPOTS, HOME_DEPTH, HOME_WIDTH } from "../src/home.ts";
+import { distance, HIDING_SPOTS, HOME_DEPTH, HOME_WIDTH } from "../src/home.ts";
+import { doesOf, pagesOf, Ride } from "../src/ride.ts";
 import { isStandIn } from "../src/run.ts";
-import { pagesOf, Think } from "../src/think.ts";
 import { DT, RUNS, runTo } from "./play.ts";
 
 it("has one search for each hiding spot, at the place of the spot", () => {
@@ -24,21 +24,22 @@ describe.each(RUNS)("the search $id", (run) => {
     const pages = pagesOf(run);
     expect(pages).toHaveLength(run.steps.length + 1);
     expect(pages[0]!.got).toContain("Find: Dog");
-    for (const page of pages) expect(page.got).not.toBe("");
-    for (const { marks } of pages) expect(marks.filter((mark) => mark.isPicked).length).toBeLessThanOrEqual(1);
+    for (const page of pages.slice(0, -1)) expect(page.got).not.toBe("");
+    for (const page of pages) expect(page.does).toMatch(/^[A-Z\d].*\.$/);
+    for (const { goal, picks } of pages) expect(goal !== undefined).toBe(picks.includes("go_to"));
   });
 });
 
-describe("Watch Claude think", () => {
+describe("Ride with Claude", () => {
   it("plays to the end by itself and stops there", () => {
-    const think = new Think(runTo("table"));
-    for (let i = 0; i < 300 / DT && think.isPlaying; i++) think.step(DT, false);
-    expect(think.index).toBe(think.pages.length - 1);
-    expect(think.at).toEqual(think.run.trail.at(-1));
+    const ride = new Ride(runTo("table"));
+    for (let i = 0; i < 300 / DT && ride.isPlaying; i++) ride.step(DT, false);
+    expect(ride.index).toBe(ride.pages.length - 1);
+    expect(distance(ride.at, ride.run.dog)).toBeLessThan(1.1);
   });
 
   it("shows the same map for a step from both sides", () => {
-    const [on, back] = [new Think(runTo("table")), new Think(runTo("table"))];
+    const [on, back] = [new Ride(runTo("table")), new Ride(runTo("table"))];
     on.isPlaying = false;
     for (const page of [1, 2, 3]) {
       on.goTo(page);
@@ -50,11 +51,25 @@ describe("Watch Claude think", () => {
     expect([...back.seen]).toEqual([...on.seen]);
   });
 
+  it("keeps the reason for a drive on the page until the car is there", () => {
+    const ride = new Ride(runTo("table"));
+    ride.goTo(1);
+    ride.goTo(2);
+    expect(ride.shown).toBe(ride.pages[1]);
+    for (let i = 0; i < 6 / DT; i++) ride.step(DT, true);
+    expect(ride.shown).toBe(ride.page);
+  });
+
+  it("says in plain words what Claude does", () => {
+    const calls = [{ tool: "go_to", input: { place: "ShelvingUnit_1" } }, { tool: "look_around", input: {} }];
+    expect(doesOf(calls)).toBe("Drives to shelving unit 1, then looks around.");
+  });
+
   it("stays inside its steps", () => {
-    const think = new Think(runTo("table"));
-    think.goTo(-1);
-    expect(think.index).toBe(0);
-    think.goTo(999);
-    expect(think.index).toBe(think.pages.length - 1);
+    const ride = new Ride(runTo("table"));
+    ride.goTo(-1);
+    expect(ride.index).toBe(0);
+    ride.goTo(999);
+    expect(ride.index).toBe(ride.pages.length - 1);
   });
 });

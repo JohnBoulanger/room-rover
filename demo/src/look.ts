@@ -47,7 +47,7 @@ export const ROOM_LOOKS: Record<RoomId, { floor: Floor; pop: string; popLight: s
   spare: { floor: boards, pop: "#2fa596", popLight: "#8dd3c8", rug: "#f9d3dc" },
 };
 
-// The part of the house that Claude has not seen yet, when you watch it think.
+// The part of the house that Claude has not seen yet, when you ride with it.
 export const UNSEEN = "#a3b9cf";
 // The view of the laser scanner: what it has not seen, the floor that it saw, and what it hit.
 export const SCAN = { back: "#141d2b", floor: "#26374c", hit: "#8ff5ff" } as const;

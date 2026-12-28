@@ -46,9 +46,13 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
   text-decoration: none;
   cursor: pointer;
 }
-.go:hover { background: color-mix(in srgb, var(--ink) 82%, var(--panel)); }
+.go:disabled { opacity: 0.4; cursor: default; }
 .second { background: var(--back); color: var(--ink); }
-.second:hover { background: color-mix(in srgb, var(--back) 78%, var(--ink)); }
+/* A finger leaves the look of a hover on a button, so only a mouse gets one. */
+@media (hover: hover) {
+  .go:hover { background: color-mix(in srgb, var(--ink) 82%, var(--panel)); }
+  .second:hover { background: color-mix(in srgb, var(--back) 78%, var(--ink)); }
+}
 
 /* Home */
 .home {
@@ -87,7 +91,7 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
 #stick { position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 22%, transparent); pointer-events: none; }
 #stick i { position: absolute; left: 32px; top: 32px; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 72%, transparent); }
 
-/* Panels: the end cards, the tour, and the steps of Claude */
+/* Panels: the end cards, the project, and the ride */
 .panel {
   position: absolute;
   left: var(--edge);
@@ -120,8 +124,9 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .buttons .go { flex: 1 1 auto; padding: 0 14px; font-size: 24px; white-space: nowrap; }
 
-/* Tour */
+/* About this project */
 .panel .buttons { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 8px 20px 20px; background: var(--panel); }
+#stop-link { width: fit-content; padding: 4px 0; font-size: 24px; }
 #stop-picture { width: 100%; image-rendering: pixelated; }
 #stop-note:empty, #stop-charts:empty { display: none; }
 #stop-charts { display: grid; gap: 14px; }
@@ -131,13 +136,16 @@ figure p + p { margin-top: 6px; }
 figure i { grid-column: 1 / -1; height: 12px; background: var(--ink); }
 figure i.claude { background: var(--claude); }
 
-/* Steps of Claude */
-#think-got { height: clamp(96px, 21vh, 210px); padding: 10px 12px; overflow: auto; background: color-mix(in srgb, var(--back) 40%, var(--panel)); font: 13px/1.45 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; user-select: text; -webkit-user-select: text; }
-#think-says { min-height: 2.4em; }
-#think-does { min-height: 96px; padding-top: 10px; border-top: 3px solid var(--back); list-style: none; }
-#think-does li + li { margin-top: 4px; }
-#think-does code { display: block; font: 13px/1.4 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; }
-#think-slider { width: 100%; height: 24px; margin: 0; accent-color: var(--ink); touch-action: none; }
+/* The ride with Claude: a low panel, so that the house keeps the screen */
+.ride { top: auto; bottom: 56px; left: 0; right: 0; width: min(520px, calc(100% - 2 * var(--edge))); margin: 0 auto; gap: 10px; padding: 14px 20px 20px; }
+#ride-does { min-height: 1.2em; font-size: 26px; }
+#ride-slider { width: 100%; height: 24px; margin: 0; accent-color: var(--ink); touch-action: none; }
+.side { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 20px; font-size: 20px; }
+.side details[open] { flex: 1 0 100%; }
+.side .link { margin-left: auto; padding: 6px 0; border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline 2px; text-underline-offset: 4px; cursor: pointer; }
+summary { padding: 6px 0; cursor: pointer; }
+.ride h2.quiet { margin: 0; }
+.ride pre { max-height: clamp(84px, 20vh, 190px); padding: 8px 12px; overflow: auto; background: color-mix(in srgb, var(--back) 40%, var(--panel)); font: 13px/1.45 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; user-select: text; -webkit-user-select: text; }
 
 footer { position: absolute; left: var(--edge); right: var(--edge); bottom: 12px; display: flex; align-items: center; gap: 16px; pointer-events: none; }
 
@@ -146,6 +154,7 @@ footer a { pointer-events: auto; padding: 2px 10px 4px; background: var(--panel)
 .metres { display: flex; gap: 10px; }
 .metres > span { display: flex; align-items: center; gap: 6px; padding: 1px 8px 1px 4px; background: var(--panel); }
 #stand-in { font-size: 19px; }
+#game[data-scene="ride"] #stand-in { padding: 2px 10px 4px; background: var(--panel); }
 #stand-in.is-gone { display: none; }
 #no-3d { position: absolute; inset: 40% 20px auto; text-align: center; }
 
@@ -158,13 +167,11 @@ footer a { pointer-events: auto; padding: 2px 10px 4px; background: var(--panel)
   .panel { left: 8px; right: 8px; width: auto; gap: 8px; padding: 12px 14px 14px; }
   .card { top: 8px; transform: none; }
   .card .more { flex-direction: row; gap: 0 18px; }
-  .stop, .think { top: auto; bottom: 48px; max-height: 52%; }
+  .stop, .ride { top: auto; bottom: 56px; max-height: 60%; }
+  #ride-does { min-height: 2.4em; }
   .panel .buttons { bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 14px; }
-  .think { max-height: 60%; }
-  .think .go { min-width: 0; padding: 0 6px; font-size: 21px; }
-  #think-got { height: 84px; }
-  #think-does { min-height: 66px; }
-  #game[data-scene="tour"] .hints { bottom: auto; top: 12px; }
+  .stop .go { min-height: 56px; font-size: 28px; }
+  .ride pre { max-height: 84px; }
   #stand-in { font-size: 17px; line-height: 1.05; }
 }
 /* A phone on its side */
@@ -174,10 +181,12 @@ footer a { pointer-events: auto; padding: 2px 10px 4px; background: var(--panel)
   .home > p { margin-top: 4px; font-size: 22px; }
   .start { flex-direction: row; gap: 28px; }
   .start .go { min-height: 48px; font-size: 30px; }
-  .think .go { min-width: 0; min-height: 40px; padding: 0 6px; font-size: 21px; }
+  .ride { right: auto; left: var(--edge); width: 384px; padding: 10px 16px 16px; gap: 6px; }
+  .ride .go { min-height: 40px; }
+  .stop #stop-text { font-size: 20px; }
 }
 @media (min-width: 760px) {
-  #game[data-scene="tour"] .hints { left: 400px; }
+  #game[data-scene="about"] .hints { left: 400px; }
 }
 /* On the home page nothing is behind the link. */
 #game[data-scene="home"] footer a { padding-right: 0; background: none; }
