@@ -12,7 +12,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# The static, tests, and viewer jobs run at the same time. Together with the coverage job, they
+# The static, tests, viewer, and demo jobs run at the same time. Together with the coverage job, they
 # run what `uv run poe check` runs.
 jobs:
   static:
@@ -90,3 +90,15 @@ jobs:
           cache-dependency-path: viewer/home-replay/package-lock.json
       - run: npm --prefix viewer/home-replay ci --no-audit --no-fund
       - run: npm --prefix viewer/home-replay run check
+
+  demo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - run: npm --prefix demo ci --no-audit --no-fund
+      - run: npm --prefix demo run check

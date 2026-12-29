@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Where's the dog? Race Claude to find him</title>
+    <meta name="description" content="Drive a small rover through a pixel house and find the hidden dog before Claude does. Then ride with Claude, see what its robot sees, and read how the project works." />
+    <meta name="theme-color" content="#bcd0e4" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <main id="game" tabindex="-1">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div id="stick" hidden><i></i></div>
+
+      <section class="home" data-show="home">
+        <h1>Where's the dog?</h1>
+        <p>Race Claude through the house. The first one to find him wins.</p>
+        <div class="start">
+          <a class="go" href="#race">Play</a>
+          <nav class="more" aria-label="More to see"></nav>
+        </div>
+      </section>
+
+      <p id="count" class="shout" data-show="count" aria-live="assertive" hidden></p>
+      <p id="cheer" class="shout" data-show="cheer" aria-live="polite" hidden></p>
+
+      <section class="talk" data-show="race ride" aria-live="polite" hidden>
+        <span class="claude-car"></span>
+        <p id="said"></p>
+      </section>
+      <canvas id="map" data-show="count race ride" aria-hidden="true" hidden></canvas>
+      <p id="pin" data-show="race" hidden>Claude <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5 14 8 3 13.5 6 8z" fill="currentColor" /></svg></p>
+
+      <div class="hints" data-show="count race robot about" hidden>
+        <p id="news" aria-live="polite"></p>
+        <p id="how"></p>
+      </div>
+
+      <section class="panel card" data-show="card" hidden>
+        <h2 id="result"></h2>
+        <p id="where"></p>
+        <canvas id="end-map" role="img" aria-label="Both routes on the map of the home"></canvas>
+        <p class="ways">
+          <span class="player-car">You <b id="player-end"></b></span>
+          <span class="claude-car">Claude <b id="claude-end"></b></span>
+          <span>Shortest <b id="shortest"></b></span>
+        </p>
+        <button type="button" class="go" id="again">Race again</button>
+        <nav class="more" aria-label="More to see"></nav>
+      </section>
+
+      <section class="panel card" data-show="robot-card" hidden>
+        <h2>You found him</h2>
+        <p id="robot-where"></p>
+        <p id="robot-mapped"></p>
+        <button type="button" class="go" id="robot-again">Search again</button>
+        <nav class="more" data-but="robot" aria-label="More to see"></nav>
+      </section>
+
+      <section class="panel stop" data-show="about" aria-live="polite" hidden>
+        <p class="small"><span>About this project</span><span id="stop-count"></span></p>
+        <h2 id="stop-title"></h2>
+        <p id="stop-text"></p>
+        <img id="stop-picture" alt="A drawn dog under a dining table in a simulated house" hidden />
+        <div id="stop-charts"></div>
+        <p id="stop-note" class="small"></p>
+        <a id="stop-link" href="#"></a>
+        <p class="buttons">
+          <button type="button" class="go second" id="stop-back">Back</button>
+          <button type="button" class="go" id="stop-next">Next</button>
+        </p>
+      </section>
+
+      <section class="panel ride" data-show="ride" hidden>
+        <p class="small"><span>Ride with Claude</span><span id="ride-step"></span></p>
+        <p id="ride-does"></p>
+        <input type="range" id="ride-slider" min="0" value="0" aria-label="Step of the search" />
+        <div class="side">
+          <details id="ride-raw">
+            <summary>Show the raw text</summary>
+            <h2 class="quiet">Claude reads</h2>
+            <pre id="ride-got" tabindex="0"></pre>
+            <h2 class="quiet">Claude picks</h2>
+            <pre id="ride-picks"></pre>
+          </details>
+          <button type="button" class="link" id="ride-other">Other search</button>
+        </div>
+        <p class="buttons">
+          <button type="button" class="go second" id="ride-back">Back</button>
+          <button type="button" class="go" id="ride-play">Pause</button>
+          <button type="button" class="go second" id="ride-on">Next</button>
+        </p>
+      </section>
+
+      <footer>
+        <p class="metres" data-show="count race robot" hidden>
+          <span class="player-car"><b id="player-driven"></b></span>
+          <span class="claude-car" data-show="count race"><b id="claude-driven"></b></span>
+          <span data-show="robot"><b id="mapped"></b></span>
+        </p>
+        <p id="stand-in" data-show="home card ride" hidden>Preview: a simple program stands in for Claude's car.</p>
+        <p class="links">
+          <a href="#" data-show="count race card about ride robot robot-card" hidden>Home</a>
+          <a href="https://github.com/JohnBoulanger/room-rover" data-show="home">See the code</a>
+        </p>
+      </footer>
+      <p id="no-3d" hidden>This page needs WebGL, the 3D drawing of the browser, and it is off here.</p>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

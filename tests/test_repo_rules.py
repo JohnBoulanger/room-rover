@@ -17,7 +17,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 STACK_FILE = REPO_ROOT / "docs" / "stack.toml"
 PACKAGE_FILES = sorted((REPO_ROOT / "packages").glob("*/pyproject.toml"))
 PERCEPTION_FILE = REPO_ROOT / "perception" / "pyproject.toml"
-VIEWER_PACKAGE_FILE = REPO_ROOT / "viewer" / "home-replay" / "package.json"
+NODE_PACKAGE_FILES = {
+    "viewer": REPO_ROOT / "viewer" / "home-replay" / "package.json",
+    "demo": REPO_ROOT / "demo" / "package.json",
+}
 MIN_WHY_LENGTH = 20
 
 COMMENT_FREE_FOLDERS = ("packages", "tests")
@@ -450,17 +453,19 @@ def test_every_perception_dependency_has_a_reason() -> None:
     assert used == documented, difference_message(used, documented)
 
 
-def test_every_viewer_dependency_has_a_reason() -> None:
-    package = cast("dict[str, dict[str, str]]", json.loads(VIEWER_PACKAGE_FILE.read_text("utf-8")))
+@pytest.mark.parametrize("section", NODE_PACKAGE_FILES)
+def test_every_node_dependency_has_a_reason(section: str) -> None:
+    file = NODE_PACKAGE_FILES[section]
+    package = cast("dict[str, dict[str, str]]", json.loads(file.read_text("utf-8")))
     used = {*package.get("dependencies", {}), *package.get("devDependencies", {})}
-    documented = set(stack_section("viewer"))
+    documented = set(stack_section(section))
     assert used == documented, difference_message(used, documented)
 
 
 def test_every_reason_is_a_real_sentence() -> None:
     entries = [
         (f"{section}.{name}", entry)
-        for section in ("python", "perception", "viewer")
+        for section in ("python", "perception", *NODE_PACKAGE_FILES)
         for name, entry in stack_section(section).items()
     ]
     for name, entry in entries:

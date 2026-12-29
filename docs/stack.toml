@@ -75,3 +75,23 @@ why = "Serves the replay app while I work on it and builds it into static files.
 
 [viewer.vitest]
 why = "Runs the tests of the replay app with the same module rules as Vite. The tests read the golden replay fixture that the Python test also checks."
+
+# The race demo in demo/ is TypeScript. npm installs these from its own package-lock.json (decision 0047).
+
+[demo."@fontsource/jersey-10"]
+why = "The pixel typeface Jersey 10 as a file of the page, so a visitor loads nothing from a font service. Its license is the SIL Open Font License 1.1."
+
+[demo."@types/three"]
+why = "The types of Three.js, which ships none itself. The strict type check needs them."
+
+[demo.three]
+why = "Draws the house, the cars, and the dog in 3D with the graphics card of the visitor. It gives the camera, the light, and the shadows, which take thousands of lines in plain WebGL."
+
+[demo.typescript]
+why = "Checks the types of the demo in strict mode. The home and the recorded searches are typed records, so a change to their shape shows as an error."
+
+[demo.vite]
+why = "Serves the demo while I work on it and builds it into static files. It loads each recorded search only when a race plays it."
+
+[demo.vitest]
+why = "Runs the tests of the demo rules, such as a won race to each hiding spot, with the same module rules as Vite and with no browser."
