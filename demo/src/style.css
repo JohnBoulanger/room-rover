@@ -154,7 +154,7 @@ footer a { pointer-events: auto; padding: 2px 10px 4px; background: var(--panel)
 .metres { display: flex; gap: 10px; }
 .metres > span { display: flex; align-items: center; gap: 6px; padding: 1px 8px 1px 4px; background: var(--panel); }
 #stand-in { font-size: 19px; }
-#game[data-scene="ride"] #stand-in { padding: 2px 10px 4px; background: var(--panel); }
+#game:not([data-scene="home"]) #stand-in { padding: 2px 10px 4px; background: var(--panel); }
 #stand-in.is-gone { display: none; }
 #no-3d { position: absolute; inset: 40% 20px auto; text-align: center; }
 

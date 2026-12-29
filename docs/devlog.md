@@ -2,6 +2,14 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-29 A garden around the house of the race demo
+
+- Change: the house stood on plain blue. It now stands on its own land, with a front porch and path, a driveway with a parked car, a street, flower beds, and a back garden with a patio, vegetables, and a dog house. All of it is in `demo/src/garden.ts` and only for the eye.
+- Why a garden: I compared it with a night sky and a blueprint in a preview, and it makes the house look like a home.
+- Tests: 200 in `demo/tests/`. New ones check that nothing in the garden has a car colour, stands in the house, or blocks the path. I looked at the race, the end card, the ride, and the project page at 1280 x 800 pixels, and at three of them at 390 x 844 pixels, not on a real phone.
+
+![The end card of a race, with the house in its garden next to a street](images/race-demo-garden.png)
+
 ## 2026-12-29 CI in 38 s
 
 - Change: a CI run takes 38 s, and it took 103 s before. The same 562 tests run. The 50 longest run with no coverage, in their own job (decision 0008).
@@ -15,7 +23,7 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 - Change: the furniture, the rugs, and the floors have stronger colours. No furniture is close to the red or the yellow of a car.
 - Failure: the first stronger brown, orange, and pink were too close to the car colours, and the colour test found all three.
 - Tests: 196 in `demo/tests/`, with new ones for the map. I looked at the race, the end card, the ride, and the project page in a browser at 1280 x 800 pixels, and at the race, the end card, and the ride at 390 x 844 pixels.
-- No picture: the background will change next, and one new picture will then show both.
+- No picture: the entry about the garden shows the new map and colours.
 
 ## 2026-12-28 Easier pages about the project and about a search
 

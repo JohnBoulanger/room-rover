@@ -47,6 +47,33 @@ export const ROOM_LOOKS: Record<RoomId, { floor: Floor; pop: string; popLight: s
   spare: { floor: boards, pop: "#1faf9c", popLight: "#6cdfcd", rug: "#f9bccb" },
 };
 
+// The land around the house (src/garden.ts). The grass is pale, so the house stands out from it.
+export const GARDEN = {
+  grass: "#a9d38f",
+  grassDark: "#9dca83",
+  grassLight: "#b5dc9c",
+  tuft: "#86b96e",
+  leaf: "#4fae62",
+  leafLight: "#62bf72",
+  leafTop: "#7dcf88",
+  trunk: "#a8703f",
+  earth: "#8a6248",
+  plank: "#dcb58a",
+  plankLine: "#c49a6c",
+  stone: "#e6dcc8",
+  pavement: "#d9dde2",
+  joint: "#bfc6cf",
+  road: "#7d8899",
+  door: "#20ac9a",
+  carPaint: "#5a8fe6",
+  glass: "#bfe4f5",
+  tyre: "#33425f",
+  white: "#ffffff",
+  pink: "#f588a9",
+  violet: "#a486ef",
+  blue: "#6da0f7",
+} as const;
+
 // The part of the house that Claude has not seen yet, when you ride with it.
 export const UNSEEN = "#a3b9cf";
 // The view of the laser scanner: what it has not seen, the floor that it saw, and what it hit.

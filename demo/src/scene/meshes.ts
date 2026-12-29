@@ -70,9 +70,9 @@ export class Batches {
     else list.push(flat);
   }
 
-  addTo(parent: THREE.Object3D): void {
+  addTo(parent: THREE.Object3D, finish: (material: THREE.Material) => THREE.Material = darkWhereUnseen): void {
     for (const [colour, shapes] of this.shapes) {
-      const mesh = new THREE.Mesh(mergeGeometries(shapes), darkWhereUnseen(paint(colour, colour === "#ffffff" ? 0.5 : 0.85)));
+      const mesh = new THREE.Mesh(mergeGeometries(shapes), finish(paint(colour, colour === "#ffffff" ? 0.5 : 0.85)));
       mesh.castShadow = mesh.receiveShadow = true;
       parent.add(mesh);
     }

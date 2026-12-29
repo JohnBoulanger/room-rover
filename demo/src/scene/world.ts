@@ -9,6 +9,7 @@ import { CarModel } from "./car.ts";
 import { type CheerSide, cheerSideOf, cheerSpot, STAGE, ViewCamera } from "./camera.ts";
 import { DogModel } from "./cavalier.ts";
 import { Confetti, DogRing, Dust, GoalMark, LookRing, Track } from "./effects.ts";
+import { gardenModel } from "./garden.ts";
 import { houseModel } from "./house.ts";
 import { dark, flatPlane, seenPixels, showSeen } from "./meshes.ts";
 import { ScanModel } from "./scan.ts";
@@ -29,6 +30,7 @@ export class World {
   private readonly sun = new THREE.DirectionalLight("#ffffff", SUN * Math.PI);
   private readonly stageFloor = new THREE.Mesh(flatPlane(400, 400), new THREE.ShadowMaterial({ opacity: 0.2 }));
   private readonly house = houseModel();
+  private readonly garden = gardenModel();
   private readonly scan = new ScanModel();
   private readonly dog = new DogModel();
   private readonly player = new CarModel(PLAYER_COLOUR);
@@ -54,7 +56,7 @@ export class World {
     this.addLight();
     this.stageFloor.receiveShadow = true;
     this.scene.add(
-      this.house, this.scan.group, this.stageFloor, this.player.group, this.claude.group, this.dog.group,
+      this.house, this.garden, this.scan.group, this.stageFloor, this.player.group, this.claude.group, this.dog.group,
       this.playerTrack.mesh, this.claudeTrack.mesh, this.dust.mesh, this.confetti.mesh,
       this.lookRing.mesh, this.dogRing.mesh, this.goalMark.group,
     );
@@ -97,7 +99,7 @@ export class World {
     const isStage = shot.kind === "stage";
     const isFar = shot.kind === "whole home";
     this.fit(isFar);
-    this.house.visible = style !== "scan" && !isStage;
+    this.house.visible = this.garden.visible = style !== "scan" && !isStage;
     this.scan.group.visible = style === "scan";
     this.stageFloor.visible = isStage;
     (this.scene.background as THREE.Color).set(style === "scan" ? SCAN.back : BACK);
