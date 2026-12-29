@@ -97,6 +97,7 @@ def test_a_house_with_too_few_kinds_of_targets_gives_no_row() -> None:
     assert make_row_task(house, 0, seed=1, length=len(target_kinds(house)) + 1) is None
 
 
+@pytest.mark.slow
 def test_the_plain_list_finds_each_target_of_a_row_and_keeps_one_trail() -> None:
     task = house_2_task()
 
@@ -115,6 +116,7 @@ def test_the_plain_list_finds_each_target_of_a_row_and_keeps_one_trail() -> None
     assert trial.scans[0].trail_index == 0
 
 
+@pytest.mark.slow
 def test_the_plain_list_finds_a_target_that_it_saw_in_an_earlier_find_without_a_new_search() -> (
     None
 ):
@@ -161,6 +163,7 @@ def test_spl_is_one_for_a_found_target_with_no_drive_and_zero_for_a_miss() -> No
     assert (found.spl, missed.spl, longer.spl) == (1.0, 0.0, 0.5)
 
 
+@pytest.mark.slow
 def test_the_summary_has_one_line_for_each_searcher_and_place_in_the_row() -> None:
     trials = run_rows(list(make_row_tasks(houses(), 1, 1, 3)), houses(), [PLAIN_LIST_ENTRANT])
 
@@ -176,6 +179,7 @@ def test_the_summary_has_one_line_for_each_searcher_and_place_in_the_row() -> No
     assert rooms_named_right(trials) == {"nearest place first": NamingCount(areas, 0, 0)}
 
 
+@pytest.mark.slow
 def test_the_shortest_path_of_a_later_find_starts_where_the_find_before_it_ended() -> None:
     house = houses()[2]
     (trial,) = run_row(house_2_task(), house, [PLAIN_LIST_ENTRANT])
@@ -229,6 +233,7 @@ def test_run_rows_stops_before_the_next_row_when_asked() -> None:
 ROW_COMMAND = [str(SAMPLE_FILE), "--houses", "3", "--tasks-per-house", "1", "--row", "3"]
 
 
+@pytest.mark.slow
 def test_the_row_option_prints_one_line_for_each_place_in_the_row_and_writes_the_rows(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -261,6 +266,7 @@ class ModelMaker:
         return ScriptedModel(self.script)
 
 
+@pytest.mark.slow
 def test_the_agent_option_with_rows_adds_the_model_agent_and_counts_the_named_areas(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

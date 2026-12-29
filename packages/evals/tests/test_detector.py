@@ -74,6 +74,7 @@ def test_with_the_detector_a_report_of_a_target_on_the_floor_is_a_success() -> N
     assert grade(report, "Mug", house, [FAR_EYE], found_ids=found_ids) is Outcome.SUCCESS
 
 
+@pytest.mark.slow
 def test_each_searcher_meets_the_finds_of_the_task_and_the_repeat() -> None:
     twins = [Entrant("first", nearest_room_first), Entrant("second", nearest_room_first)]
     trails_differ_between_repeats = False
@@ -99,6 +100,7 @@ def test_the_detector_changes_the_searches_and_off_keeps_the_old_ones() -> None:
     assert [trial.shortest_path_m for trial in off] == [trial.shortest_path_m for trial in on]
 
 
+@pytest.mark.slow
 def test_a_row_with_the_detector_repeats_for_twins_and_changes_with_the_repeat() -> None:
     twins = [
         RowEntrant("first", PLAIN_LIST_ENTRANT.make),
@@ -145,6 +147,7 @@ def test_the_explore_agent_with_the_detector_gets_the_prompt_of_the_detector() -
     assert model.requests[0].system_prompt == with_detector(EXPLORE_PROMPT)
 
 
+@pytest.mark.slow
 def test_the_detector_option_names_itself_first_counts_after_the_table_and_writes_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -161,6 +164,7 @@ def test_the_detector_option_names_itself_first_counts_after_the_table_and_write
     assert json.loads(out.read_text(encoding="utf-8"))["detector"] == "owlv2"
 
 
+@pytest.mark.slow
 def test_the_row_option_takes_the_detector_and_writes_it(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

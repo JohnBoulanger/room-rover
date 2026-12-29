@@ -41,6 +41,7 @@ def spot(home: DemoHome, spot_id: str) -> HidingPlace:
     return next(place for place in home.hiding_spots if place.id == spot_id)
 
 
+@pytest.mark.slow
 def test_each_spot_can_be_reached_and_is_out_of_sight_of_the_start(home: DemoHome) -> None:
     grid = grid_of(home.house)
     for place in home.hiding_spots:

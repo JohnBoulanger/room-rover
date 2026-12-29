@@ -416,6 +416,7 @@ def test_fewer_than_one_trial_is_an_error(trials: str, capsys: pytest.CaptureFix
     assert "the number of trials must be 1 or more" in capsys.readouterr().err
 
 
+@pytest.mark.slow
 def test_the_faults_option_names_the_failures_first_and_counts_them_after_the_table(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -524,6 +525,7 @@ def test_the_moved_option_with_no_find_again_option_is_an_error(
     assert "--moved needs --find-again" in capsys.readouterr().err
 
 
+@pytest.mark.slow
 def test_the_moved_option_splits_the_results_and_keeps_the_tasks_that_did_not_move(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

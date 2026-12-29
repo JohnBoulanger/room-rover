@@ -129,6 +129,9 @@ addopts = [
 strict_xfail = true
 filterwarnings = ["error"]
 testpaths = ["packages", "tests"]
+markers = [
+    "slow: a long search. Coverage makes it about 5 times slower, so it runs with no coverage.",
+]
 
 [tool.coverage.run]
 branch = true
@@ -213,6 +216,14 @@ sequence = [
     { cmd = "shellcheck scripts/*.sh perception/*.sh .githooks/pre-commit" },
 ]
 
+[tool.poe.tasks.test-covered]
+help = "Run each test without the mark slow, and check the coverage."
+cmd = "pytest -m 'not slow'"
+
+[tool.poe.tasks.test-slow]
+help = "Run the tests with the mark slow. Coverage would make them about 5 times slower, so it is off."
+cmd = "pytest --no-cov -m slow"
+
 [tool.poe.tasks.check-viewer]
 help = "Type-check and test the TypeScript of viewer/home-replay."
 shell = "npm --prefix viewer/home-replay run check"
@@ -240,7 +251,8 @@ sequence = [
 help = "Run all checks for Python, the shell scripts, the replay app, and the race demo."
 sequence = [
     { ref = "check-static" },
-    { cmd = "pytest" },
+    { ref = "test-covered" },
+    { ref = "test-slow" },
     { ref = "check-viewer" },
     { ref = "check-demo" },
 ]

@@ -3,6 +3,7 @@ from dataclasses import replace
 from itertools import islice
 from pathlib import Path
 
+import pytest
 from car_agent import DEFAULT_LIMITS, ScriptedModel
 from car_core import (
     FURNITURE_KINDS,
@@ -153,6 +154,7 @@ def sample_find_again_tasks(*, moved: bool) -> list[tuple[SearchTask, House]]:
     return [(again, house) for again, house in made if again is not None]
 
 
+@pytest.mark.slow
 def test_moved_targets_are_the_same_for_the_same_seed_and_only_some_tasks_move() -> None:
     with_moves = sample_find_again_tasks(moved=True)
 
@@ -205,6 +207,7 @@ def reports_the_sighting(again: SearchTask) -> Entrant:
     return Entrant("reports the sighting", search)
 
 
+@pytest.mark.slow
 def test_the_second_search_of_a_moved_task_is_valid_and_the_old_place_is_a_false_find() -> None:
     moved = [(again, house) for again, house in sample_find_again_tasks(moved=True) if again.moved]
 
