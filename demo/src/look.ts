@@ -12,39 +12,39 @@ export const BACK = "#bcd0e4";
 export const HOUSE = { wall: "#ffffff", paint: "#dbe5ef" } as const;
 
 export const TINTS = {
-  wood: "#dcb48a",
-  woodDark: "#a67d5e",
+  wood: "#e4ad73",
+  woodDark: "#a8703f",
   white: "#ffffff",
-  cabinet: "#7d9fd6",
+  cabinet: "#6594e0",
   ink: "#33425f",
-  leaf: "#4fb079",
+  leaf: "#35c071",
   glow: "#fff0bd",
-  water: "#94dcee",
-  sky: "#9cc3f5",
-  sun: "#f3b183",
-  rose: "#f29bb5",
-  teal: "#2fa596",
+  water: "#81dbf2",
+  sky: "#8abaf7",
+  sun: "#f7ae78",
+  rose: "#f588a9",
+  teal: "#20ac9a",
   steel: "#b4c1d3",
 } as const;
 // "pop" is the colour of the room that a thing stands in, and "popLight" is a lighter one.
 export type Tint = keyof typeof TINTS | "pop" | "popLight";
 
 type Floor = { lay: "boards" | "tiles"; colour: string; line: string };
-const boards: Floor = { lay: "boards", colour: "#eee2d2", line: "#dbcab4" };
-const tiles: Floor = { lay: "tiles", colour: "#e9f1f5", line: "#c9dae4" };
+const boards: Floor = { lay: "boards", colour: "#f3dfc2", line: "#dfc49e" };
+const tiles: Floor = { lay: "tiles", colour: "#e2f1f9", line: "#b9d8e8" };
 
 export const ROOM_LOOKS: Record<RoomId, { floor: Floor; pop: string; popLight: string; rug: string }> = {
-  living: { floor: boards, pop: "#4a83e6", popLight: "#86aff5", rug: "#fbd9c5" },
-  kitchen: { floor: tiles, pop: "#dd5f86", popLight: "#f0a0b8", rug: "#f0a0b8" },
-  dining: { floor: boards, pop: "#3f9fae", popLight: "#8accd5", rug: "#c5e4e4" },
-  bed: { floor: boards, pop: "#e27a9b", popLight: "#f4b3c6", rug: "#dcd3f4" },
-  hall: { floor: boards, pop: "#2fa596", popLight: "#8dd3c8", rug: "#8dbfe0" },
-  den: { floor: boards, pop: "#8a6cd4", popLight: "#b7a2ea", rug: "#cfd8fa" },
-  bath: { floor: tiles, pop: "#4a9fdc", popLight: "#9fd0f2", rug: "#9fd0f2" },
-  study: { floor: boards, pop: "#4c9f6b", popLight: "#93cca6", rug: "#d3e8cf" },
-  laundry: { floor: tiles, pop: "#4a83e6", popLight: "#86aff5", rug: "#b9d3f7" },
-  music: { floor: boards, pop: "#b45bb8", popLight: "#d79ddb", rug: "#ead2ee" },
-  spare: { floor: boards, pop: "#2fa596", popLight: "#8dd3c8", rug: "#f9d3dc" },
+  living: { floor: boards, pop: "#3a7bed", popLight: "#6da0f7", rug: "#fbcbae" },
+  kitchen: { floor: tiles, pop: "#de5088", popLight: "#f385a6", rug: "#f389a9" },
+  dining: { floor: boards, pop: "#2aa9bc", popLight: "#6ad2e0", rug: "#ace7e7" },
+  bed: { floor: boards, pop: "#ea6891", popLight: "#f698b3", rug: "#cbbcf4" },
+  hall: { floor: boards, pop: "#1faf9c", popLight: "#6cdfcd", rug: "#74b9e7" },
+  den: { floor: boards, pop: "#7e56e0", popLight: "#a486ef", rug: "#b8c6fa" },
+  bath: { floor: tiles, pop: "#379de6", popLight: "#84c7f5", rug: "#89c8f4" },
+  study: { floor: boards, pop: "#32b262", popLight: "#70d993", rug: "#bfeab7" },
+  laundry: { floor: tiles, pop: "#3a7bed", popLight: "#6da0f7", rug: "#a3c6f8" },
+  music: { floor: boards, pop: "#c73ecd", popLight: "#dd7ee4", rug: "#e7bbef" },
+  spare: { floor: boards, pop: "#1faf9c", popLight: "#6cdfcd", rug: "#f9bccb" },
 };
 
 // The part of the house that Claude has not seen yet, when you ride with it.

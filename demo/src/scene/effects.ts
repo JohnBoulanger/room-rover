@@ -8,13 +8,13 @@ const DOT_EVERY_M = 0.27;
 const MOST_DOTS = 700;
 const HIDDEN = 0.0001;
 
-// A dotted line on the floor along the way of a car.
+// A line of square dots on the floor along the way of a car.
 export class Track {
   readonly mesh: THREE.InstancedMesh;
   private readonly place = new THREE.Object3D();
 
   constructor(colour: string) {
-    const dot = new THREE.CylinderGeometry(0.045, 0.045, 0.012, 14);
+    const dot = new THREE.BoxGeometry(0.09, 0.012, 0.09);
     this.mesh = new THREE.InstancedMesh(dot, new THREE.MeshBasicMaterial({ color: colour }), MOST_DOTS);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;

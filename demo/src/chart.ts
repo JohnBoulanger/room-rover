@@ -1,68 +1,88 @@
 // The small map in the corner and on the end card: the rooms, the ways, and what Claude has seen.
-import { CELL, CELLS, centreOf, isFloor } from "./grid.ts";
-import { HOME_DEPTH, HOME_WIDTH, type Point, ROOMS, WALLS } from "./home.ts";
-import { drawDog } from "./icons.ts";
+// It is a small picture of flat squares, and the page shows each square as whole screen pixels.
+import { cellAt } from "./grid.ts";
+import { HOME_DEPTH, HOME_WIDTH, type Point, roomAt, WALLS } from "./home.ts";
 import { CHART, CLAUDE_COLOUR, INK, PLAYER_COLOUR } from "./look.ts";
 import { clamp } from "./motion.ts";
 
-const MARGIN_M = 0.25;
-const DOG_M = 2.6;
-const [WIDTH_M, HEIGHT_M] = [HOME_WIDTH + 2 * MARGIN_M, HOME_DEPTH + 2 * MARGIN_M];
+const SQUARE_M = 0.4;
+const MARGIN = 1;
+export const CHART_COLUMNS = Math.ceil(HOME_WIDTH / SQUARE_M) + 1 + 2 * MARGIN;
+export const CHART_ROWS = Math.ceil(HOME_DEPTH / SQUARE_M) + 1 + 2 * MARGIN;
+
+const DOG = ["bb.ww.bb", "bbbwwbbb", "bbwwwwbb", "bbkwwkbb", "bbwwwwbb", "bbwkkwbb", ".bwwwwb.", "...pp..."];
+const DOG_COLOURS: Record<string, string> = { b: "#b4602f", w: "#fff8ee", k: "#241612", p: "#f08a8a" };
+// The light squares around a cross keep it apart from the ways. They leave the walls as they are.
+const CROSS = [".fff.", "fkfkf", "ffkff", "fkfkf", ".fff."];
+const CAR = ["kkkkk", "kccck", "kccck", "kccck", "kkkkk"];
 
 type Way = { at: Point; trail: readonly Point[] };
+type Square = readonly [column: number, row: number];
 // A map with `seen` belongs to a search that goes on, so it also shows where the cars are.
 type MapNow = { claude: Way & { lookedAt: readonly Point[] }; player?: Way; seen?: Uint8Array; dog?: Point };
 
-export function drawChart(canvas: HTMLCanvasElement, { claude, player, seen, dog }: MapNow): void {
-  canvas.style.aspectRatio = `${WIDTH_M / HEIGHT_M}`;
-  const pixels = Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio));
-  if (pixels === 0) return;
-  const height = Math.round((pixels * HEIGHT_M) / WIDTH_M);
-  if (canvas.width !== pixels || canvas.height !== height) [canvas.width, canvas.height] = [pixels, height];
+const squareOf = ([x, y]: Point): Square => [Math.round(x / SQUARE_M) + MARGIN, Math.round(y / SQUARE_M) + MARGIN];
+
+// The rooms never change, so each square looks up its place in the home only one time.
+const PLACES = Array.from({ length: CHART_COLUMNS * CHART_ROWS }, (_, i): number | undefined => {
+  const point: Point = [((i % CHART_COLUMNS) - MARGIN) * SQUARE_M, (Math.floor(i / CHART_COLUMNS) - MARGIN) * SQUARE_M];
+  return roomAt(point) === undefined ? undefined : cellAt(point);
+});
+
+// The colour of each square of the map, row by row. A square outside the home has none.
+export function chartSquares({ claude, player, seen, dog }: MapNow): (string | undefined)[] {
+  const squares = PLACES.map((cell) => (cell === undefined ? undefined : seen?.[cell] ? CHART.seen : CHART.floor)) as (string | undefined)[];
+  const put = ([column, row]: Square, colour: string) => {
+    const i = row * CHART_COLUMNS + column;
+    if (column < 0 || row < 0 || column >= CHART_COLUMNS || row >= CHART_ROWS) return;
+    if (colour !== CHART.floor || squares[i] !== INK) squares[i] = colour;
+  };
+  const line = (points: readonly Point[], colour: string) => {
+    points.forEach((point, i) => {
+      for (const square of between(squareOf(points[i - 1] ?? point), squareOf(point))) put(square, colour);
+    });
+  };
+  const stamp = (rows: readonly string[], [column, row]: Square, colours: Record<string, string>) => {
+    const [left, top] = [column - (rows[0]!.length >> 1), row - (rows.length >> 1)];
+    rows.forEach((dots, y) => [...dots].forEach((dot, x) => void (dot !== "." && put([left + x, top + y], colours[dot]!))));
+  };
+
+  for (const [x0, y0, x1, y1] of WALLS) line([[x0, y0], [x1, y1]], INK);
+  line([...claude.trail, claude.at], CLAUDE_COLOUR);
+  if (player) line([...player.trail, player.at], PLAYER_COLOUR);
+  for (const point of claude.lookedAt) stamp(CROSS, squareOf(point), { k: INK, f: CHART.floor });
+  if (dog) {
+    const [column, row] = squareOf(dog);
+    stamp(DOG, [clamp(column, 4, CHART_COLUMNS - 4), clamp(row, 4, CHART_ROWS - 4)], DOG_COLOURS);
+  }
+  if (seen === undefined) return squares;
+  stamp(CAR, squareOf(claude.at), { k: INK, c: CLAUDE_COLOUR });
+  if (player) stamp(CAR, squareOf(player.at), { k: INK, c: PLAYER_COLOUR });
+  return squares;
+}
+
+// The squares on a straight line, with no gap.
+function between([x0, y0]: Square, [x1, y1]: Square): Square[] {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+  return Array.from({ length: steps + 1 }, (_, i): Square => {
+    const part = steps === 0 ? 0 : i / steps;
+    return [Math.round(x0 + (x1 - x0) * part), Math.round(y0 + (y1 - y0) * part)];
+  });
+}
+
+export function drawChart(canvas: HTMLCanvasElement, now: MapNow): void {
+  canvas.style.aspectRatio = `${CHART_COLUMNS / CHART_ROWS}`;
+  const [width, height] = [canvas.clientWidth, canvas.clientHeight].map((size) => Math.round(size * window.devicePixelRatio)) as [number, number];
+  if (width === 0) return;
+  if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
   const g = canvas.getContext("2d")!;
-  const scale = pixels / WIDTH_M;
-  g.setTransform(scale, 0, 0, scale, MARGIN_M * scale, MARGIN_M * scale);
-  g.clearRect(-1, -1, WIDTH_M + 1, HEIGHT_M + 1);
-  g.lineCap = g.lineJoin = "round";
-
-  g.fillStyle = CHART.floor;
-  for (const { box: [left, top, right, bottom] } of ROOMS) g.fillRect(left - 0.04, top - 0.04, right - left + 0.08, bottom - top + 0.08);
-  if (seen !== undefined) {
-    g.fillStyle = CHART.seen;
-    for (let cell = 0; cell < CELLS; cell++) {
-      if (!seen[cell] || !isFloor[cell]) continue;
-      const [x, y] = centreOf(cell);
-      g.fillRect(x - CELL / 2 - 0.015, y - CELL / 2 - 0.015, CELL + 0.03, CELL + 0.03);
-    }
-  }
-  drawLines(g, WALLS.map(([x0, y0, x1, y1]) => [[x0, y0], [x1, y1]]), INK, 0.2);
-  drawLines(g, [[...claude.trail, claude.at]], CLAUDE_COLOUR, 0.24);
-  if (player) drawLines(g, [[...player.trail, player.at]], PLAYER_COLOUR, 0.24);
-  const crosses = claude.lookedAt.flatMap(([x, y]): Point[][] => [
-    [[x - 0.3, y - 0.3], [x + 0.3, y + 0.3]],
-    [[x + 0.3, y - 0.3], [x - 0.3, y + 0.3]],
-  ]);
-  drawLines(g, crosses, INK, 0.14);
-  if (dog) drawDog(g, clamp(dog[0], DOG_M / 2, HOME_WIDTH - DOG_M / 2), clamp(dog[1], DOG_M / 2, HOME_DEPTH - DOG_M / 2), DOG_M);
-  if (seen === undefined) return;
-  drawCar(g, claude.at, CLAUDE_COLOUR);
-  if (player) drawCar(g, player.at, PLAYER_COLOUR);
-}
-
-function drawLines(g: CanvasRenderingContext2D, lines: readonly (readonly Point[])[], colour: string, width: number): void {
-  g.beginPath();
-  for (const [start, ...rest] of lines) {
-    g.moveTo(...start!);
-    for (const point of rest) g.lineTo(...point);
-  }
-  g.strokeStyle = colour;
-  g.lineWidth = width;
-  g.stroke();
-}
-
-function drawCar(g: CanvasRenderingContext2D, [x, y]: Point, colour: string): void {
-  g.fillStyle = INK;
-  g.fillRect(x - 0.6, y - 0.6, 1.2, 1.2);
-  g.fillStyle = colour;
-  g.fillRect(x - 0.46, y - 0.46, 0.92, 0.92);
+  g.clearRect(0, 0, width, height);
+  // Each square is a whole number of screen pixels, so all have the same size and a clean edge.
+  const size = Math.max(1, Math.min(Math.floor(width / CHART_COLUMNS), Math.floor(height / CHART_ROWS)));
+  const [left, top] = [(width - size * CHART_COLUMNS) >> 1, (height - size * CHART_ROWS) >> 1];
+  chartSquares(now).forEach((colour, i) => {
+    if (colour === undefined) return;
+    g.fillStyle = colour;
+    g.fillRect(left + (i % CHART_COLUMNS) * size, top + Math.floor(i / CHART_COLUMNS) * size, size, size);
+  });
 }

@@ -2,6 +2,14 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-29 Pixel maps and stronger colours in the race demo
+
+- Change: the small map in the corner and the map on the end card are now drawn in whole squares of 0.4 m: the walls, both ways, the crosses, the dog, and the cars. Before, they had smooth lines.
+- Change: the furniture, the rugs, and the floors have stronger colours. No furniture is close to the red or the yellow of a car.
+- Failure: the first stronger brown, orange, and pink were too close to the car colours, and the colour test found all three.
+- Tests: 196 in `demo/tests/`, with new ones for the map. I looked at the race, the end card, the ride, and the project page in a browser at 1280 x 800 pixels, and at the race, the end card, and the ride at 390 x 844 pixels.
+- No picture: the background will change next, and one new picture will then show both.
+
 ## 2026-12-28 Easier pages about the project and about a search
 
 - Change: "House tour" is now "About this project". Back and Next move the car and the dog from room to room, and on a phone nobody has to push the car.

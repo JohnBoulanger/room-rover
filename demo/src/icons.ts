@@ -1,4 +1,4 @@
-// The pixel icons of the dog and the cars, as SVG text. The page and the small map both draw them.
+// The pixel icons of the dog and the cars, as SVG text. The small map has smaller ones.
 import { CLAUDE_COLOUR, INK, PLAYER_COLOUR } from "./look.ts";
 
 const DOG = [
@@ -24,13 +24,3 @@ export const PLAYER_ICON = pixels(CAR, { c: PLAYER_COLOUR, w: "#ffffff", k: INK 
 export const CLAUDE_ICON = pixels(CAR, { c: CLAUDE_COLOUR, w: "#ffffff", k: INK });
 
 export const addressOf = (icon: string): string => `data:image/svg+xml,${encodeURIComponent(icon)}`;
-
-let dog: HTMLImageElement | undefined;
-
-export function drawDog(g: CanvasRenderingContext2D, x: number, y: number, size: number): void {
-  if (dog === undefined) {
-    dog = new Image();
-    dog.src = addressOf(DOG_ICON);
-  }
-  if (dog.complete) g.drawImage(dog, x - size / 2, y - size / 2, size, size);
-}

@@ -71,10 +71,11 @@ export class World {
     this.scene.add(new THREE.HemisphereLight("#ffffff", "#ffffff", SKY_LIGHT * Math.PI), sun, sun.target);
   }
 
-  // Fits the picture to the page. The whole home is small, so it gets smaller pixels.
+  // Fits the picture to the page. The whole home is small, so it gets smaller pixels, most of all on a phone.
   private fit(isFar: boolean): void {
     const { clientWidth: width, clientHeight: height } = this.canvas;
-    const pixel = Math.max(2, Math.round((height / PIXEL_ROWS) * (isFar ? 0.6 : 1)));
+    const part = !isFar ? 1 : width < height ? 0.6 : 0.8;
+    const pixel = Math.max(2, Math.round((height / PIXEL_ROWS) * part));
     if (width === this.width && height === this.height && pixel === this.pixel) return;
     [this.width, this.height, this.pixel] = [width, height, pixel];
     this.renderer.setSize(Math.ceil(width / pixel), Math.ceil(height / pixel), false);
