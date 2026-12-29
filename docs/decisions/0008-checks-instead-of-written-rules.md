@@ -34,6 +34,8 @@ Changed on 11 December 2026: the Stop hook runs `uv run poe check-quick`, not th
 
 Changed on 12 December 2026: the pre-commit hook also runs `uv run poe check-quick`, and only CI runs the full check. The full check took 32 minutes in the cloud container on 11 December 2026, too long to wait for at each commit. CI now runs on a push to any branch, not only to `main`, so the branches of the coding agent get the full check too. Option that lost: keep the full check in the commit hook, which blocks each commit for half an hour.
 
+Changed on 29 December 2026: the tests run in two CI jobs. The 50 tests with the mark `slow`, mostly long searches, run with no coverage, because coverage makes them about 5 times slower. The other 512 run with coverage and check it. A CI run went from 103 s to 38 s. The measured coverage is 98%, where it was 99% with every test, and the limit stays 95%. Options that lost: more jobs for the same tests, because one test alone took 47 s with coverage; the `no_cover` mark of `pytest-cov`, because the tests stayed as slow and failed with `--no-cov`; and fewer or shorter tests, because they would find less.
+
 ## The result
 
 - I removed 5 comments from the Python code. The facts from them are now in units such as `Metres` and `Seconds`, in tests, and in `docs/conventions.md`. Three `# pyright: ignore` comments stay, because they are instructions to a tool.
