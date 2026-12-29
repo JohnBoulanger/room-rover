@@ -48,6 +48,7 @@ def trail_of(trial: Trial) -> list[list[float]]:
     return [[round(point.x, 3), round(point.y, 3)] for point in trial.trail]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize(("house_number", "condition"), [(0, "furniture"), (1, "rooms")])
 def test_a_replay_with_the_k_and_floor_of_the_run_drives_the_trail_of_the_run(
     tmp_path: Path, house_number: int, condition: str

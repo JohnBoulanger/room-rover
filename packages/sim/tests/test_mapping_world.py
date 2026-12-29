@@ -294,6 +294,7 @@ def test_driving_to_the_nearest_frontier_maps_each_cell_of_a_sample_house() -> N
     assert len(car.known_map().areas) == len(house.rooms)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("house_index", [0, 1, 2])
 def test_each_cell_that_a_scan_sees_is_joined_to_the_car_by_seen_cells(house_index: int) -> None:
     grid = NavGrid(list(read_houses(SAMPLE_FILE))[house_index])
@@ -304,6 +305,7 @@ def test_each_cell_that_a_scan_sees_is_joined_to_the_car_by_seen_cells(house_ind
         assert set(reached) == seen
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("house_index", [0, 1, 2])
 def test_each_wall_that_a_scan_records_is_a_side_that_the_car_cannot_cross(
     house_index: int,

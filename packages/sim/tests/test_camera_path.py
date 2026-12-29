@@ -163,6 +163,7 @@ def test_the_chase_camera_rises_above_a_sofa_behind_the_car() -> None:
     assert camera.height > CHASE_HEIGHT_M or camera.position.distance_to(SOFA_CENTRE) > 0.6
 
 
+@pytest.mark.slow
 def test_no_chase_camera_stands_behind_a_wall_in_the_sample_houses() -> None:
     checked = 0
     for house in read_houses(SAMPLE_FILE):
@@ -220,6 +221,7 @@ def test_the_car_stays_in_the_chase_view_when_a_wall_pulls_the_camera_in() -> No
         assert car_in_view(one_camera(HOUSE, car), car), start
 
 
+@pytest.mark.slow
 def test_furniture_never_hides_the_car_from_the_chase_camera() -> None:
     obstacles = obstacles_of(FURNISHED)
     for centre in NavGrid(FURNISHED).centres():

@@ -2,6 +2,13 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-29 CI in 38 s
+
+- Change: a CI run takes 38 s, and it took 103 s before. The same 562 tests run. The 50 longest run with no coverage, in their own job (decision 0008).
+- Reason: coverage made one search test take 47 s, and it takes 9 s without.
+- Failure: the first try used the `no_cover` mark of `pytest-cov`. It paused the coverage, but the tests stayed as slow.
+- No picture: the change is in the checks only.
+
 ## 2026-12-29 Pixel maps and stronger colours in the race demo
 
 - Change: the small map in the corner and the map on the end card are now drawn in whole squares of 0.4 m: the walls, both ways, the crosses, the dog, and the cars. Before, they had smooth lines.

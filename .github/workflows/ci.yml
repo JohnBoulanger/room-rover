@@ -12,8 +12,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# The static, tests, viewer, and demo jobs run at the same time. Together with the coverage job, they
-# run what `uv run poe check` runs.
+# The static, tests, viewer, and demo jobs run at the same time. Together they run what
+# `uv run poe check` runs.
 jobs:
   static:
     runs-on: ubuntu-24.04
@@ -27,57 +27,22 @@ jobs:
       - run: uv sync --locked
       - run: uv run poe check-static
 
-  # The tests run in four parts at the same time, and each part runs on every core of its
-  # machine. The last part runs each test file that the first three do not name, so a new test
-  # file always runs. The coverage job joins the coverage of the four parts and checks it.
+  # The tests run in two parts at the same time, each on every core of its machine. Coverage makes a
+  # long search about 5 times slower, so the tests with the mark `slow` run with no coverage. Every
+  # other test runs in the first part, which checks the coverage.
   tests:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
-        part:
-          - name: replay
-            args: tests/test_export_replay.py
-          - name: rows-and-cli
-            args: packages/evals/tests/test_rows.py packages/evals/tests/test_cli.py
-          - name: sim-and-find-again
-            args: packages/sim packages/evals/tests/test_find_again.py
-          - name: rest
-            args: >-
-              --ignore=tests/test_export_replay.py
-              --ignore=packages/evals/tests/test_rows.py
-              --ignore=packages/evals/tests/test_cli.py
-              --ignore=packages/sim
-              --ignore=packages/evals/tests/test_find_again.py
-    env:
-      COVERAGE_FILE: .coverage.${{ matrix.part.name }}
+        part: [test-covered, test-slow]
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run pytest --cov-fail-under=0 ${{ matrix.part.args }}
-      - uses: actions/upload-artifact@v7
-        with:
-          name: coverage-${{ matrix.part.name }}
-          path: .coverage.${{ matrix.part.name }}
-          include-hidden-files: true
-
-  coverage:
-    needs: tests
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.4.0
-        with:
-          enable-cache: true
-      - run: uv sync --locked
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: coverage-*
-          merge-multiple: true
-      - run: uv run coverage combine
-      - run: uv run coverage report
+      - run: uv run poe ${{ matrix.part }}
 
   viewer:
     runs-on: ubuntu-24.04

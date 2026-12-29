@@ -38,6 +38,8 @@ FURNITURE_LINE = re.compile(
     r"^  (?P<name>\w+_[0-9]+) \((?P<x>[0-9.-]+), (?P<y>[0-9.-]+)\)$", re.MULTILINE
 )
 
+pytestmark = pytest.mark.slow
+
 type Record = dict[str, Any]
 
 
