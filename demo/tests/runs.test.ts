@@ -3,11 +3,17 @@ import { CELLS } from "../src/grid.ts";
 import { distance, HIDING_SPOTS, HOME_DEPTH, HOME_WIDTH } from "../src/home.ts";
 import { doesOf, pagesOf, Ride } from "../src/ride.ts";
 import { isStandIn } from "../src/run.ts";
+import { GAME_RUNS, goodRun, pickRun } from "../src/runs.ts";
 import { DT, RUNS, runTo } from "./play.ts";
 
 it("has one search for each hiding spot, at the place of the spot", () => {
   expect(RUNS.map(({ id }) => id).sort()).toEqual(HIDING_SPOTS.map(({ id }) => id).sort());
   for (const { id, at, label } of HIDING_SPOTS) expect([runTo(id).dog, runTo(id).label]).toEqual([at, label]);
+});
+
+it("plays all searches that find the dog, and no other", async () => {
+  const played = await Promise.all(GAME_RUNS.map((load) => load()));
+  expect(played.map(({ id }) => id).sort()).toEqual(RUNS.filter((run) => run.found_at !== null).map(({ id }) => id).sort());
 });
 
 describe.each(RUNS)("the search $id", (run) => {
@@ -31,6 +37,15 @@ describe.each(RUNS)("the search $id", (run) => {
 });
 
 describe("Ride with Claude", () => {
+  it("opens on a search that finds the dog, and then goes on to another", async () => {
+    const good = await goodRun();
+    expect(good.found_at).not.toBeNull();
+    for (let i = 0; i < 40; i++) {
+      await goodRun();
+      expect((await pickRun()).id).not.toBe(good.id);
+    }
+  });
+
   it("plays to the end by itself and stops there", () => {
     const ride = new Ride(runTo("table"));
     for (let i = 0; i < 300 / DT && ride.isPlaying; i++) ride.step(DT, false);

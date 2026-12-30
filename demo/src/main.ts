@@ -6,9 +6,8 @@ import { Controls } from "./controls.ts";
 import { HIDING_SPOTS, type Spot } from "./home.ts";
 import { byId, dressPage } from "./page.ts";
 import { isStandIn, type Run } from "./run.ts";
-import { another, pickRun, runOf } from "./runs.ts";
+import { another, goodRun, pickRun, runOf } from "./runs.ts";
 import { World } from "./scene/world.ts";
-import { Tour } from "./tour.ts";
 import { AboutView } from "./views/about.ts";
 import { homeView } from "./views/home.ts";
 import { RaceView } from "./views/race.ts";
@@ -19,15 +18,14 @@ import type { View } from "./views/view.ts";
 const LONGEST_STEP_S = 0.05;
 const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-// ?dog=sofa plays one chosen search, to show it to somebody or to test it.
+// ?dog=tv plays one chosen search, to show it to somebody or to test it.
 const chosen = new URLSearchParams(location.search).get("dog");
-const nextRun = async (): Promise<Run> => (chosen === null ? undefined : await runOf(chosen)) ?? (await pickRun());
+const nextRun = async (pick = pickRun): Promise<Run> => (chosen === null ? undefined : await runOf(chosen)) ?? (await pick());
 
 let view: View = homeView();
 // The last race, so that "Ride with Claude" shows how Claude did in it.
 let lastRun: Run | undefined;
 let lastSpot: Spot | undefined;
-let tour: Tour | undefined;
 let asked = 0;
 
 async function open(world: World, controls: Controls): Promise<void> {
@@ -47,19 +45,18 @@ async function viewFor(name: string, again: () => void): Promise<View> {
   switch (name) {
     case "race":
       lastRun = await nextRun();
-      byId("stand-in").classList.toggle("is-gone", !isStandIn(lastRun));
+      noteStandIn(lastRun);
       byId("again").onclick = again;
       return new RaceView(lastRun, isStill);
     case "ride":
-      lastRun ??= await nextRun();
-      return new RideView(lastRun, isStill, () => {
-        lastRun = undefined;
+      lastRun ??= await nextRun(goodRun);
+      noteStandIn(lastRun);
+      return new RideView(lastRun, isStill, async () => {
+        lastRun = await nextRun();
         again();
       });
     case "about":
-      // Coming back from another view goes on in the same room.
-      tour ??= new Tour();
-      return new AboutView(tour);
+      return new AboutView(isStill);
     case "robot":
       lastSpot = another(HIDING_SPOTS, lastSpot);
       byId("robot-again").onclick = again;
@@ -68,6 +65,9 @@ async function viewFor(name: string, again: () => void): Promise<View> {
       return homeView();
   }
 }
+
+// The note is hidden in index.html, so that it never shows over a search of Claude.
+const noteStandIn = (run: Run): void => void byId("stand-in").classList.toggle("is-gone", !isStandIn(run));
 
 let hasParty = false;
 

@@ -2,8 +2,7 @@
 import * as THREE from "three";
 import type { Point } from "../home.ts";
 import { clamp, easing, turnBetween } from "../motion.ts";
-import { patchTexture, shadowMaterial } from "./house.ts";
-import { flatPlane, paint, softBox } from "./meshes.ts";
+import { paint, shadowPatch, showThrough, softBox, withNoOutline } from "./meshes.ts";
 
 const WHEEL_RADIUS = 0.125;
 const DARK = "#26314d";
@@ -32,15 +31,14 @@ export class CarModel {
     for (const x of [0.4, -0.4]) box(0.07, 0.07, 0.46, 0.025, dark, x, 0.1, 0);
     for (const x of [-0.24, 0.25]) for (const z of [-0.2, 0.2]) box(0.3, 0.05, 0.12, 0.02, coat, x, 0.245, z);
     for (const z of [-0.13, 0.13]) {
-      const lamp = this.part(this.body, new THREE.SphereGeometry(0.052, 18, 14), new THREE.MeshBasicMaterial({ color: "#fffbe6" }), 0.385, 0.215, z);
-      const brake = box(0.02, 0.045, 0.09, 0.008, new THREE.MeshBasicMaterial({ color: "#ff8f7a" }), -0.405, 0.2, z);
-      lamp.castShadow = brake.castShadow = false;
+      this.part(this.body, new THREE.SphereGeometry(0.052, 18, 14), new THREE.MeshBasicMaterial({ color: "#fffbe6" }), 0.385, 0.215, z);
+      box(0.02, 0.045, 0.09, 0.008, new THREE.MeshBasicMaterial({ color: "#ff8f7a" }), -0.405, 0.2, z);
     }
     // The laser scanner on the roof, with a blue light that turns.
     this.part(this.body, new THREE.CylinderGeometry(0.035, 0.045, 0.06, 16), dark, -0.08, 0.5, 0);
     this.dome = this.part(this.body, new THREE.CylinderGeometry(0.1, 0.105, 0.085, 32), dark, -0.08, 0.57, 0);
     this.part(this.dome, new THREE.CylinderGeometry(0.075, 0.1, 0.02, 32), dark, 0, 0.052, 0);
-    this.part(this.dome, new THREE.BoxGeometry(0.02, 0.035, 0.085), new THREE.MeshBasicMaterial({ color: "#8ff5ff" }), 0.1, 0, 0).castShadow = false;
+    this.part(this.dome, new THREE.BoxGeometry(0.02, 0.035, 0.085), new THREE.MeshBasicMaterial({ color: "#8ff5ff" }), 0.1, 0, 0);
     this.part(this.body, new THREE.CylinderGeometry(0.006, 0.006, 0.3, 6), dark, -0.3, 0.5, 0.12);
     this.part(this.body, new THREE.SphereGeometry(0.026, 12, 10), coat, -0.3, 0.66, 0.12);
     this.wheels = [[-0.24, -0.23], [-0.24, 0.23], [0.25, -0.23], [0.25, 0.23]].map(([x, z]) => {
@@ -54,16 +52,15 @@ export class CarModel {
       this.group.add(hub);
       return { hub, wheel, steers: x! > 0 };
     });
-    const shadow = new THREE.Mesh(flatPlane(1.3, 0.95), shadowMaterial(patchTexture(), 0.45));
-    shadow.position.y = 0.03;
-    shadow.renderOrder = 2;
-    this.group.add(this.body, shadow);
+    this.group.add(this.body);
+    showThrough(this.group, colour);
+    this.group.add(withNoOutline(shadowPatch(1.3, 0.95)));
   }
 
   private part(parent: THREE.Object3D, shape: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
     const mesh = new THREE.Mesh(shape, material);
     mesh.position.set(x, y, z);
-    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.receiveShadow = true;
     parent.add(mesh);
     return mesh;
   }

@@ -1,5 +1,5 @@
 // The small map in the corner and on the end card: the rooms, the ways, and what Claude has seen.
-// It is a small picture of flat squares, and the page shows each square as whole screen pixels.
+// It is a small picture of squares of 0.4 m.
 import { cellAt } from "./grid.ts";
 import { HOME_DEPTH, HOME_WIDTH, type Point, roomAt, WALLS } from "./home.ts";
 import { CHART, CLAUDE_COLOUR, INK, PLAYER_COLOUR } from "./look.ts";
@@ -30,7 +30,7 @@ const PLACES = Array.from({ length: CHART_COLUMNS * CHART_ROWS }, (_, i): number
 });
 
 // The colour of each square of the map, row by row. A square outside the home has none.
-export function chartSquares({ claude, player, seen, dog }: MapNow): (string | undefined)[] {
+export function chartSquares({ claude, player, seen }: MapNow): (string | undefined)[] {
   const squares = PLACES.map((cell) => (cell === undefined ? undefined : seen?.[cell] ? CHART.seen : CHART.floor)) as (string | undefined)[];
   const put = ([column, row]: Square, colour: string) => {
     const i = row * CHART_COLUMNS + column;
@@ -51,10 +51,6 @@ export function chartSquares({ claude, player, seen, dog }: MapNow): (string | u
   line([...claude.trail, claude.at], CLAUDE_COLOUR);
   if (player) line([...player.trail, player.at], PLAYER_COLOUR);
   for (const point of claude.lookedAt) stamp(CROSS, squareOf(point), { k: INK, f: CHART.floor });
-  if (dog) {
-    const [column, row] = squareOf(dog);
-    stamp(DOG, [clamp(column, 4, CHART_COLUMNS - 4), clamp(row, 4, CHART_ROWS - 4)], DOG_COLOURS);
-  }
   if (seen === undefined) return squares;
   stamp(CAR, squareOf(claude.at), { k: INK, c: CLAUDE_COLOUR });
   if (player) stamp(CAR, squareOf(player.at), { k: INK, c: PLAYER_COLOUR });
@@ -70,19 +66,38 @@ function between([x0, y0]: Square, [x1, y1]: Square): Square[] {
   });
 }
 
+// Draws the map at the angle of the scene, so a way on the map goes the same way as on the screen. Each
+// square becomes a diamond that is twice as wide as it is high.
 export function drawChart(canvas: HTMLCanvasElement, now: MapNow): void {
-  canvas.style.aspectRatio = `${CHART_COLUMNS / CHART_ROWS}`;
+  canvas.style.aspectRatio = "2";
   const [width, height] = [canvas.clientWidth, canvas.clientHeight].map((size) => Math.round(size * window.devicePixelRatio)) as [number, number];
   if (width === 0) return;
   if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
   const g = canvas.getContext("2d")!;
+  g.resetTransform();
   g.clearRect(0, 0, width, height);
-  // Each square is a whole number of screen pixels, so all have the same size and a clean edge.
-  const size = Math.max(1, Math.min(Math.floor(width / CHART_COLUMNS), Math.floor(height / CHART_ROWS)));
-  const [left, top] = [(width - size * CHART_COLUMNS) >> 1, (height - size * CHART_ROWS) >> 1];
+  const size = width / (CHART_COLUMNS + CHART_ROWS);
+  g.setTransform(size, size / 2, -size, size / 2, CHART_ROWS * size, 0);
   chartSquares(now).forEach((colour, i) => {
     if (colour === undefined) return;
     g.fillStyle = colour;
-    g.fillRect(left + (i % CHART_COLUMNS) * size, top + Math.floor(i / CHART_COLUMNS) * size, size, size);
+    // A little too large, so that no line shows between two diamonds.
+    g.fillRect(i % CHART_COLUMNS, Math.floor(i / CHART_COLUMNS), 1.08, 1.08);
   });
+  if (now.dog) drawDog(g, squareOf(now.dog), size);
+}
+
+// The dog stands upright on the map, with his feet at his place, and always inside the picture.
+function drawDog(g: CanvasRenderingContext2D, [column, row]: Square, size: number): void {
+  const dot = Math.max(1, Math.round(size * 1.1));
+  const wide = DOG[0]!.length * dot;
+  const x = (column - row + CHART_ROWS) * size - wide / 2;
+  const y = ((column + row) * size) / 2 - DOG.length * dot;
+  g.resetTransform();
+  g.translate(Math.round(clamp(x, 0, g.canvas.width - wide)), Math.round(Math.max(0, y)));
+  DOG.forEach((dots, down) => [...dots].forEach((name, right) => {
+    if (name === ".") return;
+    g.fillStyle = DOG_COLOURS[name]!;
+    g.fillRect(right * dot, down * dot, dot, dot);
+  }));
 }

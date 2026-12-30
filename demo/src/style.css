@@ -1,14 +1,16 @@
-/* One typeface, flat white panels, and no round corners, to go with the large pixels of the scene.
+/* One typeface, and cream panels with a dark edge and a hard shadow, as in the town on my website.
    src/look.ts holds the colours, and src/page.ts sets them here as variables. */
 :root {
   --edge: 16px;
+  --line: 3px solid var(--ink);
+  --shadow: 5px 5px 0 color-mix(in srgb, var(--ink) 35%, transparent);
   --big: clamp(56px, 7.6vw, 104px);
   --title: clamp(38px, 3.4vw, 48px);
 }
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; background: var(--back); }
+body { margin: 0; background: var(--sky); }
 p, h1, h2, ul, pre, figure { margin: 0; padding: 0; }
 h1, h2, b, button { font: inherit; }
 b { font-variant-numeric: tabular-nums; }
@@ -18,7 +20,7 @@ b { font-variant-numeric: tabular-nums; }
   height: 100dvh;
   min-height: 320px;
   overflow: hidden;
-  background: var(--back);
+  background: var(--sky);
   color: var(--ink);
   font: 400 22px/1.2 "Jersey 10", monospace;
   touch-action: none;
@@ -27,7 +29,8 @@ b { font-variant-numeric: tabular-nums; }
 }
 #game:focus { outline: none; }
 :is(a, button, input, pre):focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
-#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+/* scene/world.ts sets the size, a little larger than the page. */
+#scene { position: absolute; left: 0; top: 0; max-width: none; display: block; image-rendering: pixelated; }
 .icon { width: 1.5em; height: 1.5em; flex: none; }
 a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 
@@ -47,47 +50,46 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
   cursor: pointer;
 }
 .go:disabled { opacity: 0.4; cursor: default; }
-.second { background: var(--back); color: var(--ink); }
+.second { background: var(--soft); color: var(--ink); }
 /* A finger leaves the look of a hover on a button, so only a mouse gets one. */
 @media (hover: hover) {
   .go:hover { background: color-mix(in srgb, var(--ink) 82%, var(--panel)); }
-  .second:hover { background: color-mix(in srgb, var(--back) 78%, var(--ink)); }
+  .second:hover { background: color-mix(in srgb, var(--soft) 82%, var(--ink)); }
 }
 
-/* Home */
-.home {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: clamp(36px, 9vh, 96px) 20px 72px;
-  text-align: center;
-}
-.home h1 { font-size: var(--big); line-height: 0.95; }
-.home > p { margin-top: 12px; font-size: 26px; text-wrap: balance; }
-.start { display: flex; flex-direction: column; align-items: center; gap: 20px; margin-top: auto; }
-.start .go { min-height: 60px; padding: 0 48px; font-size: 36px; }
-.more { display: flex; flex-wrap: wrap; gap: 8px 24px; }
-.start .more { justify-content: center; font-size: 24px; }
+/* Each box on the scene, large or small */
+:is(.panel, .talk, #map, .metres, .hints p:not(:empty), .shout, footer a, #stand-in) { border: var(--line); background: var(--panel); box-shadow: var(--shadow); }
+.more { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .more a { padding: 6px 0; }
 
 /* Large words over the scene */
-.shout { position: absolute; inset: auto 0 12%; width: fit-content; margin: 0 auto; padding: 4px 18px 8px; background: var(--panel); font-size: var(--big); line-height: 1; }
-#count { inset: 26% 0 auto; background: none; font-size: calc(var(--big) * 2.4); }
+.shout { position: absolute; inset: auto 0 12%; width: fit-content; margin: 0 auto; padding: 4px 22px 10px; font-size: var(--big); line-height: 1; }
+#count { inset: 26% 0 auto; padding: 0 34px 12px; font-size: calc(var(--big) * 1.8); }
 
 /* Race */
-.talk { position: absolute; left: var(--edge); top: var(--edge); display: flex; align-items: flex-start; gap: 8px; width: min(420px, calc(100% - 270px)); font-size: 24px; }
+.talk { position: absolute; left: var(--edge); top: var(--edge); display: flex; align-items: center; gap: 12px; max-width: min(440px, calc(100% - 300px)); padding: 6px 16px 8px 10px; font-size: 24px; line-height: 1.1; }
 .talk .icon { width: 44px; height: 44px; }
-#said { padding: 8px 12px; background: var(--panel); }
-#said:empty { display: none; }
-#map { position: absolute; right: var(--edge); top: var(--edge); width: clamp(152px, 19vw, 228px); }
-#pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 6px; padding: 1px 8px; background: var(--claude); pointer-events: none; }
+.talk b { display: block; font-size: 20px; opacity: 0.75; }
+#map { position: absolute; right: calc(var(--edge) + 3px); top: var(--edge); width: clamp(152px, 24vw, 310px); padding: 6px 4px; }
+
+/* Signs that stand at a place in the scene, with a small tip that points at it */
+#signs, #signs > div { position: absolute; left: 0; top: 0; pointer-events: none; }
+.sign { position: absolute; left: 0; top: 0; padding: 2px 12px 5px; border: var(--line); background: var(--panel); white-space: nowrap; pointer-events: none; }
+.sign::after { content: ""; position: absolute; left: calc(50% - 8px); top: 100%; border: 8px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+.sign.claude { background: var(--claude); }
+.sign.dark { background: var(--ink); color: var(--panel); }
+#signs .sign { font-size: 24px; transform: translate(-50%, calc(-100% - 8px)); animation: pop 0.25s steps(5) backwards; }
+#signs .below { transform: translate(-50%, 12px); }
+#signs .below::after { top: auto; bottom: 100%; border: 8px solid transparent; border-bottom-color: var(--ink); border-top: 0; }
+@keyframes pop { from { scale: 0.4; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #signs .sign { animation: none; } }
+#pin { display: flex; align-items: center; gap: 6px; }
+.sign.is-far::after { display: none; }
 #pin svg { width: 16px; height: 16px; }
 .hints { position: absolute; left: 0; right: 0; bottom: 64px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
-.hints p { padding: 3px 12px; background: var(--panel); text-align: center; text-wrap: balance; }
+.hints p { padding: 3px 14px 6px; text-align: center; text-wrap: balance; }
 .hints p:empty { display: none; }
-#news { font-size: 28px; }
+#game .hints #news:not(:empty) { background: var(--ink); color: var(--panel); font-size: 32px; line-height: 1; }
 #stick { position: absolute; left: -56px; top: -56px; width: 112px; height: 112px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 22%, transparent); pointer-events: none; }
 #stick i { position: absolute; left: 32px; top: 32px; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, var(--ink) 72%, transparent); }
 
@@ -100,18 +102,21 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
-  width: 384px;
+  width: 400px;
   max-height: calc(100% - 78px);
   padding: 18px 20px 20px;
   overflow-y: auto;
-  background: var(--panel);
   touch-action: pan-y;
 }
 .panel > * { flex: none; }
-.panel h2 { font-size: var(--title); line-height: 0.95; }
+.panel :is(h1, h2) { font-size: var(--title); line-height: 0.95; }
 .panel h2.quiet, .small { font-size: 20px; }
 .panel h2.quiet { margin-bottom: -8px; line-height: 1.2; opacity: 0.75; }
 .small { display: flex; justify-content: space-between; gap: 12px; }
+.start { top: auto; bottom: 64px; width: 420px; }
+.start h1 { font-size: var(--big); line-height: 0.9; }
+.start > p { font-size: 26px; line-height: 1.1; }
+.start .go { min-height: 58px; font-size: 34px; }
 .card { top: 50%; transform: translateY(calc(-50% - 23px)); }
 .ways { display: flex; justify-content: space-between; gap: 8px; }
 .ways span { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; }
@@ -124,17 +129,16 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .buttons .go { flex: 1 1 auto; padding: 0 14px; font-size: 24px; white-space: nowrap; }
 
-/* About this project */
-.panel .buttons { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 8px 20px 20px; background: var(--panel); }
-#stop-link { width: fit-content; padding: 4px 0; font-size: 24px; }
-#stop-picture { width: 100%; image-rendering: pixelated; }
-#stop-note:empty, #stop-charts:empty { display: none; }
-#stop-charts { display: grid; gap: 14px; }
-figcaption { margin-bottom: 4px; font-size: 20px; }
-figure p { display: grid; grid-template-columns: 1fr auto; line-height: 1.1; }
-figure p + p { margin-top: 6px; }
-figure i { grid-column: 1 / -1; height: 12px; background: var(--ink); }
-figure i.claude { background: var(--claude); }
+.ride .buttons { position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 8px 20px 20px; background: var(--panel); }
+
+/* How it works: a low bar, because the points stand as signs in the scene */
+.stop { top: auto; bottom: 20px; left: 0; right: 0; width: min(690px, calc(100% - 330px)); margin: 0 auto; gap: 8px; padding: 12px 20px 16px; }
+.stop h2 { font-size: 36px; }
+.stop #stop-text { line-height: 1.12; }
+.stop .small { opacity: 0.75; }
+.stop .buttons { align-items: center; gap: 8px 14px; margin-top: 4px; }
+.stop .go { flex: 0 0 auto; min-width: 104px; }
+.stop .buttons a { padding: 6px 0; }
 
 /* The ride with Claude: a low panel, so that the house keeps the screen */
 .ride { top: auto; bottom: 56px; left: 0; right: 0; width: min(520px, calc(100% - 2 * var(--edge))); margin: 0 auto; gap: 10px; padding: 14px 20px 20px; }
@@ -145,48 +149,51 @@ figure i.claude { background: var(--claude); }
 .side .link { margin-left: auto; padding: 6px 0; border: 0; background: none; color: inherit; font-size: inherit; text-decoration: underline 2px; text-underline-offset: 4px; cursor: pointer; }
 summary { padding: 6px 0; cursor: pointer; }
 .ride h2.quiet { margin: 0; }
-.ride pre { max-height: clamp(84px, 20vh, 190px); padding: 8px 12px; overflow: auto; background: color-mix(in srgb, var(--back) 40%, var(--panel)); font: 13px/1.45 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; user-select: text; -webkit-user-select: text; }
+.ride pre { max-height: clamp(84px, 20vh, 190px); padding: 8px 12px; overflow: auto; background: color-mix(in srgb, var(--soft) 45%, var(--panel)); font: 13px/1.45 ui-monospace, "DejaVu Sans Mono", Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; user-select: text; -webkit-user-select: text; }
 
-footer { position: absolute; left: var(--edge); right: var(--edge); bottom: 12px; display: flex; align-items: center; gap: 16px; pointer-events: none; }
-
-footer a { pointer-events: auto; padding: 2px 10px 4px; background: var(--panel); }
+footer { position: absolute; left: var(--edge); right: calc(var(--edge) + 3px); bottom: 14px; display: flex; align-items: center; gap: 16px; pointer-events: none; }
+footer a { pointer-events: auto; padding: 2px 12px 5px; text-decoration: none; }
+footer a:hover { background: var(--soft); }
 .links { margin-left: auto; white-space: nowrap; }
-.metres { display: flex; gap: 10px; }
-.metres > span { display: flex; align-items: center; gap: 6px; padding: 1px 8px 1px 4px; background: var(--panel); }
-#stand-in { font-size: 19px; }
-#game:not([data-scene="home"]) #stand-in { padding: 2px 10px 4px; background: var(--panel); }
+.metres { display: flex; gap: 18px; padding: 3px 14px 5px 8px; font-size: 28px; }
+.metres > span { display: flex; align-items: center; gap: 8px; }
+#stand-in { padding: 2px 12px 4px; font-size: 19px; }
 #stand-in.is-gone { display: none; }
 #no-3d { position: absolute; inset: 40% 20px auto; text-align: center; }
 
 @media (max-width: 759px) {
-  :root { --big: min(56px, 14.4vw); }
-  .talk { width: calc(100% - 190px); gap: 4px; font-size: 21px; }
-  .talk .icon { width: 32px; height: 32px; }
-  #map { width: 152px; }
-  .home > p { font-size: 24px; }
-  .panel { left: 8px; right: 8px; width: auto; gap: 8px; padding: 12px 14px 14px; }
-  .card { top: 8px; transform: none; }
+  :root { --big: min(56px, 14.4vw); --edge: 10px; --shadow: 3px 3px 0 color-mix(in srgb, var(--ink) 35%, transparent); }
+  .talk { max-width: calc(100% - 190px); padding: 4px 10px 6px 8px; font-size: 20px; }
+  .talk .icon { display: none; }
+  .talk b { font-size: 17px; }
+  #map { width: 162px; }
+  .panel { left: 10px; right: 13px; width: auto; gap: 8px; padding: 12px 14px 14px; }
+  .start { bottom: 60px; }
+  .hints { bottom: 76px; }
+  .card { top: 10px; transform: none; }
   .card .more { flex-direction: row; gap: 0 18px; }
-  .stop, .ride { top: auto; bottom: 56px; max-height: 60%; }
+  .ride { top: auto; bottom: 60px; max-height: 60%; }
   #ride-does { min-height: 2.4em; }
-  .panel .buttons { bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 14px; }
-  .stop .go { min-height: 56px; font-size: 28px; }
+  .ride .buttons { bottom: -14px; margin: 0 -14px -14px; padding: 8px 14px 14px; }
   .ride pre { max-height: 84px; }
-  #stand-in { font-size: 17px; line-height: 1.05; }
+  /* At the top, so that the button of the website has room below. */
+  .stop { top: 10px; bottom: auto; max-height: 60%; }
+  .stop h2 { font-size: 30px; }
+  .stop #stop-text { font-size: 20px; }
+  .stop .go { min-width: 92px; }
+  #signs .sign { font-size: 19px; padding: 1px 8px 3px; }
+  #stand-in { font-size: 16px; line-height: 1.05; }
+  #game[data-framed] .ride { bottom: 176px; }
 }
 /* A phone on its side */
 @media (max-height: 520px) {
-  :root { --big: 48px; --title: 34px; }
-  .home { padding: 12px 20px 52px; }
-  .home > p { margin-top: 4px; font-size: 22px; }
-  .start { flex-direction: row; gap: 28px; }
-  .start .go { min-height: 48px; font-size: 30px; }
+  :root { --big: 44px; --title: 32px; }
+  .start { bottom: 56px; gap: 6px; padding: 10px 16px 12px; }
+  .start .go { min-height: 44px; font-size: 28px; }
   .ride { right: auto; left: var(--edge); width: 384px; padding: 10px 16px 16px; gap: 6px; }
   .ride .go { min-height: 40px; }
-  .stop #stop-text { font-size: 20px; }
+  .stop { bottom: 10px; padding: 8px 14px 10px; gap: 4px; }
+  .stop h2 { font-size: 26px; }
+  .stop #stop-text { font-size: 18px; }
+  .stop .go { min-height: 38px; }
 }
-@media (min-width: 760px) {
-  #game[data-scene="about"] .hints { left: 400px; }
-}
-/* On the home page nothing is behind the link. */
-#game[data-scene="home"] footer a { padding-right: 0; background: none; }

@@ -1,8 +1,8 @@
-// Drives your car to a place by itself, for the button "Next room" of the house tour.
-import { cellAt, hasFreeWay, lengthOf, nearestFree, shortestWay } from "./grid.ts";
-import { distance, type Point } from "./home.ts";
-import { clamp } from "./motion.ts";
-import { type Drive, type PlayerCar, towards } from "./player.ts";
+// Drives a car to a place by itself, in the tests.
+import { cellAt, hasFreeWay, lengthOf, nearestFree, shortestWay } from "../src/grid.ts";
+import { distance, type Point } from "../src/home.ts";
+import { clamp } from "../src/motion.ts";
+import { type Drive, type PlayerCar, towards } from "../src/player.ts";
 
 const LOOK_AHEAD_M = 1.2;
 const THERE_M = 0.16;

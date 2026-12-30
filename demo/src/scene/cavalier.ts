@@ -1,12 +1,19 @@
-// The dog: a Cavalier King Charles Spaniel in blenheim colours, sitting. There is no 3D file. The
-// body is a formula that gives, for each point in space, the distance to the nearest fur (a
-// "signed distance", negative inside). Soft eggs and limbs melt together into one smooth body, and
-// surfaceOf() turns the formula into about 19,000 triangles when the page starts.
+// The dog: a Cavalier King Charles Spaniel in chestnut and cream, sitting. There is no 3D file. A formula
+// gives, for each point in space, the distance to the nearest fur (a "signed distance", negative
+// inside). Soft eggs and limbs melt together, and surfaceOf() turns the formula into triangles when the
+// page starts. He looks along x, y is up, and he is 0.56 m high before the scene makes him larger.
 import * as THREE from "three";
-import { paint } from "./meshes.ts";
+import { INK } from "../look.ts";
+import { paint, shadowPatch, showThrough, withNoOutline } from "./meshes.ts";
 
 type Vec = readonly [number, number, number];
 type Distance = (x: number, y: number, z: number) => number;
+
+const CREAM = "#fff6e8";
+const CHESTNUT = "#c26a35";
+const EAR = "#a9552a";
+const EAR_TIP = "#8f4522";
+const CUBE = 0.009;
 
 const length = (x: number, y: number, z: number): number => Math.sqrt(x * x + y * y + z * z);
 
@@ -37,97 +44,87 @@ const melted = (parts: readonly Distance[], softness: number): Distance => (x, y
 const bothSides = (parts: (side: number) => Distance[]): Distance[] => [1, -1].flatMap(parts);
 
 const body = melted([
-  egg(-0.075, 0.11, 0, 0.115, 0.1, 0.098),
-  limb([-0.07, 0.14, 0], 0.092, [0.03, 0.25, 0], 0.07),
-  egg(0.055, 0.215, 0, 0.058, 0.09, 0.064),
-  limb([0.035, 0.27, 0], 0.062, [0.055, 0.35, 0], 0.052),
+  egg(-0.09, 0.1, 0, 0.12, 0.1, 0.105),
+  limb([-0.075, 0.13, 0], 0.095, [0.025, 0.26, 0], 0.076),
+  limb([0.03, 0.28, 0], 0.07, [0.045, 0.36, 0], 0.06),
+  // Long fur on the chest
+  egg(0.065, 0.235, 0, 0.062, 0.085, 0.076),
+  egg(0.092, 0.17, 0, 0.034, 0.06, 0.042),
   ...bothSides((s) => [
-    egg(-0.045, 0.08, s * 0.086, 0.088, 0.075, 0.04),
-    egg(0.045, 0.022, s * 0.1, 0.052, 0.023, 0.028),
-    limb([0.07, 0.2, s * 0.044], 0.031, [0.095, 0.035, s * 0.047], 0.024),
-    egg(0.112, 0.021, s * 0.048, 0.038, 0.021, 0.028),
+    egg(-0.055, 0.088, s * 0.085, 0.092, 0.082, 0.046),
+    egg(0.045, 0.026, s * 0.108, 0.052, 0.027, 0.034),
+    egg(0.075, 0.19, s * 0.04, 0.045, 0.065, 0.036),
+    limb([0.07, 0.2, s * 0.05], 0.04, [0.09, 0.04, s * 0.052], 0.032),
+    egg(0.106, 0.026, s * 0.053, 0.042, 0.027, 0.036),
   ]),
-], 0.035);
+], 0.03);
 
-const head = melted([
-  egg(0.07, 0.418, 0, 0.08, 0.074, 0.075),
-  egg(0.15, 0.388, 0, 0.042, 0.03, 0.034),
-  ...bothSides((s) => [
-    egg(0.1, 0.392, s * 0.032, 0.046, 0.042, 0.038),
-    egg(0.158, 0.374, s * 0.017, 0.027, 0.024, 0.022),
-  ]),
-], 0.028);
+// The head has its own zero point, where it sits on the neck.
+const skull = melted([
+  egg(0, 0.1, 0, 0.106, 0.098, 0.104),
+  egg(0.068, 0.054, 0, 0.056, 0.052, 0.074),
+  egg(0.1, 0.05, 0, 0.038, 0.032, 0.04),
+  ...bothSides((s) => [egg(0.102, 0.036, s * 0.022, 0.035, 0.03, 0.029)]),
+], 0.03);
 
+// Set high, wide, and long, with a wave in the fur at the end.
 const ears = melted(bothSides((s) => [
-  limb([0.052, 0.452, s * 0.058], 0.02, [0.05, 0.4, s * 0.092], 0.027),
-  egg(0.05, 0.352, s * 0.098, 0.046, 0.075, 0.019),
-  egg(0.052, 0.292, s * 0.1, 0.04, 0.05, 0.017),
-  egg(0.036, 0.272, s * 0.1, 0.022, 0.036, 0.013),
-  egg(0.068, 0.27, s * 0.1, 0.022, 0.034, 0.013),
-]), 0.03);
+  limb([-0.01, 0.16, s * 0.075], 0.026, [-0.02, 0.125, s * 0.118], 0.036),
+  egg(-0.022, 0.065, s * 0.136, 0.072, 0.08, 0.034),
+  egg(-0.022, 0, s * 0.146, 0.074, 0.05, 0.034),
+  ...[-0.074, -0.024, 0.026].map((x, i) => egg(x, -0.042 - (i === 1 ? 0.012 : 0), s * 0.15, 0.028, 0.034, 0.024)),
+]), 0.02);
+
+const head: Distance = (x, y, z) => melt(skull(x, y, z), ears(x, y, z), 0.008);
 
 const tail = melted([
-  limb([0, 0, 0], 0.024, [-0.07, 0.045, 0], 0.022),
-  limb([-0.07, 0.045, 0], 0.03, [-0.115, 0.125, 0], 0.024),
-  egg(-0.125, 0.12, 0, 0.034, 0.05, 0.02),
-], 0.035);
+  limb([0, 0, 0], 0.026, [-0.06, 0.04, 0], 0.028),
+  limb([-0.06, 0.04, 0], 0.036, [-0.1, 0.12, 0], 0.036),
+  egg(-0.115, 0.13, 0, 0.042, 0.05, 0.03),
+  egg(-0.09, 0.18, 0, 0.026, 0.045, 0.02),
+], 0.03);
 
-const waves: Distance = (x, y) => 0.0022 * Math.sin(y * 95 + x * 60) * Math.cos(x * 80);
-
-const dog: Distance = (x, y, z) => {
-  const wave = waves(x, y, z);
-  const bodyAndHead = melt(body(x, y, z) + wave * 0.6, head(x, y, z), 0.03);
-  return melt(bodyAndHead, ears(x, y, z) + wave * 1.5, 0.008);
+// A saddle on the back and a patch on each hip.
+const bodyCoat = (x: number, y: number, z: number): string => {
+  const isSaddle = y > 0.17 && x + y * 0.62 < 0.13;
+  const isHip = length(x + 0.075, y - 0.105, 0) < 0.062 && Math.abs(z) > 0.05;
+  return isSaddle || isHip ? CHESTNUT : CREAM;
 };
 
-const CHESTNUT: Vec = [0.5, 0.155, 0.042];
-const CREAM: Vec = [1, 0.955, 0.89];
-
-// Chestnut ears, eye patches, saddle, and hips. The rest is cream, with a blaze between the eyes.
-function coat(x: number, y: number, z: number): Vec {
-  const side = Math.abs(z);
-  const ragged = 0.008 * Math.sin(x * 70 + z * 40) + 0.006 * Math.sin(y * 90);
-  if (ears(x, y, z) < Math.min(head(x, y, z), body(x, y, z)) + 0.002) return CHESTNUT;
-  if (y > 0.345 && x > -0.03) {
-    const isMuzzle = x > 0.128 && y < 0.412;
-    const isCrownSpot = y > 0.472 && length(x - 0.055, 0, z) < 0.013;
-    if (isMuzzle) return CREAM;
-    if (isCrownSpot) return CHESTNUT;
-    const blaze = 0.013 + Math.max(0, x - 0.09) * 0.22;
-    return side < blaze + ragged * 0.3 || y < 0.372 + ragged * 0.5 ? CREAM : CHESTNUT;
-  }
-  const isSaddle = x < 0.012 + ragged && y > 0.15 + ragged * 1.6 && x + y * 0.75 < 0.215;
-  const isHip = length(x + 0.1, y - 0.105, side - 0.075) < 0.062 + ragged;
-  return isSaddle || isHip ? CHESTNUT : CREAM;
-}
-
-const tailCoat = (x: number): Vec => (x > -0.05 ? CHESTNUT : CREAM);
+// Chestnut ears and a patch round each eye. The muzzle, the cheeks, and a wide stripe on the forehead are cream.
+const headCoat = (x: number, y: number, z: number): string => {
+  if (ears(x, y, z) < skull(x, y, z)) return y < -0.02 ? EAR_TIP : EAR;
+  const stripe = 0.02 + Math.max(0, y - 0.1) * 0.22;
+  const isPatch = Math.abs(z) > stripe && y > 0.058 && x < 0.1;
+  return isPatch ? CHESTNUT : CREAM;
+};
 
 // Cuts the space into small cubes. Each cube that the surface crosses gets one point, and each
 // edge that the surface crosses joins the points of its four cubes ("surface nets").
-function surfaceOf(shape: Distance, colour: (x: number, y: number, z: number) => Vec, low: Vec, high: Vec): THREE.BufferGeometry {
-  const cube = 0.0088;
-  const [nx, ny, nz] = [0, 1, 2].map((axis) => Math.ceil((high[axis]! - low[axis]!) / cube) + 1) as [number, number, number];
+function surfaceOf(shape: Distance, colour: (x: number, y: number, z: number) => string, low: Vec, high: Vec): THREE.BufferGeometry {
+  const [nx, ny, nz] = [0, 1, 2].map((axis) => Math.ceil((high[axis]! - low[axis]!) / CUBE) + 1) as [number, number, number];
   const at = (i: number, j: number, k: number) => (k * ny + j) * nx + i;
   const depth = new Float32Array(nx * ny * nz);
   const pointOf = new Int32Array(nx * ny * nz).fill(-1);
   const [points, normals, colours, triangles]: [number[], number[], number[], number[]] = [[], [], [], []];
   for (let k = 0; k < nz; k++)
     for (let j = 0; j < ny; j++)
-      for (let i = 0; i < nx; i++) depth[at(i, j, k)] = shape(low[0] + i * cube, low[1] + j * cube, low[2] + k * cube);
+      for (let i = 0; i < nx; i++) depth[at(i, j, k)] = shape(low[0] + i * CUBE, low[1] + j * CUBE, low[2] + k * CUBE);
 
   for (let k = 0; k < nz - 1; k++)
     for (let j = 0; j < ny - 1; j++)
       for (let i = 0; i < nx - 1; i++) {
+        // Most cubes are far from the fur.
+        if (Math.abs(depth[at(i, j, k)]!) > 4 * CUBE) continue;
         const corners = Array.from({ length: 8 }, (_, c) => depth[at(i + (c & 1), j + ((c >> 1) & 1), k + (c >> 2))]!);
         const inside = corners.filter((d) => d < 0).length;
         if (inside === 0 || inside === 8) continue;
         const middle = crossingPoint(corners);
-        const [x, y, z] = [low[0] + (i + middle[0]) * cube, low[1] + (j + middle[1]) * cube, low[2] + (k + middle[2]) * cube];
+        const [x, y, z] = [low[0] + (i + middle[0]) * CUBE, low[1] + (j + middle[1]) * CUBE, low[2] + (k + middle[2]) * CUBE];
         pointOf[at(i, j, k)] = points.length / 3;
         points.push(x, y, z);
         normals.push(...slopeOf(shape, x, y, z));
-        colours.push(...colour(x, y, z));
+        colours.push(...new THREE.Color(colour(x, y, z)).toArray());
       }
 
   const join = (a: number, b: number, c: number, d: number, isTurned: boolean) =>
@@ -179,33 +176,47 @@ function slopeOf(shape: Distance, x: number, y: number, z: number): Vec {
 export class DogModel {
   readonly group = new THREE.Group();
   private readonly tail: THREE.Mesh;
+  private readonly shape: THREE.Material;
 
   constructor() {
-    const fur = paint("#ffffff", 0.8, true);
-    this.part(surfaceOf(dog, coat, [-0.22, -0.015, -0.15], [0.22, 0.52, 0.15]), fur, [0, 0, 0]).receiveShadow = true;
-    this.tail = this.part(surfaceOf(tail, tailCoat, [-0.19, -0.04, -0.05], [0.04, 0.2, 0.05]), fur, [-0.165, 0.055, 0]);
-    const ball = new THREE.SphereGeometry(1, 20, 16);
-    this.part(ball, paint("#241815", 0.35), [0.191, 0.399, 0], [0.011, 0.0095, 0.0145]);
-    this.part(ball, paint("#ef7f86", 0.6), [0.172, 0.35, 0], [0.012, 0.012, 0.0105]);
-    const eye = paint("#1d110d", 0.15);
+    const fur = paint("#ffffff", 0.85, true);
+    const ball = new THREE.SphereGeometry(1, 16, 12);
+    const black = paint("#21130f", 0.3);
+    this.part(this.group, surfaceOf(body, bodyCoat, [-0.24, -0.015, -0.16], [0.18, 0.44, 0.16]), fur, [0, 0, 0]);
+    this.tail = this.part(this.group, surfaceOf(tail, () => CREAM, [-0.18, -0.04, -0.05], [0.04, 0.24, 0.05]), fur, [-0.19, 0.06, 0]);
+    const collar = this.part(this.group, new THREE.TorusGeometry(0.072, 0.011, 8, 28), paint("#2f7fd6", 0.6), [0.045, 0.325, 0]);
+    collar.rotation.set(Math.PI / 2, 0.25, 0);
+    this.part(this.group, ball, paint("#ffc93a", 0.4), [0.126, 0.297, 0], [0.008, 0.018, 0.017]);
+
+    // He looks up a little, so the camera sees his face.
+    const face = new THREE.Group();
+    face.position.set(0.05, 0.36, 0);
+    face.rotation.z = 0.2;
+    this.group.add(face);
+    this.part(face, surfaceOf(head, headCoat, [-0.13, -0.12, -0.21], [0.16, 0.22, 0.21]), fur, [0, 0, 0]);
+    this.part(face, ball, black, [0.136, 0.066, 0], [0.014, 0.015, 0.022]);
+    this.part(face, ball, paint("#ee8288", 0.7), [0.122, 0.01, 0], [0.02, 0.009, 0.016]);
     const shine = new THREE.MeshBasicMaterial({ color: "#ffffff" });
     for (const side of [-1, 1]) {
-      this.part(ball, eye, [0.131, 0.422, side * 0.041], [0.0165, 0.0175, 0.0165]);
-      this.part(ball, shine, [0.1455, 0.429, side * 0.0385], [0.0042, 0.0042, 0.0042]);
+      this.part(face, ball, black, [0.084, 0.094, side * 0.058], [0.023, 0.028, 0.026]);
+      this.part(face, ball, shine, [0.104, 0.107, side * 0.053], [0.005, 0.008, 0.008]);
     }
-    const collar = this.part(new THREE.TorusGeometry(0.062, 0.0085, 10, 32), paint("#3a7bff", 0.5), [0.05, 0.318, 0]);
-    collar.rotation.set(Math.PI / 2, 0.28, 0);
-    this.part(ball, paint("#ffc61a", 0.3), [0.118, 0.292, 0], [0.005, 0.015, 0.014]);
-    this.group.scale.setScalar(0.86);
+    this.shape = showThrough(this.group, INK);
+    this.group.add(withNoOutline(shadowPatch(0.75, 0.6)));
   }
 
-  private part(shape: THREE.BufferGeometry, material: THREE.Material, at: Vec, size: Vec = [1, 1, 1]): THREE.Mesh {
+  private part(to: THREE.Object3D, shape: THREE.BufferGeometry, material: THREE.Material, at: Vec, size: Vec = [1, 1, 1]): THREE.Mesh {
     const mesh = new THREE.Mesh(shape, material);
     mesh.position.set(...at);
     mesh.scale.set(...size);
-    mesh.castShadow = true;
-    this.group.add(mesh);
+    mesh.receiveShadow = true;
+    to.add(mesh);
     return mesh;
+  }
+
+  // Whether his shape shows through the furniture in front of him.
+  set showsThrough(shows: boolean) {
+    this.shape.visible = shows;
   }
 
   wag(now: number): void {

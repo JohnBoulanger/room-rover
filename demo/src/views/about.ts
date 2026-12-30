@@ -1,92 +1,83 @@
-// "About this project" on the page: a panel with the words, the chart, and the picture of each room.
-import picture from "../../../docs/images/dog-under-dining-table.jpg";
-import { besidePanel, byId, isTouch, showScene, write } from "../page.ts";
+// "How it works" on the page: a low bar with two sentences, and signs that stand on the map.
+import { Scene, STOPS } from "../explain.ts";
+import { clamp } from "../motion.ts";
+import { besidePanel, byId, showScene, write } from "../page.ts";
 import type { Picture } from "../picture.ts";
-import type { Drive } from "../player.ts";
-import { type Chart, ORDER, STOPS, Tour } from "../tour.ts";
+import type { ViewCamera } from "../scene/camera.ts";
 import type { View } from "./view.ts";
 
+const EDGE_PX = 8;
 const CODE = "https://github.com/JohnBoulanger/room-rover";
-const HINT_M = 3;
-
-const wordsOf = (value: number, unit: string | undefined): string =>
-  unit !== undefined ? `${value} ${unit}` : value < 1 ? value.toFixed(3) : String(value);
-
-function chartOf({ title, bars }: Chart): HTMLElement {
-  const figure = document.createElement("figure");
-  figure.append(Object.assign(document.createElement("figcaption"), { textContent: title }));
-  // A score ends at 1, so its bar shows the part of the best possible. Other bars fit the longest.
-  const most = bars.every((bar) => bar.value < 1 && bar.unit === undefined) ? 1 : Math.max(...bars.map((bar) => bar.value));
-  for (const { name, value, who, unit } of bars) {
-    const row = document.createElement("p");
-    const line = Object.assign(document.createElement("i"), { className: who });
-    line.style.width = `${(value / most) * 100}%`;
-    row.append(
-      Object.assign(document.createElement("span"), { textContent: name }),
-      Object.assign(document.createElement("b"), { textContent: wordsOf(value, unit) }),
-      line,
-    );
-    figure.append(row);
-  }
-  return figure;
-}
 
 export class AboutView implements View {
-  private readonly tour: Tour;
-  private written: string | undefined;
+  private readonly isStill: boolean;
+  private index = 0;
+  private scene = new Scene(STOPS[0]!);
 
-  constructor(tour: Tour) {
-    this.tour = tour;
+  constructor(isStill: boolean) {
+    this.isStill = isStill;
     byId("stop-next").onclick = () => {
-      if (tour.isAtEnd) location.hash = "race";
-      else tour.go(1);
+      if (this.index === STOPS.length - 1) location.hash = "race";
+      else this.goTo(this.index + 1);
     };
-    byId("stop-back").onclick = () => tour.go(-1);
+    byId("stop-back").onclick = () => this.goTo(this.index - 1);
+    this.goTo(0);
   }
 
-  // On a phone the panel leaves no room for a thumb, so the two buttons do all the driving.
+  private goTo(index: number): void {
+    this.index = index;
+    const stop = STOPS[index]!;
+    const isLast = index === STOPS.length - 1;
+    this.scene = new Scene(stop);
+    write("stop-count", `${index + 1} of ${STOPS.length}`);
+    write("stop-title", stop.title);
+    write("stop-text", stop.text);
+    write("stop-next", isLast ? "Race Claude" : "Next");
+    byId<HTMLButtonElement>("stop-back").disabled = index === 0;
+    byId("stop-race").hidden = isLast;
+    const link = byId<HTMLAnchorElement>("stop-link");
+    link.textContent = stop.link.words;
+    link.href = stop.link.to === "code" ? CODE : `#${stop.link.to}`;
+    byId("signs").replaceChildren();
+  }
+
   isDriving(): boolean {
-    return !isTouch();
+    return false;
   }
 
-  step(dt: number, drive: Drive): void {
-    this.tour.step(dt, drive);
+  step(dt: number): void {
+    this.scene.step(dt, this.isStill);
   }
 
-  write(): void {
+  // Each sign appears once and then follows its place on the page.
+  write(camera: ViewCamera): void {
     showScene("about");
-    const { room, player } = this.tour;
-    write("news", "");
-    write("how", player.driven < HINT_M && !isTouch() ? "You can also drive with the arrow keys" : "");
-    if (this.written === room) return;
-    this.written = room;
-    const { title, text, charts = [], note, picture: hasPicture, link } = STOPS[room];
-    const at = ORDER.indexOf(room);
-    byId("stop-title").parentElement!.scrollTop = 0;
-    write("stop-count", `${at + 1} of ${ORDER.length}`);
-    byId<HTMLButtonElement>("stop-back").disabled = at === 0;
-    write("stop-next", this.tour.isAtEnd ? "Race Claude" : "Next");
-    write("stop-title", title);
-    write("stop-text", text);
-    write("stop-note", note ?? "");
-    byId("stop-charts").replaceChildren(...charts.map(chartOf));
-    const image = byId<HTMLImageElement>("stop-picture");
-    image.hidden = hasPicture === undefined;
-    if (hasPicture) image.src = picture;
-    const place = byId<HTMLAnchorElement>("stop-link");
-    place.hidden = link === undefined;
-    if (link === undefined) return;
-    place.href = link.to === "code" ? CODE : `#${link.to}`;
-    place.textContent = link.words;
+    const place = byId("signs");
+    this.scene.signs.forEach(({ words, at, z, look, isBelow }, i) => {
+      const sign = (place.children[i] ?? place.appendChild(signOf(words, look, isBelow))) as HTMLElement;
+      const [x, y] = camera.onPage(at === "rover" ? this.scene.at! : at, z);
+      // On a phone, a sign near the edge moves in, so that all its words show.
+      const half = (sign.firstElementChild as HTMLElement).offsetWidth / 2 + EDGE_PX;
+      const inside = clamp(x, half, byId("game").clientWidth - half);
+      sign.style.transform = `translate(${Math.round(inside)}px, ${Math.round(y)}px)`;
+    });
   }
 
   picture(): Picture {
-    const { player, dog, isDogWalking } = this.tour;
+    const { at, heading, trail, ahead, seen, stop } = this.scene;
     return {
-      style: "home",
-      player: { ...player, trail: [] },
-      dog: { at: dog, towards: player.at, mood: isDogWalking ? "walks" : "sits" },
-      shot: { kind: "follow", at: player.at, area: besidePanel() },
+      style: stop.knows ? "unseen is dark" : "home",
+      ...(at && { claude: { at, heading, trail: stop.knows ? [...trail, ...ahead] : trail } }),
+      ...(stop.stacks && { stacks: stop.stacks }),
+      seen,
+      goal: stop.knows ? this.scene.way.at(-1) : undefined,
+      shot: { kind: "near", at: stop.middle, high: stop.high, area: besidePanel() },
     };
   }
+}
+
+function signOf(words: string, look: string, isBelow = false): HTMLElement {
+  const sign = document.createElement("div");
+  sign.append(Object.assign(document.createElement("p"), { className: `sign ${look}${isBelow ? " below" : ""}`, textContent: words }));
+  return sign;
 }

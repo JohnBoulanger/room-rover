@@ -2,6 +2,69 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 "How it works" does not promise a real car
+
+- Change: stop 1 says only that Room Rover runs in simulation. The part about a later car is gone, because it is not certain that I build one.
+
+No picture: only one sentence changed.
+
+## 2026-12-30 The race demo plays only the 4 searches that find the dog
+
+- Change: the race and the ride play the 4 of 16 recordings in which Claude finds the dog (beside the TV, under the den table, behind the bath tub, and beside the desk). The home page says so. The other 12 files stay in the repository and are not in the build.
+- Why: in the other 12, Claude drives for 115 to 170 s of the race and never finds the dog.
+- Limit: a visitor now meets 4 hiding places and not 16. The result of the agent in this house is still 4 of 16.
+
+No picture: only the sentence on the home page changed.
+
+## 2026-12-30 New words for "How it works"
+
+- Change: all four stops have shorter and plainer text. Stop 3 is now about the notes of Claude and stop 4 about Claude against "nearest room first". The stops about a mistake and about wrong finds are gone (decision 0048).
+- The 28% in stop 3: on the test houses, the mean SPL of finds 2 to 4 is 0.608 with notes and 0.476 with no notes.
+- The 62% in stop 4: with only the rooms known, the SPL is 0.446 for Claude (loop design) and 0.275 for "nearest room first". It is the largest of the gaps. With the furniture known, it is 0.435 to 0.362. On later finds in an unknown home, "nearest place first" is better than Claude (README table).
+
+No picture: the camera, the house, and the panels did not change.
+
+## 2026-12-30 The ride with Claude opens on a search that works
+
+- Change: "Ride with Claude" opened on a random search, and 12 of the 16 end without the dog. It now opens on the search for the dog beside the TV: 8 steps, 4 looks, and 17.5 m. "Other search" and the race still use all 16.
+- Why some searches seem to stop next to the dog: two of the 12 end in the room of the dog, 3.2 m (bedroom sofa) and 5.0 m (den sofa) from him. The search ended at the token limit after a look, and furniture hid the dog from that look.
+
+No picture: the pages did not change, only the search that opens.
+
+## 2026-12-30 Claude searches the house of the race demo
+
+- Change: the 16 searches in the race are now recordings of the real agent (Claude Haiku 4.5) and not of the simple program. The home page says that it is a recording.
+- Result: Claude found the dog in 4 of 16 searches (beside the TV, under the den table, behind the bath tub, and beside the desk), after 17 m to 110 m of driving. The simple program finds 14 of 16 in the same house with the same tools.
+- Failure: the other 12 searches ended at the limit of 600,000 tokens, after 18 to 21 looks and 133 m to 228 m of driving. They stay in the race.
+- What I see in the records: Claude chooses an open edge of the map more often than a piece of furniture (202 of 282 drives). Each answer of `go_to` lists all open edges, more than 30 near the end and many only 0.5 m wide, and the model reads that text again at each step. I did not test if a shorter list finds more dogs.
+- Failure: the demo prompt asks for no names such as Frontier_30, and Claude still says them in some steps. The words stay as the model wrote them.
+- Failure: the note "a simple program stands in" also showed over Claude's searches until a visitor started a race. It is now hidden from the start.
+- Cost: US$1.68 for all 16 searches, from the token counts and the prices in `car_evals/cost.py`.
+- Tests: I played all 16 searches to the end in the race and in the ride, in a browser with no graphics card.
+
+No picture: the pages look as in the entry below, and only the searches are new.
+
+## 2026-12-30 A closer camera and a new dog in the race demo
+
+- Change: in a race, 5.8 m of the home fit in the height of a wide screen, and it was 10.4 m. The camera looks from 40 degrees above the floor in place of 30, so the furniture hides less floor (decision 0048).
+- Failure: the dog appeared only when the car of the visitor saw him, and that looked like a dog that loads too late. He now sits in his place from the start, and the "!" above him is gone.
+- This makes the race easier: in most places a part of the dog shows, and behind the den sofa he is almost in plain view. The shorter view makes it harder again. I did not measure the sum of both.
+- Failure: a new dog made of boxes, like the cars, looked bad. I compared him with 16 photos of the breed: the round white forehead, the large eyes, the short muzzle, and the wide ears were missing. The dog is now a smooth model with these parts.
+- Tests: 169 in `demo/tests/`. I looked at each page at 1440 x 900 or 1280 x 800 pixels and at five at 390 x 844 pixels, not on a real phone.
+
+![The new dog from three sides, behind the den sofa during a race, and next to the car after the win](images/race-demo-dog.jpg)
+
+## 2026-12-30 The race demo gets the angled view of my website
+
+- Change: the demo now has the same fixed camera, light, edges, and panels as the town of my website, so the house looks like a part of it. The house, the furniture, and the garden are drawn again, with about 600 rows of pixels in place of 240 (decision 0048).
+- Change: "About this project" with its 11 rooms is now "How it works" with 4 stops. Signs in the scene show the point, and a short text says it.
+- Failure: the dressers in the hall stopped cars. In a simulation of a visitor who holds a push toward the upper right, 43 drives ended at one dresser, and 34 toward the upper left ended at another. Both dressers and the hall shelf are gone.
+- Failure: the first new start was behind the shelf of the study, and the second was only 3.9 m from the nearest dog. From the start now, the shortest way to a dog is 4.5 m to 15.9 m. It was 6.0 m to 19.6 m before.
+- The searches are recorded again for the changed home, still by the simple program and not by Claude. It finds 14 of the 16 dogs and gives up on 2.
+- Tests: 170 in `demo/tests/`. I looked at each page at 1280 x 800, 390 x 844, and 844 x 390 pixels in a browser with no graphics card. The speed on a real phone is not measured.
+
+![Four views of the demo: the home page, a race, the second stop of the explanation, and a ride along with a search](images/race-demo-angled.jpg)
+
 ## 2026-12-29 A garden around the house of the race demo
 
 - Change: the house stood on plain blue. It now stands on its own land, with a front porch and path, a driveway with a parked car, a street, flower beds, and a back garden with a patio, vegetables, and a dog house. All of it is in `demo/src/garden.ts` and only for the eye.

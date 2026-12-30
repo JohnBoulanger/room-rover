@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CELLS, centreOf, hasClearLine, isAtTheDog, isFree, shortestWay } from "../src/grid.ts";
 import { distance, HIDING_SPOTS, PLAYER_START, roomAt, ROOMS, type Spot } from "../src/home.ts";
-import { cheerSideOf, cheerSpot } from "../src/scene/camera.ts";
-import { carSees, isInFullView } from "../src/shapes.ts";
+import { placeToShow } from "../src/found.ts";
+import { carSees, isInPlainView } from "../src/shapes.ts";
 import { another } from "../src/runs.ts";
 
 const FREE = Array.from({ length: CELLS }, (_, cell) => centreOf(cell)).filter(isFree);
@@ -27,10 +27,12 @@ describe("the hiding spots", () => {
     expect(partInView(spot)).toBeLessThan(MOST_IN_VIEW);
   });
 
-  it.each(HIDING_SPOTS)("$id shows the dog in the close-up at the end", ({ at }) => {
+  it.each(HIDING_SPOTS)("$id has a place near it where you see all of the dog", ({ at }) => {
     const winner = shortestWay(PLAYER_START, (point) => isAtTheDog(point, at))!.at(-1)!;
-    const side = cheerSideOf(at, winner);
-    for (const seconds of [0, 1, 2, 3, 60]) expect(isInFullView(cheerSpot(at, side, seconds), at)).toBe(true);
+    const place = placeToShow(at, [winner]);
+    expect(isInPlainView(place)).toBe(true);
+    expect(distance(place, at)).toBeLessThan(3);
+    expect(distance(place, winner)).toBeGreaterThan(0.9);
   });
 
   it("are hidden from most of their rooms", () => {
