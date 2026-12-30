@@ -32,7 +32,7 @@ This changes points 5 and 8 of decision 0047.
 ## What this costs
 
 - More code for the eye: each kind of furniture has its own drawing in `demo/src/scene/furniture.ts`.
-- More work for the graphics card: about 470,000 triangles in one picture, with all passes. I did not measure the speed on a real phone.
+- More work for the graphics card: about 540,000 triangles in one picture of the home page, with all passes. I did not measure the speed on a real phone.
 - The page makes the dog from a formula when it starts, which takes about 0.2 s on the machine of the tests.
 - A visitor sees the front of low things but not the floor behind tall ones.
 
