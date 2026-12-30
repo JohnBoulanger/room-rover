@@ -2,6 +2,17 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 The race demo gets the angled view of my website
+
+- Change: the demo now has the same fixed camera, light, edges, and panels as the town of my website, so the house looks like a part of it. The house, the furniture, and the garden are drawn again, with 400 rows of pixels in place of 240 (decision 0048).
+- Change: "About this project" with its 11 rooms is now "How it works" with 4 stops. Signs in the scene show the point, and a short text says it.
+- Failure: the dressers in the hall stopped cars. In a simulation of a visitor who holds a push toward the upper right, 43 drives ended at one dresser, and 34 toward the upper left ended at another. Both dressers and the hall shelf are gone.
+- Failure: the first new start was behind the shelf of the study, and the second was only 3.9 m from the nearest dog. From the start now, the shortest way to a dog is 4.5 m to 15.9 m. It was 6.0 m to 19.6 m before.
+- The searches are recorded again for the changed home, still by the simple program and not by Claude. It finds 14 of the 16 dogs and gives up on 2.
+- Tests: 170 in `demo/tests/`. I looked at each page at 1280 x 800, 390 x 844, and 844 x 390 pixels in a browser with no graphics card. The speed on a real phone is not measured.
+
+![Four views of the demo: the home page, a race, the second stop of the explanation, and a ride along with a search](images/race-demo-angled.jpg)
+
 ## 2026-12-29 A garden around the house of the race demo
 
 - Change: the house stood on plain blue. It now stands on its own land, with a front porch and path, a driveway with a parked car, a street, flower beds, and a back garden with a patio, vegetables, and a dog house. All of it is in `demo/src/garden.ts` and only for the eye.

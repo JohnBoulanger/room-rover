@@ -1,197 +1,321 @@
-// The home: low walls, so that you look into each room from above, furniture, rugs, and small things.
+// The home. The walls in the north and in the west have their full height, with windows and pictures.
+// All others are cut low, because the camera looks from the south-east and must see into each room.
 import * as THREE from "three";
-import { type Rug, RUGS, SMALL_THINGS } from "../decor.ts";
-import { type Box, footprint, FURNITURE, type Point, type RoomId, roomAt, ROOMS, WALLS } from "../home.ts";
-import { HOUSE, INK, ROOM_LOOKS, type Tint, TINTS } from "../look.ts";
-import { blocksOf } from "../shapes.ts";
-import { Batches, cylinder, drawnTexture, flatPlane, sharpBox, softBox, darkWhereUnseen, paint } from "./meshes.ts";
+import { FLOOR_THINGS, type FloorThing, type Rug, RUGS } from "../decor.ts";
+import { FURNITURE, type RoomId, ROOMS, WALLS } from "../home.ts";
+import { type Paint, PAINT, ROOM_LOOKS } from "../look.ts";
+import { Builder, drawn } from "./builder.ts";
+import { addFurniture } from "./furniture.ts";
+import { darkWhereUnseen } from "./meshes.ts";
+import { ART, books, framed, vase } from "./things.ts";
 
-const WALL_HEIGHT = 0.55;
-const WALL_HALF = 0.08;
-const SKIRTING = 0.12;
-const SOFT_KINDS = new Set(["sofa", "bed", "dogbed", "tub"]);
-const ROUND_KINDS = new Set(["bin", "lamp", "drums"]);
-const LEAVES = [[-0.12, 0.55, 0.06, 0.19], [0.13, 0.6, -0.04, 0.2], [0, 0.52, -0.13, 0.17], [0.02, 0.84, 0.03, 0.19], [-0.05, 1.05, -0.03, 0.14]] as const;
+const HIGH_M = 2.65;
+const LOW_M = 0.45;
+// Half of the thickness of a wall, and the front of the north wall.
+const HALF = 0.09;
+const FRONT = HALF + 0.015;
+const PIXELS_PER_M = 26;
 
-// One painted side of a wall: the wall runs from `from` to `to` along x ("flat") or along y.
-type WallSide = { flat: boolean; from: number; to: number; at: number; side: 1 | -1 };
-
-function colourOf(tint: Tint, at: Point): string {
-  if (tint !== "pop" && tint !== "popLight") return TINTS[tint];
-  return ROOM_LOOKS[roomAt(at)?.id ?? "hall"][tint];
-}
-
-export function houseModel(): THREE.Group {
-  const house = new THREE.Group();
-  const batches = new Batches();
-  addFurniture(batches);
-  addSmallThings(batches);
-  RUGS.forEach((rug) => addRug(batches, rug));
-  const sides = addWalls(batches);
-  batches.addTo(house);
+export function houseModel(): { house: THREE.Group; glows: THREE.Group } {
+  const b = new Builder();
+  addFurniture(b, FURNITURE);
   for (const { id, box: [left, top, right, bottom] } of ROOMS) {
-    const material = paint("#ffffff");
-    material.map = floorTexture(id, right - left, bottom - top);
-    const floor = new THREE.Mesh(flatPlane(right - left, bottom - top), darkWhereUnseen(material));
-    floor.position.set((left + right) / 2, 0, (top + bottom) / 2);
-    floor.receiveShadow = true;
-    house.add(floor);
+    b.picture(floorTexture(b, id, right - left, bottom - top), "up", left, 0, top, right - left, bottom - top);
+    b.box("steelDark", left - 0.13, -0.2, top - 0.13, right - left + 0.26, 0.19, bottom - top + 0.26);
   }
-  house.add(...contactShadows(sides));
-  return house;
+  RUGS.forEach((rug) => addRug(b, rug));
+  FLOOR_THINGS.forEach((thing) => addFloorThing(b, thing));
+  addWalls(b);
+  addNorthWall(b);
+  addPeople(b);
+  return { house: b.build(darkWhereUnseen), glows: b.glows };
 }
 
-function addFurniture(batches: Batches): void {
-  for (const thing of FURNITURE) {
-    for (const { x0, x1, y0, y1, z0, z1, tint } of blocksOf(thing)) {
-      const [w, d, h] = [x1 - x0, y1 - y0, z1 - z0];
-      const isShade = thing.kind === "lamp" && z0 > 1;
-      const shape = ROUND_KINDS.has(thing.kind)
-        ? cylinder((w / 2) * (isShade ? 0.7 : 1), w / 2, h)
-        : softBox(w, h, d, SOFT_KINDS.has(thing.kind) ? 0.07 : 0.025);
-      batches.add(colourOf(tint, [thing.x, thing.y]), shape.translate((x0 + x1) / 2, z0, (y0 + y1) / 2));
+// ---------- floors and rugs
+
+function floorTexture(b: Builder, room: RoomId, width: number, depth: number): THREE.Texture {
+  const { lay, colours } = ROOM_LOOKS[room].floor;
+  return drawn(width * PIXELS_PER_M, depth * PIXELS_PER_M, (g, w, h) => {
+    const fill = (colour: string, x: number, y: number, a: number, c: number) => {
+      g.fillStyle = colour;
+      g.fillRect(x, y, a, c);
+    };
+    if (lay === "tiles") drawTiles(b, fill, w, h, colours);
+    else if (lay === "herringbone") drawHerringbone(b, fill, w, h, colours);
+    else drawPlanks(b, fill, w, h, colours);
+  });
+}
+
+type Fill = (colour: string, x: number, y: number, w: number, h: number) => void;
+type DrawFloor = (b: Builder, fill: Fill, w: number, h: number, colours: readonly string[]) => void;
+
+const TILE = 13;
+const drawTiles: DrawFloor = (_, fill, w, h, colours) => {
+  for (let y = 0; y < h; y += TILE) {
+    for (let x = 0; x < w; x += TILE) {
+      const isDark = (x + y) / TILE % 2;
+      fill(colours[isDark]!, x, y, TILE, TILE);
+      fill(isDark ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.4)", x + 1, y + 1, TILE - 3, 1);
+      fill("rgba(70,90,100,.16)", x + TILE - 1, y, 1, TILE);
+      fill("rgba(70,90,100,.16)", x, y + TILE - 1, TILE, 1);
     }
-    if (thing.kind !== "plant") continue;
-    for (const [dx, z, dy, radius] of LEAVES) {
-      const leaf = new THREE.SphereGeometry(radius * 1.1, 20, 14);
-      batches.add(TINTS.leaf, leaf.translate(thing.x + dx * 1.1, z * 1.1, thing.y + dy * 1.1));
+  }
+};
+
+const BLOCK = 16;
+const drawHerringbone: DrawFloor = (b, fill, w, h, colours) => {
+  for (let y = 0; y < h; y += BLOCK) {
+    for (let x = 0; x < w; x += BLOCK) {
+      const stands = (x + y) / BLOCK % 2 === 1;
+      for (let i = 0; i < BLOCK; i += 5.34) {
+        if (stands) fill(b.pick(colours), x + i, y, 5, BLOCK);
+        else fill(b.pick(colours), x, y + i, BLOCK, 5);
+        if (stands) fill("#ab7c4b", x + i + 5, y, 1, BLOCK);
+        else fill("#ab7c4b", x, y + i + 5, BLOCK, 1);
+      }
     }
   }
-}
+};
 
-function addSmallThings(batches: Batches): void {
-  for (const thing of SMALL_THINGS) {
-    const shape =
-      thing.form === "ball" ? new THREE.SphereGeometry(thing.radius, 16, 12).translate(0, thing.radius, 0)
-      : thing.form === "round" ? cylinder(thing.radius, thing.radius * 0.92, thing.height)
-      : softBox(thing.w, thing.height, thing.d, 0.03);
-    batches.add(colourOf(thing.tint, [thing.x, thing.y]), shape.translate(thing.x, thing.z, thing.y));
+const PLANK = 6;
+const drawPlanks: DrawFloor = (b, fill, w, h, colours) => {
+  for (let y = 0; y < h; y += PLANK) {
+    for (let x = -b.random(0, 40); x < w; ) {
+      const long = Math.floor(b.random(34, 68));
+      fill(b.pick(colours), x, y, long, PLANK);
+      fill("rgba(255,235,200,.2)", x + 1, y + 1, long - 3, 1);
+      // The grain of the wood.
+      for (let k = 0; k < 3; k++) fill("rgba(120,75,35,.22)", x + b.random(4, long - 10), y + 2 + k, b.random(4, 12), 1);
+      fill("#a87746", x + long - 1, y, 1, PLANK);
+      x += long;
+    }
+    fill("#b07f4e", 0, y + PLANK - 1, w, 1);
+  }
+};
+
+function addRug(b: Builder, { room, box: [left, top, right, bottom], look }: Rug): void {
+  const [base, line, dots] = ROOM_LOOKS[room].rug;
+  const [w, d] = [right - left, bottom - top];
+  const texture = drawn(w * PIXELS_PER_M, d * PIXELS_PER_M, (g, wide, high) => {
+    const fill: Fill = (colour, x, y, a, c) => {
+      g.fillStyle = colour;
+      g.fillRect(x, y, a, c);
+    };
+    fill(line, 0, 0, wide, high);
+    fill(base, 2, 2, wide - 4, high - 4);
+    fill(line, 5, 5, wide - 10, high - 10);
+    fill(base, 6, 6, wide - 12, high - 12);
+    if (look === "stars") {
+      for (let y = 11; y < high - 9; y += 9) {
+        for (let x = 11; x < wide - 9; x += 9) {
+          fill((x + y) % 2 ? dots : line, x, y - 1, 1, 3);
+          fill((x + y) % 2 ? dots : line, x - 1, y, 3, 1);
+        }
+      }
+    } else {
+      const middle = Math.floor(high / 2);
+      for (let x = 13; x < wide - 10; x += 14) {
+        for (let k = -4; k <= 4; k++) fill(dots, x - (4 - Math.abs(k)), middle + k, 2 * (4 - Math.abs(k)) + 1, 1);
+        fill(line, x - 1, middle - 1, 3, 3);
+      }
+    }
+    // The weave.
+    for (let y = 0; y < high; y += 2) fill("rgba(40,30,30,.07)", 0, y, wide, 1);
+  });
+  b.picture(texture, "up", left, 0.012, top, w, d);
+  // The fringe on the two short sides.
+  const isWide = w >= d;
+  for (let at = 0; at < (isWide ? d : w) - 0.03; at += 0.07) {
+    if (isWide) for (const x of [left - 0.05, right]) b.slab(line, x, 0.004, top + at, 0.05, 0.008, 0.03);
+    else for (const z of [top - 0.05, bottom]) b.slab(line, left + at, 0.004, z, 0.03, 0.008, 0.05);
   }
 }
 
-// A white edge, then the colour of the rug. Stripes go across its long side.
-function addRug(batches: Batches, { room, box: [left, top, right, bottom], look }: Rug): void {
-  const slab = (colour: string, x0: number, y0: number, x1: number, y1: number, height: number) =>
-    batches.add(colour, sharpBox(x0, 0.002, y0, x1, height, y1));
-  slab(HOUSE.wall, left, top, right, bottom, 0.012);
-  const [x0, y0, x1, y1] = [left + 0.1, top + 0.1, right - 0.1, bottom - 0.1];
-  slab(ROOM_LOOKS[room].rug, x0, y0, x1, y1, 0.018);
-  if (look === "plain") {
-    slab(HOUSE.wall, x0 + 0.14, y0 + 0.14, x1 - 0.14, y1 - 0.14, 0.022);
-    slab(ROOM_LOOKS[room].rug, x0 + 0.2, y0 + 0.2, x1 - 0.2, y1 - 0.2, 0.026);
+function addFloorThing(b: Builder, { kind, at: [x, z], paint }: FloorThing): void {
+  if (kind === "ball") return b.ball(paint, x, 0.1, z, 0.1);
+  if (kind === "shoes") {
+    for (const side of [-0.07, 0.07]) {
+      b.soft(paint, x + side - 0.05, 0, z - 0.1, 0.1, 0.08, 0.2, 0.03);
+      b.soft("white", x + side - 0.05, 0, z - 0.1, 0.1, 0.02, 0.21, 0.01);
+    }
     return;
   }
-  const isWide = x1 - x0 > y1 - y0;
-  const [from, to] = isWide ? [x0, x1] : [y0, y1];
-  const count = Math.max(5, Math.round((to - from) / 0.48));
-  for (let i = 0; i < count; i++) {
-    const at = from + ((i + 0.5) * (to - from)) / count;
-    if (isWide) slab(HOUSE.wall, at - 0.04, y0, at + 0.04, y1, 0.024);
-    else slab(HOUSE.wall, x0, at - 0.04, x1, at + 0.04, 0.024);
-  }
+  b.tube(paint, x, 0, z, 0.13, 0.15, 0.08, 18);
+  b.tube(kind === "food" ? "woodDark" : "water", x, 0.075, z, 0.1, 0.1, 0.01);
 }
 
-const FLOOR_PIXELS_PER_M = 32;
-const BOARD_M = 0.5;
-const TILE_M = 0.6;
+// ---------- walls
 
-// Pale boards or tiles. Each second row of boards starts half a board later.
-function floorTexture(room: RoomId, width: number, depth: number): THREE.Texture {
-  const { lay, colour, line } = ROOM_LOOKS[room].floor;
-  const texture = drawnTexture(width * FLOOR_PIXELS_PER_M, depth * FLOOR_PIXELS_PER_M, (g) => {
-    g.scale(FLOOR_PIXELS_PER_M, FLOOR_PIXELS_PER_M);
-    g.fillStyle = colour;
-    g.fillRect(0, 0, width, depth);
-    g.fillStyle = line;
-    const step = lay === "boards" ? BOARD_M : TILE_M;
-    for (let row = 0; row * step < depth; row++) {
-      g.fillRect(0, row * step, width, 0.05);
-      const across = lay === "boards" ? 2.4 : TILE_M;
-      for (let x = lay === "boards" && row % 2 === 1 ? across / 2 : 0; x < width; x += across) g.fillRect(x, row * step, 0.05, step);
-    }
-  });
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
+// A wall runs from `from` to `to` along x when it is flat, or along z, at the line `line`.
+type Wall = { flat: boolean; from: number; to: number; line: number; height: number };
 
-// A white wall with a cap. The side to a room is a little darker, with a white skirting board.
-function addWalls(batches: Batches): WallSide[] {
-  const sides: WallSide[] = [];
+function addWalls(b: Builder): void {
   for (const [x0, y0, x1, y1] of WALLS) {
     const flat = y0 === y1;
-    const [from, to, at] = flat ? [x0, x1, y0] : [y0, y1, x0];
-    const slab = (colour: string, start: number, end: number, off: number, half: number, low: number, high: number) =>
-      batches.add(colour, flat
-        ? sharpBox(start, low, at + off - half, end, high, at + off + half)
-        : sharpBox(at + off - half, low, start, at + off + half, high, end));
-    slab(HOUSE.wall, from - WALL_HALF, to + WALL_HALF, 0, WALL_HALF, 0, WALL_HEIGHT);
-    slab(HOUSE.wall, from - 0.11, to + 0.11, 0, 0.115, WALL_HEIGHT, WALL_HEIGHT + 0.05);
-    for (const side of [-1, 1] as const) {
-      const middle = (from + to) / 2;
-      if (roomAt(flat ? [middle, at + side * 0.3] : [at + side * 0.3, middle]) === undefined) continue;
-      slab(HOUSE.paint, from, to, side * 0.087, 0.007, SKIRTING, WALL_HEIGHT - 0.001);
-      slab(HOUSE.wall, from, to, side * 0.092, 0.014, 0, SKIRTING);
-      sides.push({ flat, from, to, at, side });
+    const line = flat ? y0 : x0;
+    const wall: Wall = { flat, line, from: flat ? x0 : y0, to: flat ? x1 : y1, height: line === 0 ? HIGH_M : LOW_M };
+    const { from, to, height } = wall;
+    wallSlab(b, wall, PAINT.trim, from - HALF, to + HALF, -HALF + 0.01, HALF - 0.01, 0, height);
+    wallSlab(b, wall, PAINT.white, from - HALF - 0.02, to + HALF + 0.02, -HALF - 0.02, HALF + 0.02, height, height + 0.05);
+    for (const { id, box: [left, top, right, bottom] } of ROOMS) {
+      const [near, far, start, end] = flat ? [top, bottom, left, right] : [left, right, top, bottom];
+      const side = near === line ? 1 : far === line ? -1 : 0;
+      const [a, c] = [Math.max(from, start), Math.min(to, end)];
+      if (side !== 0 && c - a > 0.05) paintSide(b, wall, ROOM_LOOKS[id].wall, side, a, c);
     }
+    for (const end of [from, to]) if (height === LOW_M && isDoor(wall, end)) addDoorPost(b, wall, end);
   }
-  for (const { box: [left, top, right, bottom] } of ROOMS) {
-    batches.add(HOUSE.wall, sharpBox(left - 0.16, -0.12, top - 0.16, right + 0.16, -0.012, bottom + 0.16));
-  }
-  return sides;
 }
 
-// A soft dark patch where furniture and walls meet the floor.
-function contactShadows(sides: readonly WallSide[]): THREE.Object3D[] {
-  const reach = 0.5;
-  const patches = FURNITURE.map(footprint).map(([left, top, right, bottom]: Box) => ({
-    x: (left + right) / 2, y: (top + bottom) / 2, w: (right - left) * 1.55, d: (bottom - top) * 1.55, turn: 0,
-  }));
-  const strips = sides.map(({ flat, from, to, at, side }) => {
-    const middle = (from + to) / 2;
-    const off = at + side * (0.1 + reach / 2);
-    const turn = flat ? (side > 0 ? 0 : Math.PI) : side * (Math.PI / 2);
-    return { x: flat ? middle : off, y: flat ? off : middle, w: to - from, d: reach, turn };
-  });
-  return [shadowMesh(patchTexture(), 0.45, patches), shadowMesh(stripTexture(), 0.34, strips)];
+// `a` and `c` are the ends along the wall, and `near` and `far` go across it.
+function wallSlab(b: Builder, { flat, line }: Wall, colour: string, a: number, c: number, near: number, far: number, low: number, high: number): void {
+  if (flat) b.slab(colour, a, low, line + near, c - a, high - low, far - near);
+  else b.slab(colour, line + near, low, a, far - near, high - low, c - a);
 }
 
-export const patchTexture = (): THREE.Texture =>
-  drawnTexture(128, 128, (g) => {
-    g.filter = "blur(11px)";
-    g.fillStyle = "#fff";
-    g.beginPath();
-    g.roundRect(24, 24, 80, 80, 14);
-    g.fill();
-  });
+// The paint of a room on its side of the wall, with a skirting board. A high wall also has panels.
+function paintSide(b: Builder, wall: Wall, colour: string, side: number, a: number, c: number): void {
+  const layer = (paint: string, thick: number, low: number, high: number, from = a, to = c) => {
+    const [near, far] = side > 0 ? [HALF - 0.012, HALF + thick] : [-HALF - thick, -HALF + 0.012];
+    wallSlab(b, wall, paint, from, to, near, far, low, high);
+  };
+  layer(colour, 0.002, 0, wall.height);
+  layer(PAINT.white, 0.022, 0, 0.11);
+  if (wall.height === LOW_M) return;
+  layer(PAINT.white, 0.012, 0.11, 0.8);
+  layer(PAINT.white, 0.035, 0.8, 0.85);
+  layer(PAINT.white, 0.03, HIGH_M - 0.12, HIGH_M - 0.02);
+  const count = Math.round((c - a) / 0.55);
+  const part = (c - a) / count;
+  for (let i = 0; i < count; i++) {
+    const [from, to] = [a + (i + 0.12) * part, a + (i + 0.88) * part];
+    for (const y of [0.2, 0.7]) layer(PAINT.trim, 0.016, y, y + 0.02, from, to);
+    for (const x of [from, to]) layer(PAINT.trim, 0.016, 0.2, 0.72, x, x + 0.02);
+  }
+}
 
-const stripTexture = (): THREE.Texture =>
-  drawnTexture(4, 64, (g) => {
-    const fade = g.createLinearGradient(0, 0, 0, 64);
-    fade.addColorStop(0, "rgba(255,255,255,1)");
-    fade.addColorStop(0.35, "rgba(255,255,255,.42)");
-    fade.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = fade;
-    g.fillRect(0, 0, 4, 64);
-  });
+// Whether a wall ends at an open door, and not at another wall.
+function isDoor({ flat, line, from, to }: Wall, end: number): boolean {
+  const [x, y] = flat ? [end, line] : [line, end];
+  const touching = WALLS.filter(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
+  return touching.length === 1 && from !== to;
+}
 
-export const shadowMaterial = (map: THREE.Texture, opacity: number): THREE.MeshBasicMaterial =>
-  new THREE.MeshBasicMaterial({
-    map, color: INK, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
-  });
+function addDoorPost(b: Builder, wall: Wall, end: number): void {
+  const start = end === wall.from ? end - HALF - 0.03 : end + HALF - 0.05;
+  wallSlab(b, wall, PAINT.wood, start, start + 0.08, -HALF - 0.04, HALF + 0.04, 0, LOW_M + 0.09);
+}
 
-type Patch = { x: number; y: number; w: number; d: number; turn: number };
+// ---------- the high north wall
 
-function shadowMesh(texture: THREE.Texture, opacity: number, patches: readonly Patch[]): THREE.InstancedMesh {
-  const mesh = new THREE.InstancedMesh(flatPlane(1, 1), shadowMaterial(texture, opacity), patches.length);
-  const place = new THREE.Object3D();
-  patches.forEach(({ x, y, w, d, turn }, i) => {
-    place.position.set(x, 0.007, y);
-    place.scale.set(w, 1, d);
-    place.rotation.y = turn;
-    place.updateMatrix();
-    mesh.setMatrixAt(i, place.matrix);
+function addNorthWall(b: Builder): void {
+  addWindow(b, 1, 1.1, 1.05, 1.15, ["blue", "blueLight"]);
+  addWindow(b, 5.4, 1.5, 1.05, 1.15, ["blue", "blueLight"]);
+  addWindow(b, 11, 1.15, 1.2, 0.95);
+  addWindow(b, 17.9, 1.5, 1.05, 1.15, ["green", "greenLight"]);
+  addWindow(b, 23.9, 1.5, 1.05, 1.15, ["rose", "roseLight"]);
+  addWindow(b, 27, 1.2, 1.05, 1.15, ["rose", "roseLight"]);
+  framed(b, ART.mountains, 2.75, 1.5, FRONT, 0.55, 0.6);
+  framed(b, ART.dog, 3.5, 1.7, FRONT, 0.38, 0.38);
+  framed(b, ART.shapes, 4.1, 1.5, FRONT, 0.42, 0.6);
+  framed(b, ART.sunset, 16.6, 1.35, FRONT, 0.75, 0.6);
+  framed(b, ART.mountains, 20.1, 1.35, FRONT, 0.6, 0.7);
+  framed(b, ART.shapes, 22.1, 1.95, FRONT, 0.5, 0.4);
+  addKitchenWall(b);
+}
+
+// A window with hills behind it, and curtains when it has two colours for them.
+function addWindow(b: Builder, x: number, w: number, y: number, h: number, curtains?: readonly [Paint, Paint]): void {
+  const view = drawn(w * 30, h * 30, (g, wide, high) => {
+    const sky = g.createLinearGradient(0, 0, 0, high);
+    sky.addColorStop(0, "#9fd0ea");
+    sky.addColorStop(0.6, "#ffe3b0");
+    sky.addColorStop(1, "#ffd48e");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, wide, high);
+    for (let i = 0; i < wide; i++) {
+      g.fillStyle = "#8fae9f";
+      g.fillRect(i, Math.floor(high * 0.62 + Math.sin(i * 0.35) * 2 + Math.sin(i * 0.9) * 1.4), 1, high);
+      g.fillStyle = "#5f9458";
+      g.fillRect(i, Math.floor(high * 0.76 + Math.sin(i * 0.6 + 1) * 2), 1, high);
+    }
+    g.fillStyle = "rgba(255,255,255,.45)";
+    for (let i = 0; i < high; i++) g.fillRect(Math.floor(wide * 0.55 - i * 0.5), i, 3, 1);
   });
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 1;
-  return mesh;
+  b.picture(view, "south", x, y, FRONT + 0.005, w, h, true);
+  for (const at of [x - 0.05, x + w / 2 - 0.025, x + w - 0.01]) b.box("white", at, y - 0.03, FRONT, 0.06, h + 0.06, 0.05);
+  for (const at of [y - 0.05, y + h * 0.55, y + h]) b.box("white", x - 0.05, at, FRONT, w + 0.1, 0.05, 0.05);
+  b.box("white", x - 0.12, y - 0.09, FRONT, w + 0.24, 0.05, 0.16);
+  if (curtains === undefined) return;
+  b.box("woodDark", x - 0.35, y + h + 0.14, FRONT + 0.06, w + 0.7, 0.03, 0.03);
+  for (let i = 0; i < 4; i++) {
+    for (const left of [x - 0.33 + i * 0.09, x + w + 0.24 - i * 0.09]) b.soft(curtains[i % 2]!, left, y - 0.5, FRONT + 0.03, 0.09, h + 0.64, 0.07, 0.03);
+  }
+}
+
+function addKitchenWall(b: Builder): void {
+  const tiles = drawn(150, 16, (g, wide, high) => {
+    g.fillStyle = PAINT.white;
+    g.fillRect(0, 0, wide, high);
+    for (let y = 0; y < high; y += 4) {
+      for (let x = y % 8 ? -4 : 0; x < wide; x += 8) {
+        g.fillStyle = b.pick(["#e8f1ec", "#d8e8e2", "#c4ddd5", "#f3f6ee"]);
+        g.fillRect(x, y, 7, 3);
+      }
+    }
+  });
+  b.picture(tiles, "south", 10.15, 0.92, FRONT + 0.004, 4, 0.5);
+  for (const [x, w, doors] of [[10.2, 0.7, 2], [13.15, 1, 2]] as const) {
+    b.soft("teal", x, 1.5, FRONT, w, 0.72, 0.34, 0.015);
+    for (let i = 0; i < doors; i++) {
+      const [left, wide] = [x + (i * w) / doors, w / doors];
+      b.box("tealLight", left + 0.02, 1.53, FRONT + 0.34, wide - 0.04, 0.66, 0.014);
+      b.box("teal", left + 0.07, 1.59, FRONT + 0.354, wide - 0.14, 0.54, 0.004);
+      b.box("brass", left + (i % 2 ? 0.05 : wide - 0.07), 1.57, FRONT + 0.355, 0.02, 0.12, 0.02);
+    }
+    b.box("cream", x - 0.02, 2.22, FRONT, w + 0.04, 0.05, 0.38);
+  }
+  // The hood over the stove, with its light.
+  b.soft("steel", 12.18, 1.62, FRONT, 0.7, 0.14, 0.46, 0.02);
+  b.soft("steel", 12.33, 1.76, FRONT, 0.38, 0.85, 0.3, 0.02);
+  b.lit("glow", new THREE.BoxGeometry(0.42, 0.02, 0.2).translate(12.51, 1.61, FRONT + 0.2));
+  b.glow(12.55, 1.4, 0.35, 1.1, 0.35);
+  // Two shelves and a clock.
+  b.box("woodLight", 9.35, 1.6, FRONT, 0.6, 0.04, 0.2);
+  (["white", "blueLight", "roseLight"] as const).forEach((paint, i) => b.tube(paint, 9.45 + i * 0.18, 1.64, FRONT + 0.1, 0.055, 0.05, 0.12, 10));
+  b.box("woodLight", 14.45, 1.95, FRONT, 1.2, 0.04, 0.24);
+  books(b, 14.5, 1.99, FRONT + 0.03, 0.6, 0.13, 0.24);
+  vase(b, 15.4, 1.99, FRONT + 0.12, "white", "leafLight");
+  b.dial("woodDark", 9.75, 2.2, FRONT, 0.19, 0.05);
+  b.dial("white", 9.75, 2.2, FRONT + 0.01, 0.16, 0.05);
+  b.box("ink", 9.74, 2.2, FRONT + 0.06, 0.02, 0.12, 0.006);
+  b.box("ink", 9.75, 2.19, FRONT + 0.06, 0.08, 0.02, 0.006);
+  // Two lamps over the kitchen island.
+  for (const x of [11.4, 12.25]) {
+    b.tube("ink", x, 2.13, 3.4, 0.008, 0.008, 0.9, 5);
+    b.tube("teal", x, 1.96, 3.4, 0.05, 0.19, 0.18, 18);
+    b.lit("glow", new THREE.CylinderGeometry(0.12, 0.12, 0.04, 14).translate(x, 1.95, 3.4));
+    b.glow(x, 1.93, 3.4, 1.2, 0.5);
+  }
+  b.pool(12.2, 0.93, 3.4, 3.4, 0.22);
+  b.pool(18.575, 0.72, 3.6, 4, 0.22);
+}
+
+// Somebody reads on the large sofa, and a cat sleeps on the small one.
+export const READER = [2.9, 4.12] as const;
+
+function addPeople(b: Builder): void {
+  b.at(READER[0], READER[1], Math.PI, () => {
+    b.soft("teal", -0.17, 0.48, -0.1, 0.34, 0.42, 0.24, 0.08);
+    b.ball("skin", 0, 1.02, 0.02, 0.13);
+    b.ball("hair", 0, 1.07, -0.02, 0.135);
+    for (const x of [-0.16, 0.03]) b.soft("ink", x, 0.46, 0.12, 0.13, 0.13, 0.42);
+    b.soft("cream", -0.13, 0.72, 0.24, 0.26, 0.18, 0.04, 0.01);
+  });
+  b.at(1.3, 2.25, 0.9, () => {
+    b.soft("fur", -0.1, 0.48, -0.17, 0.2, 0.15, 0.36, 0.07);
+    b.ball("fur", 0, 0.65, 0.18, 0.085);
+    for (const x of [-0.05, 0.05]) b.shape(PAINT.fur, new THREE.ConeGeometry(0.03, 0.06, 4).translate(x, 0.74, 0.18));
+    b.shape(PAINT.fur, new THREE.TorusGeometry(0.1, 0.025, 6, 12, 3.4).rotateX(Math.PI / 2).translate(0.1, 0.52, -0.12));
+  });
 }

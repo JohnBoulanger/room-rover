@@ -1,25 +1,23 @@
-// Draws the land around the house (src/garden.ts), and the grass below it.
+// Draws the land around the house (src/garden.ts), with its trees and the grass below it.
 import * as THREE from "three";
-import { GARDEN_BLOCKS } from "../garden.ts";
+import { GARDEN_BLOCKS, type Tree, TREES } from "../garden.ts";
 import { HOME_DEPTH, HOME_WIDTH } from "../home.ts";
 import { GARDEN } from "../look.ts";
-import { Batches, drawnTexture, flatPlane, paint, sharpBox } from "./meshes.ts";
+import { Builder, drawn } from "./builder.ts";
+import { flatPlane } from "./meshes.ts";
 
 // The grass is a little below the floor of the house.
 const GRASS = -0.13;
 const GRASS_M = 256;
 const PATCH_M = 32;
-const PATCH_PIXELS = 256;
+const PATCH_PIXELS = 512;
 
 export function gardenModel(): THREE.Group {
-  const garden = new THREE.Group();
-  const batches = new Batches();
-  for (const { x0, y0, x1, y1, z0, z1, tint } of GARDEN_BLOCKS) batches.add(GARDEN[tint], sharpBox(x0, z0, y0, x1, z1, y1));
-  // Claude's search leaves the rooms that it has not seen dark, but never the garden.
-  batches.addTo(garden, (material) => material);
-  const material = paint("#ffffff");
-  material.map = grassTexture();
-  const grass = new THREE.Mesh(flatPlane(GRASS_M, GRASS_M), material);
+  const b = new Builder();
+  for (const { x0, y0, x1, y1, z0, z1, tint } of GARDEN_BLOCKS) b.slab(GARDEN[tint], x0, z0, y0, x1 - x0, z1 - z0, y1 - y0);
+  TREES.forEach((tree) => addTree(b, tree));
+  const garden = b.build();
+  const grass = new THREE.Mesh(flatPlane(GRASS_M, GRASS_M), new THREE.MeshLambertMaterial({ map: grassTexture(b) }));
   grass.position.set(HOME_WIDTH / 2, 0, HOME_DEPTH / 2);
   grass.receiveShadow = true;
   garden.add(grass);
@@ -27,25 +25,32 @@ export function gardenModel(): THREE.Group {
   return garden;
 }
 
-// Lighter and darker spots, and small tufts. The places come from a fixed row of numbers.
-function grassTexture(): THREE.Texture {
-  const spot = (i: number, step: number): number => Math.floor((i * step) % 1 * PATCH_PIXELS);
-  const texture = drawnTexture(PATCH_PIXELS, PATCH_PIXELS, (g) => {
+// Balls of leaves, the lighter ones on top: where each one is, its radius, and its colour.
+const LEAVES = [
+  [0, 1.6, 0, 0.72, "leafLight"], [0.45, 1.35, 0.18, 0.52, "leaf"], [-0.42, 1.35, 0.22, 0.54, "leaf"], [0.07, 1.35, 0.45, 0.54, "leafLight"],
+  [-0.09, 1.4, -0.45, 0.5, "leaf"], [0.13, 2.05, 0.05, 0.5, "leafTop"], [-0.23, 1.85, 0.27, 0.4, "leafTop"],
+] as const;
+
+function addTree(b: Builder, [x, z, size]: Tree): void {
+  b.shape(GARDEN.trunk, new THREE.CylinderGeometry(0.09 * size, 0.15 * size, 1.1 * size, 7).translate(x, 0.55 * size, z));
+  for (const [dx, y, dz, radius, tint] of LEAVES) {
+    b.shape(GARDEN[tint], new THREE.SphereGeometry(radius * size, 8, 6).translate(x + dx * size, y * size, z + dz * size));
+  }
+}
+
+// Blades of grass in three greens, and here and there a small flower.
+function grassTexture(b: Builder): THREE.Texture {
+  const texture = drawn(PATCH_PIXELS, PATCH_PIXELS, (g, w, h) => {
+    const dot = (colour: string, wide: number, high: number) => {
+      g.fillStyle = colour;
+      g.fillRect(Math.floor(b.random(0, w)), Math.floor(b.random(0, h)), wide, high);
+    };
     g.fillStyle = GARDEN.grass;
-    g.fillRect(0, 0, PATCH_PIXELS, PATCH_PIXELS);
-    for (let i = 1; i < 150; i++) {
-      const [x, y, width] = [spot(i, 0.7548777), spot(i, 0.5698403), 6 + (i * 5) % 14];
-      g.fillStyle = i % 2 ? GARDEN.grassDark : GARDEN.grassLight;
-      g.fillRect(x, y, width, 4);
-      g.fillRect(x + 3, y - 3, width - 5, 10);
-    }
-    g.fillStyle = GARDEN.tuft;
-    for (let i = 1; i < 420; i++) for (const dx of [0, 2]) g.fillRect(spot(i, 0.6180340) + dx, spot(i, 0.4142136), 1, 2);
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) dot(i % 2 ? GARDEN.grassDark : GARDEN.grassLight, 1 + (i % 2), 1 + (i % 3));
+    for (let i = 0; i < 160; i++) dot(i % 2 ? GARDEN.white : GARDEN.pink, 1, 1);
   });
-  texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.magFilter = THREE.NearestFilter;
-  texture.anisotropy = 8;
   texture.repeat.setScalar(GRASS_M / PATCH_M);
   return texture;
 }

@@ -1,12 +1,12 @@
 // Small helpers for the words on the page. index.html holds all the words and buttons, and each of
 // them names the scenes that show it in data-show.
 import { CLAUDE_ICON, addressOf, DOG_ICON, PLAYER_ICON } from "./icons.ts";
-import { BACK, CLAUDE_COLOUR, INK, PANEL, PLAYER_COLOUR } from "./look.ts";
+import { CLAUDE_COLOUR, INK, PANEL, PLAYER_COLOUR, SKY, SOFT } from "./look.ts";
 import type { Area } from "./picture.ts";
 
 export type Scene = "home" | "count" | "race" | "cheer" | "card" | "about" | "ride" | "robot" | "robot-card";
 
-const MORE = { race: "Race Claude", about: "About this project", ride: "Ride with Claude", robot: "See like the robot" } as const;
+const MORE = { race: "Race Claude", about: "How it works", ride: "Ride with Claude", robot: "See like the robot" } as const;
 const WIDE_PX = 760;
 const EDGE_PX = 16;
 
@@ -31,11 +31,13 @@ export function showScene(scene: Scene): void {
 }
 
 export function dressPage(): void {
-  const colours = { ink: INK, panel: PANEL, back: BACK, player: PLAYER_COLOUR, claude: CLAUDE_COLOUR };
+  const colours = { ink: INK, panel: PANEL, sky: SKY, soft: SOFT, player: PLAYER_COLOUR, claude: CLAUDE_COLOUR };
   for (const [name, colour] of Object.entries(colours)) document.documentElement.style.setProperty(`--${name}`, colour);
   for (const place of document.querySelectorAll(".player-car")) place.insertAdjacentHTML("afterbegin", PLAYER_ICON);
   for (const place of document.querySelectorAll(".claude-car")) place.insertAdjacentHTML("afterbegin", CLAUDE_ICON);
   document.querySelector<HTMLLinkElement>('link[rel="icon"]')!.href = addressOf(DOG_ICON);
+  // On my website, this page stands in a frame, and a button of the website lies over it.
+  byId("game").toggleAttribute("data-framed", window.self !== window.top);
   // Each list leaves out the view that it belongs to.
   for (const nav of document.querySelectorAll<HTMLElement>(".more")) {
     const views = Object.entries(MORE).filter(([name]) => name !== (nav.dataset["but"] ?? "race"));

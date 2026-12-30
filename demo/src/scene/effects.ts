@@ -1,8 +1,9 @@
 // Things that move around the cars: tyre tracks, dust, confetti, and the ring of a look.
 import * as THREE from "three";
 import { distance, type Point } from "../home.ts";
-import { CLAUDE_COLOUR, INK, PLAYER_COLOUR } from "../look.ts";
-import { softBox } from "./meshes.ts";
+import { CLAUDE_COLOUR, INK, PAINT, PLAYER_COLOUR } from "../look.ts";
+import type { Stack } from "../picture.ts";
+import { paint, softBox, withNoOutline } from "./meshes.ts";
 
 const DOT_EVERY_M = 0.27;
 const MOST_DOTS = 700;
@@ -18,6 +19,7 @@ export class Track {
     this.mesh = new THREE.InstancedMesh(dot, new THREE.MeshBasicMaterial({ color: colour }), MOST_DOTS);
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
+    withNoOutline(this.mesh);
   }
 
   // From far away, the dots are larger.
@@ -53,6 +55,7 @@ class Cloud {
   constructor(shape: THREE.BufferGeometry, material: THREE.Material, count: number) {
     this.mesh = new THREE.InstancedMesh(shape, material, count);
     this.mesh.frustumCulled = false;
+    withNoOutline(this.mesh);
     this.bits = Array.from({ length: count }, () => ({ age: 1, life: 1, at: [0, 0, 0], speed: [0, 0, 0], size: 0, turn: 0 }));
     const white = new THREE.Color("#ffffff");
     this.bits.forEach((_, i) => this.mesh.setColorAt(i, white));
@@ -143,7 +146,7 @@ const ring = (inner: number, colour: string): THREE.Mesh => {
   );
   mesh.position.y = 0.05;
   mesh.visible = false;
-  return mesh;
+  return withNoOutline(mesh);
 };
 
 // The circle that grows on the floor while Claude looks around.
@@ -156,6 +159,18 @@ export class LookRing {
     this.mesh.position.set(at[0], 0.05, at[1]);
     this.mesh.scale.setScalar(0.3 + looking * 1.9);
     (this.mesh.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - looking);
+  }
+}
+
+// The thin circle on the floor below your car, so that you never lose it.
+export class YourRing {
+  readonly mesh = ring(0.88, "#fffaf0");
+
+  draw(at: Point | undefined, size: number): void {
+    this.mesh.visible = at !== undefined;
+    if (at === undefined) return;
+    this.mesh.position.set(at[0], 0.032, at[1]);
+    this.mesh.scale.setScalar(0.5 * size);
   }
 }
 
@@ -180,6 +195,7 @@ export class GoalMark {
       const disc = new THREE.CircleGeometry(radius, 32).rotateX(-Math.PI / 2).translate(0, z, 0);
       this.group.add(new THREE.Mesh(disc, new THREE.MeshBasicMaterial({ color: colour })));
     }
+    withNoOutline(this.group);
   }
 
   draw(at: Point | undefined, now: number): void {
@@ -187,5 +203,40 @@ export class GoalMark {
     if (at === undefined) return;
     this.group.position.set(at[0], 0, at[1]);
     this.group.scale.setScalar(1 + 0.14 * Math.sin(now * 5));
+  }
+}
+
+const BOX_M = 0.42;
+const STACK_HIGH = 7;
+
+// Boxes on the floor that count something, one box for each. They drop into place one after the other.
+export class Stacks {
+  readonly group = new THREE.Group();
+  private drawn: readonly Stack[] | undefined;
+  private since = 0;
+
+  draw(stacks: readonly Stack[] | undefined, dt: number, isStill: boolean): void {
+    this.since = this.drawn === stacks && !isStill ? this.since + dt : isStill ? 100 : 0;
+    if (this.drawn !== stacks) this.build(stacks ?? []);
+    this.drawn = stacks;
+    this.group.children.forEach((box) => {
+      const { order, height } = box.userData as { order: number; height: number };
+      const left = Math.max(0, 1 - (this.since - order * 0.07) / 0.25);
+      box.visible = left < 1;
+      box.position.y = height + left * left * 1.5;
+    });
+  }
+
+  private build(stacks: readonly Stack[]): void {
+    this.group.clear();
+    for (const { at, count, who } of stacks) {
+      const material = paint(who === "claude" ? CLAUDE_COLOUR : PAINT.steelDark);
+      for (let i = 0; i < count; i++) {
+        const box = new THREE.Mesh(softBox(BOX_M - 0.03, BOX_M - 0.03, BOX_M - 0.03, 0.03), material);
+        box.position.set(at[0] + Math.floor(i / STACK_HIGH) * BOX_M, 0, at[1]);
+        box.userData = { order: i, height: (i % STACK_HIGH) * BOX_M };
+        this.group.add(box);
+      }
+    }
   }
 }

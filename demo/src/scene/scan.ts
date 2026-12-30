@@ -1,10 +1,10 @@
 // The view of the laser scanner: the floor that it saw, a dot where a ray hit something, and a fan
 // of rays that turns with the scanner on the roof of the car.
 import * as THREE from "three";
-import { HOME_DEPTH, HOME_WIDTH, type Point } from "../home.ts";
+import { type Point, ROOMS } from "../home.ts";
 import { reachAt } from "../lidar.ts";
 import { SCAN } from "../look.ts";
-import { darkWhereUnseen, flatPlane } from "./meshes.ts";
+import { darkWhereUnseen, flatPlane, withNoOutline } from "./meshes.ts";
 
 const MOST_DOTS = 12000;
 const DOT_SIZE_M = 0.1;
@@ -27,10 +27,15 @@ export class ScanModel {
   private drawn: readonly Point[] | undefined;
 
   constructor() {
-    const floor = new THREE.Mesh(flatPlane(HOME_WIDTH, HOME_DEPTH), darkWhereUnseen(new THREE.MeshBasicMaterial({ color: SCAN.floor })));
-    floor.position.set(HOME_WIDTH / 2, 0, HOME_DEPTH / 2);
+    const material = darkWhereUnseen(new THREE.MeshBasicMaterial({ color: SCAN.floor }));
+    for (const { box: [left, top, right, bottom] } of ROOMS) {
+      const floor = new THREE.Mesh(flatPlane(right - left, bottom - top), material);
+      floor.position.set((left + right) / 2, 0, (top + bottom) / 2);
+      this.group.add(floor);
+    }
     this.dots.frustumCulled = this.rays.frustumCulled = false;
-    this.group.add(floor, this.dots, this.rays);
+    this.group.add(this.dots, this.rays);
+    withNoOutline(this.group);
   }
 
   draw(hits: readonly Point[], at: Point, now: number): void {

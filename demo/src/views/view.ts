@@ -1,4 +1,4 @@
-// One view of the page: the home page, the race, the house tour, a search of Claude step by step,
+// One view of the page: the home page, the race, the explanation, a search of Claude step by step,
 // or the robot view. main.ts runs one at a time.
 import type { Picture } from "../picture.ts";
 import type { Drive } from "../player.ts";

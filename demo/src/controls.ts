@@ -1,8 +1,9 @@
-// One way to drive: the car goes the way you push. Hold the arrow keys or W, A, S, and D, or hold a
+// One way to drive: the car goes the way you push on the screen. Hold the arrow keys or W, A, S, and D, or hold a
 // finger or the mouse down and pull. A thumb stick then shows where you hold.
 import type { Point } from "./home.ts";
 import { clamp } from "./motion.ts";
 import { type Drive, towards } from "./player.ts";
+import { onFloor } from "./view-angle.ts";
 
 const KEYS: Record<string, Point> = {
   ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
@@ -13,12 +14,12 @@ const DEAD_PART = 0.15;
 // The push of all held keys together, so up and right go up and to the right.
 export function driveOfKeys(held: Iterable<string>): Drive {
   const [x, y] = [...held].reduce<Point>(([a, b], key) => [a + KEYS[key]![0], b + KEYS[key]![1]], [0, 0]);
-  return towards([x, y], 1);
+  return towards(onFloor([x, y]), 1);
 }
 
 export function driveOfStick([x, y]: Point): Drive {
   const pull = Math.hypot(x, y) / STICK_PX;
-  return pull < DEAD_PART ? undefined : towards([x, y], clamp(pull, 0, 1));
+  return pull < DEAD_PART ? undefined : towards(onFloor([x, y]), clamp(pull, 0, 1));
 }
 
 export class Controls {

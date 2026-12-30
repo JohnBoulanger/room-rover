@@ -3,7 +3,8 @@
 // "signed distance", negative inside). Soft eggs and limbs melt together into one smooth body, and
 // surfaceOf() turns the formula into about 19,000 triangles when the page starts.
 import * as THREE from "three";
-import { paint } from "./meshes.ts";
+import { INK } from "../look.ts";
+import { paint, shadowPatch, showThrough, withNoOutline } from "./meshes.ts";
 
 type Vec = readonly [number, number, number];
 type Distance = (x: number, y: number, z: number) => number;
@@ -196,14 +197,14 @@ export class DogModel {
     const collar = this.part(new THREE.TorusGeometry(0.062, 0.0085, 10, 32), paint("#3a7bff", 0.5), [0.05, 0.318, 0]);
     collar.rotation.set(Math.PI / 2, 0.28, 0);
     this.part(ball, paint("#ffc61a", 0.3), [0.118, 0.292, 0], [0.005, 0.015, 0.014]);
-    this.group.scale.setScalar(0.86);
+    showThrough(this.group, INK);
+    this.group.add(withNoOutline(shadowPatch(0.75, 0.6)));
   }
 
   private part(shape: THREE.BufferGeometry, material: THREE.Material, at: Vec, size: Vec = [1, 1, 1]): THREE.Mesh {
     const mesh = new THREE.Mesh(shape, material);
     mesh.position.set(...at);
     mesh.scale.set(...size);
-    mesh.castShadow = true;
     this.group.add(mesh);
     return mesh;
   }

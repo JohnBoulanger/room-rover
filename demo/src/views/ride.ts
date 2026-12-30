@@ -4,14 +4,19 @@ import { drawChart } from "../chart.ts";
 import { besidePanel, byId, isTouch, showScene, write } from "../page.ts";
 import type { Picture } from "../picture.ts";
 import { Ride } from "../ride.ts";
+import { foundDog, placeToShow } from "../found.ts";
+import type { Point } from "../home.ts";
 import type { Run } from "../run.ts";
 import type { View } from "./view.ts";
+
+const FOUND_HIGH_M = 4;
 
 export class RideView implements View {
   private readonly ride: Ride;
   private readonly isStill: boolean;
   private hasBegun = false;
   private frames = 0;
+  private showPlace: Point | undefined;
 
   constructor(run: Run, isStill: boolean, onOther: () => void) {
     const ride = new Ride(run);
@@ -72,15 +77,16 @@ export class RideView implements View {
 
   picture(): Picture {
     const { at, heading, trail, looking, seen, shown, run, isFound, sinceArrival } = this.ride;
+    this.showPlace = isFound ? (this.showPlace ?? placeToShow(run.dog, [at])) : undefined;
     return {
       style: isFound ? "home" : "unseen is dark",
       claude: { at, heading, trail, looking },
-      dog: { at: run.dog, towards: at, mood: isFound ? "is happy" : "sits" },
+      dog: this.showPlace ? foundDog(run.dog, this.showPlace, at, this.isStill ? 100 : sinceArrival) : { at: run.dog, towards: at, mood: "sits" },
       seen,
       goal: shown.goal,
-      shot: isFound
-        ? { kind: "cheer", dog: run.dog, winner: at, seconds: this.isStill ? 0 : sinceArrival, area: besidePanel() }
-        : { kind: "follow", at, area: besidePanel() },
+      shot: this.showPlace
+        ? { kind: "near", at: this.showPlace, high: FOUND_HIGH_M, area: besidePanel() }
+        : { kind: "near", at, area: besidePanel(), isCar: true },
     };
   }
 }

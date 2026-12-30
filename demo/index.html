@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Where's the dog? Race Claude to find him</title>
     <meta name="description" content="Drive a small rover through a pixel house and find the hidden dog before Claude does. Then ride with Claude, see what its robot sees, and read how the project works." />
-    <meta name="theme-color" content="#bcd0e4" />
+    <meta name="theme-color" content="#9dbdd8" />
     <link rel="icon" href="data:," />
   </head>
   <body>
@@ -13,13 +13,11 @@
       <canvas id="scene" aria-hidden="true"></canvas>
       <div id="stick" hidden><i></i></div>
 
-      <section class="home" data-show="home">
+      <section class="panel start" data-show="home">
         <h1>Where's the dog?</h1>
         <p>Race Claude through the house. The first one to find him wins.</p>
-        <div class="start">
-          <a class="go" href="#race">Play</a>
-          <nav class="more" aria-label="More to see"></nav>
-        </div>
+        <a class="go" href="#race">Play</a>
+        <nav class="more" aria-label="More to see"></nav>
       </section>
 
       <p id="count" class="shout" data-show="count" aria-live="assertive" hidden></p>
@@ -27,12 +25,15 @@
 
       <section class="talk" data-show="race ride" aria-live="polite" hidden>
         <span class="claude-car"></span>
-        <p id="said"></p>
+        <p><b>Claude</b><span id="said"></span></p>
       </section>
       <canvas id="map" data-show="count race ride" aria-hidden="true" hidden></canvas>
-      <p id="pin" data-show="race" hidden>Claude <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5 14 8 3 13.5 6 8z" fill="currentColor" /></svg></p>
+      <p id="pin" class="sign claude" data-show="race" hidden>Claude <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.5 14 8 3 13.5 6 8z" fill="currentColor" /></svg></p>
 
-      <div class="hints" data-show="count race robot about" hidden>
+      <p id="dog-pin" class="sign dark" data-show="race" hidden>!</p>
+      <div id="signs" data-show="about" hidden></div>
+
+      <div class="hints" data-show="count race robot" hidden>
         <p id="news" aria-live="polite"></p>
         <p id="how"></p>
       </div>
@@ -58,17 +59,19 @@
         <nav class="more" data-but="robot" aria-label="More to see"></nav>
       </section>
 
+      <figure id="stop-photo" class="photo" hidden>
+        <img id="stop-picture" alt="A drawn dog under a dining table in a simulated house" />
+        <figcaption>The real test, in a simulated house</figcaption>
+      </figure>
       <section class="panel stop" data-show="about" aria-live="polite" hidden>
-        <p class="small"><span>About this project</span><span id="stop-count"></span></p>
+        <p class="small"><span>How it works</span><span id="stop-count"></span></p>
         <h2 id="stop-title"></h2>
         <p id="stop-text"></p>
-        <img id="stop-picture" alt="A drawn dog under a dining table in a simulated house" hidden />
-        <div id="stop-charts"></div>
-        <p id="stop-note" class="small"></p>
-        <a id="stop-link" href="#"></a>
         <p class="buttons">
           <button type="button" class="go second" id="stop-back">Back</button>
           <button type="button" class="go" id="stop-next">Next</button>
+          <a id="stop-link" href="#"></a>
+          <a id="stop-race" href="#race">Race Claude</a>
         </p>
       </section>
 

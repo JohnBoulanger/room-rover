@@ -12,15 +12,18 @@ function start(id: string): Race {
 }
 
 describe("the controls", () => {
-  it("go the way that you push, from any heading", () => {
+  it("go the way that you push on the screen, which is turned from the map by 45 degrees", () => {
     const car = new PlayerCar();
-    for (let i = 0; i < 40; i++) car.step(DT, driveOfKeys(["ArrowLeft"]));
-    expect(car.at[0]).toBeLessThan(PLAYER_START[0] - 1);
-    expect(Math.abs(car.at[1] - PLAYER_START[1])).toBeLessThan(0.3);
+    for (let i = 0; i < 20; i++) car.step(DT, driveOfKeys(["ArrowLeft"]));
+    const [dx, dy] = [car.at[0] - PLAYER_START[0], car.at[1] - PLAYER_START[1]];
+    expect(dx).toBeLessThan(-0.3);
+    expect(dy).toBeGreaterThan(0.3);
+    expect(driveOfKeys(["ArrowUp"])!.heading).toBeCloseTo((-3 * Math.PI) / 4);
+    expect(driveOfStick([100, 0])!.heading).toBeCloseTo(-Math.PI / 4);
   });
 
   it("join two keys, and two opposite keys do nothing", () => {
-    expect(driveOfKeys(["ArrowUp", "ArrowRight"])!.heading).toBeCloseTo(-Math.PI / 4);
+    expect(driveOfKeys(["ArrowUp", "ArrowRight"])!.heading).toBeCloseTo(-Math.PI / 2);
     expect(driveOfKeys(["w", "d"])).toEqual(driveOfKeys(["ArrowUp", "ArrowRight"]));
     expect(driveOfKeys(["ArrowUp", "ArrowDown"])).toBeUndefined();
     expect(driveOfKeys([])).toBeUndefined();

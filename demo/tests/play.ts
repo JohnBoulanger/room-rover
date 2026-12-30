@@ -2,7 +2,7 @@
 import { isAtTheDog, shortestWay } from "../src/grid.ts";
 import type { Point } from "../src/home.ts";
 import type { Drive, PlayerCar } from "../src/player.ts";
-import { Route } from "../src/route.ts";
+import { Route } from "./route.ts";
 import type { Run } from "../src/run.ts";
 
 const files = import.meta.glob<Run>("../src/runs/*.json", { import: "default", eager: true });

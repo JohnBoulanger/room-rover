@@ -8,7 +8,6 @@ import { byId, dressPage } from "./page.ts";
 import { isStandIn, type Run } from "./run.ts";
 import { another, pickRun, runOf } from "./runs.ts";
 import { World } from "./scene/world.ts";
-import { Tour } from "./tour.ts";
 import { AboutView } from "./views/about.ts";
 import { homeView } from "./views/home.ts";
 import { RaceView } from "./views/race.ts";
@@ -27,7 +26,6 @@ let view: View = homeView();
 // The last race, so that "Ride with Claude" shows how Claude did in it.
 let lastRun: Run | undefined;
 let lastSpot: Spot | undefined;
-let tour: Tour | undefined;
 let asked = 0;
 
 async function open(world: World, controls: Controls): Promise<void> {
@@ -38,6 +36,7 @@ async function open(world: World, controls: Controls): Promise<void> {
   view = next;
   hasParty = false;
   controls.letGo();
+  byId("stop-photo").hidden = true;
   world.cut();
   byId("game").focus({ preventScroll: true });
 }
@@ -57,9 +56,7 @@ async function viewFor(name: string, again: () => void): Promise<View> {
         again();
       });
     case "about":
-      // Coming back from another view goes on in the same room.
-      tour ??= new Tour();
-      return new AboutView(tour);
+      return new AboutView(isStill);
     case "robot":
       lastSpot = another(HIDING_SPOTS, lastSpot);
       byId("robot-again").onclick = again;

@@ -7,6 +7,9 @@ import { GARDEN } from "./look.ts";
 export type GardenTint = keyof typeof GARDEN;
 export type GardenBlock = { x0: number; y0: number; x1: number; y1: number; z0: number; z1: number; tint: GardenTint };
 
+// The leaves are round, so scene/garden.ts draws the trees.
+export type Tree = readonly [x: number, y: number, size: number];
+
 export const LAND: Box = [-5.5, -7, HOME_WIDTH + 5.5, 21.5];
 export const STREET: Box = [-60, 24, HOME_WIDTH + 60, 29.5];
 // The front door is in the corner between the study and the music room.
@@ -25,13 +28,6 @@ function numbers(seed: number): () => number {
   let state = seed;
   return () => ((state = (state * 16807) % 2147483647) / 2147483647);
 }
-
-const tree = (x: number, y: number, size: number): GardenBlock[] => [
-  block(x, y, 0.32 * size, 0.32 * size, 0, 0.8 * size, "trunk"),
-  block(x, y, 1.7 * size, 1.7 * size, 0.6 * size, 1.3 * size, "leaf"),
-  block(x, y, 1.2 * size, 1.2 * size, 1.3 * size, 1.8 * size, "leafLight"),
-  block(x, y, 0.65 * size, 0.65 * size, 1.8 * size, 2.15 * size, "leafTop"),
-];
 
 const flower = (x: number, y: number, tint: GardenTint): GardenBlock[] => [
   block(x, y, 0.09, 0.09, 0, 0.24, "leaf"), block(x, y, 0.24, 0.24, 0.24, 0.38, tint),
@@ -87,8 +83,8 @@ function front(): GardenBlock[] {
   const pots = [left + 0.35, right - 0.35].flatMap((x) => [block(x, bottom - 0.4, 0.42, 0.42, 0.13, 0.5, "blue"), block(x, bottom - 0.4, 0.6, 0.6, 0.5, 0.95, "leafLight"), block(x, bottom - 0.4, 0.3, 0.3, 0.95, 1.05, "pink")]);
   return [
     slab(PORCH, 0, 0.13, "plank"), ...planks, ...stones, ...pots,
-    // The door is cut at the height of the walls, as all of the house is.
-    block(door, top - 0.05, 1.3, 0.12, 0.13, 0.78, "white"), block(door, top, 1.02, 0.1, 0.13, 0.74, "door"), block(door + 0.36, top + 0.07, 0.08, 0.06, 0.45, 0.53, "white"),
+    // The door is cut low, as the wall around it is.
+    block(door, top - 0.05, 1.3, 0.12, 0.13, 0.7, "white"), block(door, top, 1.02, 0.1, 0.13, 0.66, "door"), block(door + 0.36, top + 0.07, 0.08, 0.06, 0.45, 0.53, "white"),
     block(door, top + 0.5, 1.1, 0.6, 0.14, 0.17, "violet"),
     ...flowerBed([10.1, 17.2, 16.2, 18.05]), ...flowerBed([0.3, 15.7, 9.6, 16.55]), ...flowerBed([19.4, 16.35, 23.6, 17.2]),
     // The letter box.
@@ -124,7 +120,7 @@ function back(): GardenBlock[] {
   return [
     slab(PATIO, 0, 0.06, "stone"), ...joints,
     // The back door of the kitchen, all glass.
-    block(12.8, -0.12, 2.3, 0.1, 0.1, 0.74, "white"), ...[-0.55, 0.55].map((dx) => block(12.8 + dx, -0.16, 0.98, 0.1, 0.14, 0.7, "glass")),
+    block(12.8, -0.12, 2.3, 0.1, 0.1, 2.2, "white"), ...[-0.55, 0.55].map((dx) => block(12.8 + dx, -0.16, 0.98, 0.1, 0.14, 2.1, "glass")),
     block(...table, 0.14, 0.14, 0.06, 2.1, "white"), block(...table, 1.5, 1.4, 0.68, 0.76, "plank"), ...chairs,
     block(...table, 2.3, 2.3, 1.95, 2.05, "white"), block(...table, 1.5, 1.5, 2.05, 2.2, "blue"), block(...table, 0.7, 0.7, 2.2, 2.32, "white"),
     ...beds,
@@ -137,23 +133,23 @@ function back(): GardenBlock[] {
   ];
 }
 
-const TREES: readonly (readonly [number, number, number])[] = [
+const TREES_ON_LAND: readonly Tree[] = [
   [-3, -4.6, 1.3], [-3.2, 3.5, 1.05], [-3, 10.5, 1.2], [-2.6, 18.6, 1.15], [6.6, 19.6, 0.95], [13.2, 20, 1.05], [22, 19.6, 0.95],
   [24.6, -4.6, 1.2], [28.4, -5.2, 0.95], [32, -4.4, 1.35], [32, 10.6, 1.15], [31.8, 18.7, 1.1], [18, -5.6, 0.85],
 ];
 
 // Trees beyond the fence and across the street, at places by chance.
-function treesOutside(): GardenBlock[] {
+function treesOutside(): Tree[] {
   const next = numbers(7);
   const [left, top, right, bottom] = LAND;
-  const places: [number, number, number][] = [];
+  const places: Tree[] = [];
   for (let i = 0; i < 700; i++) {
     const [x, y, size] = [-32 + next() * 94, -28 + next() * 78, 0.95 + next() * 0.55];
     const isOnLand = x > left - 2 && x < right + 2 && y > top - 2 && y < bottom + 2;
     const isOnStreet = y > 20 && y < STREET[3] + 2;
     if (!isOnLand && !isOnStreet && places.every(([a, b]) => Math.hypot(a - x, b - y) > 4.4)) places.push([x, y, size]);
   }
-  return places.flatMap((place) => tree(...place));
+  return places;
 }
 
 const isNear = (x: number, y: number, [left, top, right, bottom]: Box, gap: number): boolean => x > left - gap && x < right + gap && y > top - gap && y < bottom + gap;
@@ -171,8 +167,10 @@ function looseFlowers(): GardenBlock[] {
 }
 
 export const GARDEN_BLOCKS: readonly GardenBlock[] = [
-  ...street(), ...borders(), ...front(), ...driveway(), ...back(), ...TREES.flatMap((place) => tree(...place)), ...treesOutside(), ...looseFlowers(),
+  ...street(), ...borders(), ...front(), ...driveway(), ...back(), ...looseFlowers(),
 ];
+
+export const TREES: readonly Tree[] = [...TREES_ON_LAND, ...treesOutside()];
 
 export const isIndoors = ({ x0, y0, x1, y1 }: GardenBlock): boolean =>
   steps(x0, x1, Math.max(0.05, (x1 - x0) / 4)).some((x) => steps(y0, y1, Math.max(0.05, (y1 - y0) / 4)).some((y) => roomAt([x, y]) !== undefined));
