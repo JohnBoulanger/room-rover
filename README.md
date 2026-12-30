@@ -12,7 +12,7 @@
 
 SPL is success weighted by path length: 1 is a find by the shortest path, and 0 is no find. The houses are ProcTHOR test houses, and no change was tuned on them before these runs on 29 November 2026. The program with no model is "nearest room first" when the map is known and "nearest place first" in an unknown home. In an unknown home, the program still beats the agent on later finds; the [dev log](docs/devlog.md) has the cause.
 
-room-rover is a small robot car for my home that takes a spoken request, such as "find my keys", and searches the rooms for it with an AI agent on Claude through Amazon Bedrock. I build and measure the agent in simulation first, with evals against programs that have no model, and the real car, the voice, and the shell follow.
+room-rover is an AI agent that takes a request, such as "find my keys", and drives a small car through a simulated home to find it. It runs on Claude through Amazon Bedrock, and I measure it with evals against programs that have no model.
 
 Start with the project map, [`docs/learn/project-map.html`](docs/learn/project-map.html). Open it in a browser. It shows the architecture and the order of the work on one short page.
 
@@ -31,7 +31,7 @@ npm --prefix demo run dev
 
 Now: stage 4, the rendered 3D level. The measured detector is in the house world as an option, and a model run with it is next. Then stage 5, voice in simulation.
 
-Stages 1 to 3 are done, and stage 4 has started. The search agent runs on Strands Agents in two designs: in the loop design, the model chooses each drive, and in the rated design, the model rates the furniture one time and code chooses each drive. Both designs can use a memory of an earlier search, check a detection, and try a failed drive again. In a home that it does not know, the car maps the rooms with a simulated lidar while it drives, the model names the rooms and chooses where to explore, and the map and the notes stay for the next find. A local object detector, OWLv2 on the GPU, finds about a third of the small objects within 1.5 m in rendered houses. With `--detector owlv2`, the house world uses that measured chance by distance in place of its fixed 1.5 m rule (decision 0046). The path grid holds the furniture, so the car stops beside a piece of furniture, not inside it. A run can be driven again in AI2-THOR, with a camera on the car and a low camera behind it that goes round furniture, and the replay app shows both next to the map. A demo task hides a dog under a table, and a drawn dog shows in the rendered frames. ROS 2, Gazebo, and Nav2 run on my PC. No hardware exists yet.
+Stages 1 to 3 are done, and stage 4 has started. The search agent runs on Strands Agents in two designs: in the loop design, the model chooses each drive, and in the rated design, the model rates the furniture one time and code chooses each drive. Both designs can use a memory of an earlier search, check a detection, and try a failed drive again. In a home that it does not know, the car maps the rooms with a simulated lidar while it drives, the model names the rooms and chooses where to explore, and the map and the notes stay for the next find. A local object detector, OWLv2 on the GPU, finds about a third of the small objects within 1.5 m in rendered houses. With `--detector owlv2`, the house world uses that measured chance by distance in place of its fixed 1.5 m rule (decision 0046). The path grid holds the furniture, so the car stops beside a piece of furniture, not inside it. A run can be driven again in AI2-THOR, with a camera on the car and a low camera behind it that goes round furniture, and the replay app shows both next to the map. A demo task hides a dog under a table, and a drawn dog shows in the rendered frames. ROS 2, Gazebo, and Nav2 run on my PC. Everything runs in simulation.
 
 ## How it will work
 
@@ -39,11 +39,11 @@ Stages 1 to 3 are done, and stage 4 has started. The search agent runs on Strand
 - **Simulators.** Three levels share one house: a fast house world in plain Python, a rendered 3D view with a camera, and Gazebo with the real navigation software.
 - **Evals.** Each agent version runs the same tasks several times. The results stand next to simple search programs that have no model.
 - **Models.** Claude on Amazon Bedrock makes the decisions and checks images. An object detector runs on a local GPU.
-- **Car.** A robot kit with a lidar and a camera runs ROS 2 Jazzy. Nav2 plans the paths, limits the speed, and stops for obstacles. I design and print the shell.
+- **Driving.** In Gazebo, the simulated car runs ROS 2 Jazzy. Nav2 plans the paths, limits the speed, and stops for obstacles.
 
 Three rules shape the project:
 
-1. Simulation first. Every behaviour runs and is tested on a PC without the car.
+1. Simulated. Every behaviour runs and is tested on a PC.
 2. Measured. Each claim about the agent has an eval number behind it: success rate, path efficiency, reliability, cost, and latency.
 3. Explained. Every design choice has a decision record in [`docs/decisions/`](docs/decisions/).
 
@@ -58,10 +58,8 @@ There are no dates. Each stage ends with something that I can show.
 | 3 Better agent | Belief, memory, recovery from failures, ablations, and the full results table. |
 | 4 Rendered 3D | The same houses with a camera view, a real object detector, and a Claude image check. |
 | 5 Voice in simulation | Speech from the PC microphone to the simulated car. |
-| 6 Gazebo | The kit is chosen. A model of the kit drives in Gazebo with Nav2. |
-| 7 Real car | The kit is built. A map of the home exists. The agent runs on the car, with evals on the car. |
-| 8 Shell | The shell is designed and printed. |
-| 9 Website | The showcase website. |
+| 6 Gazebo | A model of a robot car drives in Gazebo with Nav2. |
+| 7 Website | The showcase website. |
 
 ## Set up
 
@@ -100,7 +98,7 @@ bash scripts/verify-ros.sh        # prove that the install works
 | `docs/learn/` | Learning pages: small interactive HTML pages. `project-map.html` is the short overview. Each other page goes deeper into one part, such as `house-world.html` and `search-agent.html`. |
 | `docs/devlog.md` | The dev log: dates, numbers, and failures. |
 | `docs/images/` | Images for the dev log and the decision records. No other folder may hold images. |
-| `docs/bom.md` | The old parts list. Decision 0014 replaced it with a kit. |
+| `docs/bom.md` | An old parts list that the project does not use (decision 0014). |
 | `docs/stack.toml` | Every dependency and the reason for it. |
 
-Planned, not yet present: `ros2_ws/` (ROS 2 packages), `cad/` (the shell), `infra/` (AWS resources), and the showcase website, which comes when the project is finished.
+Planned, not yet present: `ros2_ws/` (ROS 2 packages), `infra/` (AWS resources), and the showcase website, which comes when the project is finished.
