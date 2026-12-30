@@ -4,7 +4,7 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 
 ## 2026-12-30 The race demo gets the angled view of my website
 
-- Change: the demo now has the same fixed camera, light, edges, and panels as the town of my website, so the house looks like a part of it. The house, the furniture, and the garden are drawn again, with 400 rows of pixels in place of 240 (decision 0048).
+- Change: the demo now has the same fixed camera, light, edges, and panels as the town of my website, so the house looks like a part of it. The house, the furniture, and the garden are drawn again, with about 600 rows of pixels in place of 240 (decision 0048).
 - Change: "About this project" with its 11 rooms is now "How it works" with 4 stops. Signs in the scene show the point, and a short text says it.
 - Failure: the dressers in the hall stopped cars. In a simulation of a visitor who holds a push toward the upper right, 43 drives ended at one dresser, and 34 toward the upper left ended at another. Both dressers and the hall shelf are gone.
 - Failure: the first new start was behind the shelf of the study, and the second was only 3.9 m from the nearest dog. From the start now, the shortest way to a dog is 4.5 m to 15.9 m. It was 6.0 m to 19.6 m before.

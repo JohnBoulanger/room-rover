@@ -64,7 +64,7 @@ export const CHART = { floor: "#f3ead8", seen: "#f8dc8c" } as const;
 
 // About this many square pixels fit in the height of the screen. More of them make the picture
 // sharper and smaller. The town on my website uses the same number, so the two look like one place.
-export const PIXEL_ROWS = 400;
+export const PIXEL_ROWS = 600;
 export const SUN = { colour: "#ffdfad", strength: 3.3 } as const;
 export const SKY_LIGHT = { above: "#cfe2ff", below: "#d9b48c", strength: 1.55 } as const;
 export const EDGES = { normalEdgeStrength: 0.22, depthEdgeStrength: 0.35 } as const;

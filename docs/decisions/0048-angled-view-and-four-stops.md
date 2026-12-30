@@ -8,7 +8,7 @@ My website becomes a small town that a visitor drives through, and the race demo
 
 ## Decision
 
-1. **The camera of the town.** The demo has the fixed camera of the town: turned 45 degrees, 30 degrees above the floor, with no perspective. The page draws the scene 400 pixels high (`PIXEL_ROWS` in `demo/src/look.ts`) with an edge around each shape, in the light of a late afternoon. The panels have the cream paper and the dark border of the town.
+1. **The camera of the town.** The demo has the fixed camera of the town: turned 45 degrees, 30 degrees above the floor, with no perspective. The page draws the scene about 600 pixels high (`PIXEL_ROWS` in `demo/src/look.ts`) with an edge around each shape, in the light of a late afternoon. The panels have the cream paper and the dark border of the town.
 2. **Walls that do not hide the game.** Only the north and west walls have their full height of 2.65 m. The others are 0.45 m high. A car or a found dog behind furniture shows through it as a flat shape in one colour.
 3. **Up means up on the screen.** A push goes in the direction that the visitor sees, so the car crosses the map at an angle (`demo/src/view-angle.ts`). The small map is turned in the same way.
 4. **The hidden dog.** The dog hides where the camera cannot see him well, so a win shows nothing if he stays there. When a car finds him, he jumps out to a free place next to the car (`demo/src/found.ts`). A mark shows when he is in the view of the visitor's car but still too far away.
