@@ -39,8 +39,8 @@ const UNDER_THE_TABLE: Point = [18.9, 4];
 
 export const STOPS: readonly Stop[] = [
   {
-    title: "You say what you lost",
-    text: "Room Rover is a robot car that searches a home by itself. You ask in plain words, and it goes to look. It runs in simulation so far. The real car is not built yet.",
+    title: "Ask it to find something",
+    text: "Tell Room Rover what you lost, like your dog or your keys. It explores a home it has never seen and maps the rooms until it finds it. It runs in simulation for now, and the real car comes later.",
     signs: [
       { words: "Where is my dog?", at: [2.9, 4.12], z: 1.3, after: 0.5, look: "plain" },
       { words: "I will look for him", at: "rover", z: 0.7, after: 1.8, look: "claude" },
@@ -51,8 +51,8 @@ export const STOPS: readonly Stop[] = [
     link: { to: "code", words: "See the code" },
   },
   {
-    title: "Claude picks where. Code does the driving.",
-    text: "Claude, the AI model, reads the map as words and names one place to check next. Plain code plans the way there and stops for obstacles. A bad idea can waste time, but it never turns a wheel.",
+    title: "Claude decides where to look",
+    text: "Claude reads the map and picks the next place to check, like the fridge or the sofa. Regular code plans the route and does the driving, so Claude never controls the wheels.",
     signs: [
       { words: "Claude picks: the fridge", at: [14.88, 0.5], z: 2.1, after: 0.5, look: "claude" },
       { words: "Code plans the way", at: [13.6, 4.6], z: 0.02, after: 1.8, look: "plain", isBelow: true },
