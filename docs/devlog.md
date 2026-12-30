@@ -2,6 +2,12 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 "How it works" does not promise a real car
+
+- Change: stop 1 says only that Room Rover runs in simulation. The part about a later car is gone, because it is not certain that I build one.
+
+No picture: only one sentence changed.
+
 ## 2026-12-30 The race demo plays only the 4 searches that find the dog
 
 - Change: the race and the ride play the 4 of 16 recordings in which Claude finds the dog (beside the TV, under the den table, behind the bath tub, and beside the desk). The home page says so. The other 12 files stay in the repository and are not in the build.

@@ -36,7 +36,7 @@ type Stop = {
 export const STOPS: readonly Stop[] = [
   {
     title: "Ask it to find something",
-    text: "Tell Room Rover what you lost, like your dog or your keys. It explores a home it has never seen and maps the rooms until it finds it. It runs in simulation for now, and the real car comes later.",
+    text: "Tell Room Rover what you lost, like your dog or your keys. It explores a home it has never seen and maps the rooms until it finds it. It runs in simulation.",
     signs: [
       { words: "Where is my dog?", at: [2.9, 4.12], z: 1.3, after: 0.5, look: "plain" },
       { words: "I will look for him", at: "rover", z: 0.7, after: 1.8, look: "claude" },
