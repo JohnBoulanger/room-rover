@@ -207,7 +207,6 @@ export class GoalMark {
 }
 
 const BOX_M = 0.42;
-const STACK_HIGH = 7;
 
 // Boxes on the floor that count something, one box for each. They drop into place one after the other.
 export class Stacks {
@@ -233,8 +232,8 @@ export class Stacks {
       const material = paint(who === "claude" ? CLAUDE_COLOUR : PAINT.steelDark);
       for (let i = 0; i < count; i++) {
         const box = new THREE.Mesh(softBox(BOX_M - 0.03, BOX_M - 0.03, BOX_M - 0.03, 0.03), material);
-        box.position.set(at[0] + Math.floor(i / STACK_HIGH) * BOX_M, 0, at[1]);
-        box.userData = { order: i, height: (i % STACK_HIGH) * BOX_M };
+        box.position.set(at[0], 0, at[1]);
+        box.userData = { order: i, height: i * BOX_M };
         this.group.add(box);
       }
     }

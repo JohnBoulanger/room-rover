@@ -1,5 +1,4 @@
 // "How it works" on the page: a low bar with two sentences, and signs that stand on the map.
-import picture from "../../../docs/images/dog-under-dining-table.jpg";
 import { Scene, STOPS } from "../explain.ts";
 import { clamp } from "../motion.ts";
 import { besidePanel, byId, showScene, write } from "../page.ts";
@@ -39,8 +38,6 @@ export class AboutView implements View {
     const link = byId<HTMLAnchorElement>("stop-link");
     link.textContent = stop.link.words;
     link.href = stop.link.to === "code" ? CODE : `#${stop.link.to}`;
-    const image = byId<HTMLImageElement>("stop-picture");
-    if (stop.hasPicture) image.src = picture;
     byId("signs").replaceChildren();
   }
 
@@ -56,7 +53,6 @@ export class AboutView implements View {
   write(camera: ViewCamera): void {
     showScene("about");
     const place = byId("signs");
-    byId("stop-photo").hidden = !this.scene.stop.hasPicture;
     this.scene.signs.forEach(({ words, at, z, look, isBelow }, i) => {
       const sign = (place.children[i] ?? place.appendChild(signOf(words, look, isBelow))) as HTMLElement;
       const [x, y] = camera.onPage(at === "rover" ? this.scene.at! : at, z);
@@ -72,7 +68,6 @@ export class AboutView implements View {
     return {
       style: stop.knows ? "unseen is dark" : "home",
       ...(at && { claude: { at, heading, trail: stop.knows ? [...trail, ...ahead] : trail } }),
-      ...(stop.dog && { dog: { at: stop.dog, towards: [stop.dog[0] + 1, stop.dog[1] + 1], mood: "sits" } }),
       ...(stop.stacks && { stacks: stop.stacks }),
       seen,
       goal: stop.knows ? this.scene.way.at(-1) : undefined,

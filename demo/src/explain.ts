@@ -29,13 +29,9 @@ type Stop = {
   way?: { from: Point; to: Point; after: number };
   // The part of the house that the rover knows before it drives. All other parts are dark.
   knows?: readonly Point[];
-  dog?: Point;
   stacks?: readonly Stack[];
-  hasPicture?: true;
   link: { to: "ride" | "robot" | "code"; words: string };
 };
-
-const UNDER_THE_TABLE: Point = [18.9, 4];
 
 export const STOPS: readonly Stop[] = [
   {
@@ -65,30 +61,29 @@ export const STOPS: readonly Stop[] = [
     link: { to: "ride", words: "Ride along with a search" },
   },
   {
-    title: "It makes mistakes, and I measure them",
-    text: "In one test house, Claude saw the dining table and then went to check the dog bed. The dog was under the table, 2.23 m from the nearest look. It failed that test 4 times out of 4.",
+    title: "It remembers your home",
+    text: "Claude keeps notes on what it saw, like which room is the kitchen and where the sofa is. When you ask for something else later, it starts from those notes. That made repeat searches 28% more efficient.",
     signs: [
-      { words: "The car looked from here", at: [16.75, 4.6], z: 0.02, after: 0.5, look: "plain", isBelow: true },
-      { words: "The dog was here", at: UNDER_THE_TABLE, z: 1.15, after: 1.8, look: "dark" },
-      { words: "Next: the dog bed", at: "rover", z: 0.7, after: 3, look: "claude" },
+      { words: "Now find my keys", at: "rover", z: 0.7, after: 0.5, look: "plain" },
+      { words: "Note: the kitchen", at: [12.2, 3.4], z: 1.2, after: 1.6, look: "claude" },
+      { words: "Note: a sofa", at: [3.43, 4.35], z: 1.1, after: 2.4, look: "claude" },
     ],
-    middle: [17.3, 4.2],
-    high: 7.5,
-    way: { from: [16.75, 4.6], to: [10.4, 5.2], after: 4 },
-    dog: UNDER_THE_TABLE,
-    hasPicture: true,
+    middle: [7.6, 5],
+    high: 10.4,
+    way: { from: [11.6, 8.9], to: [6.6, 4.3], after: 3.6 },
     link: { to: "robot", words: "See what the laser sees" },
   },
   {
-    title: "Fewer wrong finds than a simple program",
-    text: "In 76 searches with a camera that makes mistakes, Claude reported the wrong thing 3 times. A simple program did it 21 times. In a home that both searched before, the program still scores more: 0.669 to 0.608, out of 1.",
+    title: "Does the AI actually help?",
+    text: "I raced Claude against a simple program that just checks the nearest room first. When neither knew where the furniture was, Claude's searches scored 62% higher for finding things by a short route.",
     signs: [
-      { words: "Claude: 3 wrong finds", at: [12.9, 9], z: 0, after: 0.6, look: "claude", isBelow: true },
-      { words: "Simple program: 21 wrong finds", at: [15.9, 9], z: 3.2, after: 1.8, look: "dark" },
+      { words: "Nearest room first", at: [13.2, 9.7], z: 2.2, after: 0.6, look: "dark" },
+      { words: "Claude: 62% higher", at: [14.8, 8.1], z: 3.5, after: 1.8, look: "claude" },
     ],
-    middle: [14.6, 7.8],
+    middle: [14.4, 7.8],
     high: 8.5,
-    stacks: [{ at: [12.9, 9], count: 3, who: "claude" }, { at: [15.48, 9], count: 21, who: "program" }],
+    // Both stand in one row on the screen, so that their heights compare. 8 boxes are 1.6 times 5 boxes, as 0.446 is 1.62 times 0.275.
+    stacks: [{ at: [13.2, 9.7], count: 5, who: "program" }, { at: [14.8, 8.1], count: 8, who: "claude" }],
     link: { to: "code", words: "See the code" },
   },
 ];

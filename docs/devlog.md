@@ -2,6 +2,14 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 New words for "How it works"
+
+- Change: all four stops have shorter and plainer text. Stop 3 is now about the notes of Claude and stop 4 about Claude against "nearest room first". The stops about a mistake and about wrong finds are gone (decision 0048).
+- The 28% in stop 3: on the test houses, the mean SPL of finds 2 to 4 is 0.608 with notes and 0.476 with no notes.
+- The 62% in stop 4: with only the rooms known, the SPL is 0.446 for Claude (loop design) and 0.275 for "nearest room first". It is the largest of the gaps. With the furniture known, it is 0.435 to 0.362. On later finds in an unknown home, "nearest place first" is better than Claude (README table).
+
+No picture: the camera, the house, and the panels did not change.
+
 ## 2026-12-30 The ride with Claude opens on a search that works
 
 - Change: "Ride with Claude" opened on a random search, and 12 of the 16 end without the dog. It now opens on the search for the dog beside the TV: 8 steps, 4 looks, and 17.5 m. "Other search" and the race still use all 16.

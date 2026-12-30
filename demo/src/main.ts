@@ -38,7 +38,6 @@ async function open(world: World, controls: Controls): Promise<void> {
   view = next;
   hasParty = false;
   controls.letGo();
-  byId("stop-photo").hidden = true;
   world.cut();
   byId("game").focus({ preventScroll: true });
 }

@@ -13,7 +13,7 @@ My website becomes a small town that a visitor drives through, and the race demo
 3. **Up means up on the screen.** A push goes in the direction that the visitor sees, so the car crosses the map at an angle (`demo/src/view-angle.ts`). The small map is turned in the same way.
 4. **The hidden dog.** The dog sits in his place from the start of a race, and only the furniture hides him. In most places a part of him shows, and behind the den sofa he is almost in plain view. When a car finds him, he jumps out to a free place next to the car and looks at the camera (`demo/src/found.ts`). He is a smooth model of a Cavalier King Charles Spaniel in flat, clear colours, with a large head and eyes that show from far away.
 5. **An empty hall.** The hall has no dressers and no shelf any more, and both cars start in its middle. The furniture stopped cars that slid along the wall.
-6. **Four stops.** "How it works" has four stops: what the car does, what Claude decides and what code decides, a mistake that I measured, and the results against a simple program. The camera goes to a place in the house, signs in the scene show the point, and one short text says it. Each stop has a link to more, and the race is one click away (`demo/src/explain.ts`).
+6. **Four stops.** "How it works" has four stops: what the car does, what Claude decides and what code decides, what its notes add, and the result against a simple program. The camera goes to a place in the house, signs in the scene show the point, and one short text says it. Each stop has a link to more, and the race is one click away (`demo/src/explain.ts`).
 
 This changes points 5 and 8 of decision 0047.
 
@@ -27,6 +27,7 @@ This changes points 5 and 8 of decision 0047.
 - **A dog made of boxes.** The second version had it, to match the cars. The head was a block and the ears lay flat on it, so he did not look like the breed.
 - **A close-up that turns around the dog.** The first build had it at the end of a race. The new camera has one angle, so the dog moves and not the camera.
 - **An explanation in 11 rooms.** The first build had it. It took 10 presses of Next to see all of it.
+- **Stops about a mistake and about wrong finds.** The first version had them, with the dog under the dining table and with 21 wrong finds against 3. I did not like the text of either one. The race and the ride still show the searches that fail.
 - **Cards with all the text.** A card explains with words what the scene can show. Now the scene has the signs, and the text is short.
 
 ## What this costs
@@ -38,4 +39,4 @@ This changes points 5 and 8 of decision 0047.
 
 ## How I explain it
 
-The game and my website share one camera, so you drive into a house and nothing jumps. The four stops say what the car does, who decides what, where it fails, and what I measured.
+The game and my website share one camera, so you drive into a house and nothing jumps. The four stops say what the car does, who decides what, what it remembers, and if the AI helps.

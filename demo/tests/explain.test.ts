@@ -27,12 +27,7 @@ describe.each(STOPS)("the stop $title", (stop) => {
   });
 });
 
-it("the mistake has the distance of the real test", () => {
-  const { dog, way } = STOPS[2]!;
-  expect(distance(way!.from, dog!)).toBeCloseTo(2.23, 2);
-});
-
-it("the stacks count what the text says", () => {
-  const { stacks, text } = STOPS[3]!;
-  for (const { count } of stacks!) expect(text).toContain(`${count} times`);
+it("the stacks are as high as the two scores", () => {
+  const [program, claude] = STOPS[3]!.stacks!;
+  expect(claude!.count / program!.count).toBeCloseTo(0.446 / 0.275, 1);
 });

@@ -58,7 +58,7 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
 }
 
 /* Each box on the scene, large or small */
-:is(.panel, .talk, #map, .metres, .hints p:not(:empty), .shout, .photo, footer a, #stand-in) { border: var(--line); background: var(--panel); box-shadow: var(--shadow); }
+:is(.panel, .talk, #map, .metres, .hints p:not(:empty), .shout, footer a, #stand-in) { border: var(--line); background: var(--panel); box-shadow: var(--shadow); }
 .more { display: flex; flex-wrap: wrap; gap: 4px 22px; }
 .more a { padding: 6px 0; }
 
@@ -139,9 +139,6 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 2px; 
 .stop .buttons { align-items: center; gap: 8px 14px; margin-top: 4px; }
 .stop .go { flex: 0 0 auto; min-width: 104px; }
 .stop .buttons a { padding: 6px 0; }
-.photo { position: absolute; right: calc(var(--edge) + 3px); top: var(--edge); width: clamp(150px, 20vw, 260px); padding: 6px; }
-.photo img { display: block; width: 100%; image-rendering: pixelated; }
-.photo figcaption { padding: 4px 2px 0; font-size: 18px; line-height: 1.05; }
 
 /* The ride with Claude: a low panel, so that the house keeps the screen */
 .ride { top: auto; bottom: 56px; left: 0; right: 0; width: min(520px, calc(100% - 2 * var(--edge))); margin: 0 auto; gap: 10px; padding: 14px 20px 20px; }
@@ -185,8 +182,6 @@ footer a:hover { background: var(--soft); }
   .stop #stop-text { font-size: 20px; }
   .stop .go { min-width: 92px; }
   #signs .sign { font-size: 19px; padding: 1px 8px 3px; }
-  .photo { left: var(--edge); right: auto; top: auto; bottom: 14px; width: 150px; }
-  .photo figcaption { font-size: 15px; }
   #stand-in { font-size: 16px; line-height: 1.05; }
   #game[data-framed] .ride { bottom: 176px; }
 }
