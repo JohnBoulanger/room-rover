@@ -2,6 +2,14 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 The race demo plays only the 4 searches that find the dog
+
+- Change: the race and the ride play the 4 of 16 recordings in which Claude finds the dog (beside the TV, under the den table, behind the bath tub, and beside the desk). The home page says so. The other 12 files stay in the repository and are not in the build.
+- Why: in the other 12, Claude drives for 115 to 170 s of the race and never finds the dog.
+- Limit: a visitor now meets 4 hiding places and not 16. The result of the agent in this house is still 4 of 16.
+
+No picture: only the sentence on the home page changed.
+
 ## 2026-12-30 New words for "How it works"
 
 - Change: all four stops have shorter and plainer text. Stop 3 is now about the notes of Claude and stop 4 about Claude against "nearest room first". The stops about a mistake and about wrong finds are gone (decision 0048).

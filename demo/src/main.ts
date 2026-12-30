@@ -18,15 +18,13 @@ import type { View } from "./views/view.ts";
 const LONGEST_STEP_S = 0.05;
 const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-// ?dog=sofa plays one chosen search, to show it to somebody or to test it.
+// ?dog=tv plays one chosen search, to show it to somebody or to test it.
 const chosen = new URLSearchParams(location.search).get("dog");
 const nextRun = async (pick = pickRun): Promise<Run> => (chosen === null ? undefined : await runOf(chosen)) ?? (await pick());
 
 let view: View = homeView();
-// The last race, so that "Ride with Claude" shows how Claude did in it when Claude found the dog.
+// The last race, so that "Ride with Claude" shows how Claude did in it.
 let lastRun: Run | undefined;
-// "Other search" was pressed.
-let wantsOther = false;
 let lastSpot: Spot | undefined;
 let asked = 0;
 
@@ -50,17 +48,13 @@ async function viewFor(name: string, again: () => void): Promise<View> {
       noteStandIn(lastRun);
       byId("again").onclick = again;
       return new RaceView(lastRun, isStill);
-    case "ride": {
-      const wasGood = lastRun !== undefined && lastRun.found_at !== null;
-      const isOther = wantsOther;
-      wantsOther = false;
-      const run = isOther ? await nextRun() : wasGood ? lastRun! : await nextRun(goodRun);
-      noteStandIn(run);
-      return new RideView(run, isStill, () => {
-        wantsOther = true;
+    case "ride":
+      lastRun ??= await nextRun(goodRun);
+      noteStandIn(lastRun);
+      return new RideView(lastRun, isStill, async () => {
+        lastRun = await nextRun();
         again();
       });
-    }
     case "about":
       return new AboutView(isStill);
     case "robot":

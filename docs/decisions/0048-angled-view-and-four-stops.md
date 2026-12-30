@@ -27,7 +27,7 @@ This changes points 5 and 8 of decision 0047.
 - **A dog made of boxes.** The second version had it, to match the cars. The head was a block and the ears lay flat on it, so he did not look like the breed.
 - **A close-up that turns around the dog.** The first build had it at the end of a race. The new camera has one angle, so the dog moves and not the camera.
 - **An explanation in 11 rooms.** The first build had it. It took 10 presses of Next to see all of it.
-- **Stops about a mistake and about wrong finds.** The first version had them, with the dog under the dining table and with 21 wrong finds against 3. I did not like the text of either one. The race and the ride still show the searches that fail.
+- **Stops about a mistake and about wrong finds.** The first version had them, with the dog under the dining table and with 21 wrong finds against 3. I did not like the text of either one.
 - **Cards with all the text.** A card explains with words what the scene can show. Now the scene has the signs, and the text is short.
 
 ## What this costs

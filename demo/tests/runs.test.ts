@@ -3,12 +3,17 @@ import { CELLS } from "../src/grid.ts";
 import { distance, HIDING_SPOTS, HOME_DEPTH, HOME_WIDTH } from "../src/home.ts";
 import { doesOf, pagesOf, Ride } from "../src/ride.ts";
 import { isStandIn } from "../src/run.ts";
-import { goodRun, pickRun } from "../src/runs.ts";
+import { GAME_RUNS, goodRun, pickRun } from "../src/runs.ts";
 import { DT, RUNS, runTo } from "./play.ts";
 
 it("has one search for each hiding spot, at the place of the spot", () => {
   expect(RUNS.map(({ id }) => id).sort()).toEqual(HIDING_SPOTS.map(({ id }) => id).sort());
   for (const { id, at, label } of HIDING_SPOTS) expect([runTo(id).dog, runTo(id).label]).toEqual([at, label]);
+});
+
+it("plays all searches that find the dog, and no other", async () => {
+  const played = await Promise.all(GAME_RUNS.map((load) => load()));
+  expect(played.map(({ id }) => id).sort()).toEqual(RUNS.filter((run) => run.found_at !== null).map(({ id }) => id).sort());
 });
 
 describe.each(RUNS)("the search $id", (run) => {
