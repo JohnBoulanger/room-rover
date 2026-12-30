@@ -79,7 +79,7 @@ export class RaceView implements View {
     news.step(dt, race.player.at);
     if (!race.claude.hasGivenUp || this.hasToldGivenUp) return;
     this.hasToldGivenUp = true;
-    news.tell("Claude gave up!");
+    news.tell("Claude's search ended without the dog.");
   }
 
   write(camera: ViewCamera): void {

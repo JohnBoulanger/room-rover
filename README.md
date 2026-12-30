@@ -18,7 +18,7 @@ Start with the project map, [`docs/learn/project-map.html`](docs/learn/project-m
 
 ## Try it
 
-`demo/` is a small game in the browser: race Claude through a house to find the dog, read how the project works in four stops, ride along with a search of Claude, or drive with only the view of the laser scanner. It plays recorded searches, so it calls no model (decision 0047). Now a simple program stands in for Claude, until the real searches are recorded.
+`demo/` is a small game in the browser: race Claude through a house to find the dog, read how the project works in four stops, ride along with a search of Claude, or drive with only the view of the laser scanner. It plays recorded searches, so it calls no model (decision 0047). Claude Haiku 4.5 did the 16 searches in simulation and found the dog in 4 of them.
 
 ```sh
 npm --prefix demo ci

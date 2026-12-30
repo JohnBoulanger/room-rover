@@ -46,11 +46,12 @@ async function viewFor(name: string, again: () => void): Promise<View> {
   switch (name) {
     case "race":
       lastRun = await nextRun();
-      byId("stand-in").classList.toggle("is-gone", !isStandIn(lastRun));
+      noteStandIn(lastRun);
       byId("again").onclick = again;
       return new RaceView(lastRun, isStill);
     case "ride":
       lastRun ??= await nextRun();
+      noteStandIn(lastRun);
       return new RideView(lastRun, isStill, () => {
         lastRun = undefined;
         again();
@@ -65,6 +66,9 @@ async function viewFor(name: string, again: () => void): Promise<View> {
       return homeView();
   }
 }
+
+// The note is hidden in index.html, so that it never shows over a search of Claude.
+const noteStandIn = (run: Run): void => void byId("stand-in").classList.toggle("is-gone", !isStandIn(run));
 
 let hasParty = false;
 

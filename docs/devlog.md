@@ -2,6 +2,19 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 Claude searches the house of the race demo
+
+- Change: the 16 searches in the race are now recordings of the real agent (Claude Haiku 4.5) and not of the simple program. The home page says that it is a recording.
+- Result: Claude found the dog in 4 of 16 searches (beside the TV, under the den table, behind the bath tub, and beside the desk), after 17 m to 110 m of driving. The simple program finds 14 of 16 in the same house with the same tools.
+- Failure: the other 12 searches ended at the limit of 600,000 tokens, after 18 to 21 looks and 133 m to 228 m of driving. They stay in the race.
+- What I see in the records: Claude chooses an open edge of the map more often than a piece of furniture (202 of 282 drives). Each answer of `go_to` lists all open edges, more than 30 near the end and many only 0.5 m wide, and the model reads that text again at each step. I did not test if a shorter list finds more dogs.
+- Failure: the demo prompt asks for no names such as Frontier_30, and Claude still says them in some steps. The words stay as the model wrote them.
+- Failure: the note "a simple program stands in" also showed over Claude's searches until a visitor started a race. It is now hidden from the start.
+- Cost: US$1.68 for all 16 searches, from the token counts and the prices in `car_evals/cost.py`.
+- Tests: I played all 16 searches to the end in the race and in the ride, in a browser with no graphics card.
+
+No picture: the pages look as in the entry below, and only the searches are new.
+
 ## 2026-12-30 A closer camera and a new dog in the race demo
 
 - Change: in a race, 5.8 m of the home fit in the height of a wide screen, and it was 10.4 m. The camera looks from 40 degrees above the floor in place of 30, so the furniture hides less floor (decision 0048).
