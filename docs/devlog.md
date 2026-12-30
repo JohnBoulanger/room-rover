@@ -7,10 +7,10 @@ Short entries: the date, what happened, the numbers, and what failed. The newest
 - Change: in a race, 5.8 m of the home fit in the height of a wide screen, and it was 10.4 m. The camera looks from 40 degrees above the floor in place of 30, so the furniture hides less floor (decision 0048).
 - Failure: the dog appeared only when the car of the visitor saw him, and that looked like a dog that loads too late. He now sits in his place from the start, and the "!" above him is gone.
 - This makes the race easier: in most places a part of the dog shows, and behind the den sofa he is almost in plain view. The shorter view makes it harder again. I did not measure the sum of both.
-- Change: the dog is made of boxes with round edges, like the cars and the furniture.
+- Failure: a new dog made of boxes, like the cars, looked bad. I compared him with 16 photos of the breed: the round white forehead, the large eyes, the short muzzle, and the wide ears were missing. The dog is now a smooth model with these parts.
 - Tests: 169 in `demo/tests/`. I looked at each page at 1440 x 900 or 1280 x 800 pixels and at five at 390 x 844 pixels, not on a real phone.
 
-![The dog behind the den sofa during a race, and the dog next to the car after the win](images/race-demo-dog.jpg)
+![The new dog from three sides, behind the den sofa during a race, and next to the car after the win](images/race-demo-dog.jpg)
 
 ## 2026-12-30 The race demo gets the angled view of my website
 
