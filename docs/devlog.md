@@ -2,6 +2,13 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 The ride with Claude opens on a search that works
+
+- Change: "Ride with Claude" opened on a random search, and 12 of the 16 end without the dog. It now opens on the search for the dog beside the TV: 8 steps, 4 looks, and 17.5 m. "Other search" and the race still use all 16.
+- Why some searches seem to stop next to the dog: two of the 12 end in the room of the dog, 3.2 m (bedroom sofa) and 5.0 m (den sofa) from him. The search ended at the token limit after a look, and furniture hid the dog from that look.
+
+No picture: the pages did not change, only the search that opens.
+
 ## 2026-12-30 Claude searches the house of the race demo
 
 - Change: the 16 searches in the race are now recordings of the real agent (Claude Haiku 4.5) and not of the simple program. The home page says that it is a recording.

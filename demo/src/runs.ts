@@ -16,4 +16,13 @@ export async function pickRun(): Promise<Run> {
   return files[last]!();
 }
 
+// "Ride with Claude" opens on this search: Claude names the rooms, sees the dog bed, and finds the
+// dog in 8 steps. "Other search" goes on to any of the others, also those that end without the dog.
+export const GOOD_RIDE = "tv";
+
+export async function goodRun(): Promise<Run> {
+  last = `./runs/${GOOD_RIDE}.json`;
+  return files[last]!();
+}
+
 export const runOf = async (id: string): Promise<Run | undefined> => files[`./runs/${id}.json`]?.();

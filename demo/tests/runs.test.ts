@@ -3,6 +3,7 @@ import { CELLS } from "../src/grid.ts";
 import { distance, HIDING_SPOTS, HOME_DEPTH, HOME_WIDTH } from "../src/home.ts";
 import { doesOf, pagesOf, Ride } from "../src/ride.ts";
 import { isStandIn } from "../src/run.ts";
+import { goodRun, pickRun } from "../src/runs.ts";
 import { DT, RUNS, runTo } from "./play.ts";
 
 it("has one search for each hiding spot, at the place of the spot", () => {
@@ -31,6 +32,15 @@ describe.each(RUNS)("the search $id", (run) => {
 });
 
 describe("Ride with Claude", () => {
+  it("opens on a search that finds the dog, and then goes on to another", async () => {
+    const good = await goodRun();
+    expect(good.found_at).not.toBeNull();
+    for (let i = 0; i < 40; i++) {
+      await goodRun();
+      expect((await pickRun()).id).not.toBe(good.id);
+    }
+  });
+
   it("plays to the end by itself and stops there", () => {
     const ride = new Ride(runTo("table"));
     for (let i = 0; i < 300 / DT && ride.isPlaying; i++) ride.step(DT, false);

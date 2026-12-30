@@ -6,7 +6,7 @@ import { Controls } from "./controls.ts";
 import { HIDING_SPOTS, type Spot } from "./home.ts";
 import { byId, dressPage } from "./page.ts";
 import { isStandIn, type Run } from "./run.ts";
-import { another, pickRun, runOf } from "./runs.ts";
+import { another, goodRun, pickRun, runOf } from "./runs.ts";
 import { World } from "./scene/world.ts";
 import { AboutView } from "./views/about.ts";
 import { homeView } from "./views/home.ts";
@@ -20,11 +20,13 @@ const stillness = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 // ?dog=sofa plays one chosen search, to show it to somebody or to test it.
 const chosen = new URLSearchParams(location.search).get("dog");
-const nextRun = async (): Promise<Run> => (chosen === null ? undefined : await runOf(chosen)) ?? (await pickRun());
+const nextRun = async (pick = pickRun): Promise<Run> => (chosen === null ? undefined : await runOf(chosen)) ?? (await pick());
 
 let view: View = homeView();
-// The last race, so that "Ride with Claude" shows how Claude did in it.
+// The last race, so that "Ride with Claude" shows how Claude did in it when Claude found the dog.
 let lastRun: Run | undefined;
+// "Other search" was pressed.
+let wantsOther = false;
 let lastSpot: Spot | undefined;
 let asked = 0;
 
@@ -49,13 +51,17 @@ async function viewFor(name: string, again: () => void): Promise<View> {
       noteStandIn(lastRun);
       byId("again").onclick = again;
       return new RaceView(lastRun, isStill);
-    case "ride":
-      lastRun ??= await nextRun();
-      noteStandIn(lastRun);
-      return new RideView(lastRun, isStill, () => {
-        lastRun = undefined;
+    case "ride": {
+      const wasGood = lastRun !== undefined && lastRun.found_at !== null;
+      const isOther = wantsOther;
+      wantsOther = false;
+      const run = isOther ? await nextRun() : wasGood ? lastRun! : await nextRun(goodRun);
+      noteStandIn(run);
+      return new RideView(run, isStill, () => {
+        wantsOther = true;
         again();
       });
+    }
     case "about":
       return new AboutView(isStill);
     case "robot":
