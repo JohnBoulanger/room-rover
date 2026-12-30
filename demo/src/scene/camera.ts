@@ -1,19 +1,20 @@
-// The camera and the square pixels. The camera always looks from the south-east at the same angle, as
-// in the town on my website, so far things are as large as near ones. The picture is drawn small and
+// The camera and the square pixels. The camera always looks from the south-east at the same angle, with
+// no perspective, as in the town on my website, so far things are as large as near ones. The picture is drawn small and
 // then enlarged. The camera moves from pixel to pixel, so that nothing shimmers while you drive.
 import * as THREE from "three";
 import { HOME_DEPTH, HOME_WIDTH, type Point } from "../home.ts";
 import { PIXEL_ROWS } from "../look.ts";
 import { clamp } from "../motion.ts";
 import type { Area, Picture } from "../picture.ts";
-import { TOWARDS_CAMERA } from "../view-angle.ts";
+import { DEGREES_UP, TOWARDS_CAMERA, towardsCamera, TOWN_DEGREES_UP } from "../view-angle.ts";
 
 // The metres that fit in the height of the screen, and the least that fit in its width.
-const NEAR_HIGH_M = 10.4;
-const NEAR_WIDE_M = 8.5;
+const NEAR_HIGH_M = 5.8;
+const NEAR_WIDE_M = 4.6;
+const SIN_UP = TOWARDS_CAMERA[1] / Math.hypot(...TOWARDS_CAMERA);
 // The house from corner to corner, as it looks from the camera, with a small edge.
 const HOME_WIDE_M = (HOME_WIDTH + HOME_DEPTH) / Math.SQRT2 + 1;
-const HOME_HIGH_M = (HOME_WIDTH + HOME_DEPTH) / Math.SQRT2 / 2 + 2.4;
+const HOME_HIGH_M = ((HOME_WIDTH + HOME_DEPTH) / Math.SQRT2) * SIN_UP + 2.4;
 // The whole house is small, so it gets smaller pixels.
 const FAR_ROWS = 1.6;
 // Pixels outside each edge, for the part of a pixel that the picture is moved by.
@@ -21,13 +22,13 @@ const SPARE = 1;
 // How many times TOWARDS_CAMERA the camera stands away, so that the whole street is in front of it.
 const AWAY = 60;
 
-type Aim = { right: number; up: number; high: number };
+type Aim = { right: number; up: number; high: number; degreesUp: number };
 type Pin = { x: number; y: number; arrow: number | undefined };
 
 export class ViewCamera {
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 260);
   private readonly right = new THREE.Vector3(1, 0, -1).normalize();
-  private readonly up: THREE.Vector3;
+  private readonly up = new THREE.Vector3();
   // The place in the middle of the page, along the two directions of the screen, in metres.
   private aim: Aim | undefined;
   private width = 1;
@@ -37,9 +38,13 @@ export class ViewCamera {
   rows = 1;
 
   constructor() {
-    this.camera.position.set(...TOWARDS_CAMERA);
+    this.tilt(DEGREES_UP);
+  }
+
+  private tilt(degreesUp: number): void {
+    this.camera.position.set(...towardsCamera(degreesUp));
     this.camera.lookAt(0, 0, 0);
-    this.up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.camera.quaternion);
+    this.up.set(0, 1, 0).applyQuaternion(this.camera.quaternion);
   }
 
   // Finds the size of a square pixel, as a whole number of screen pixels. Returns whether it changed.
@@ -56,8 +61,10 @@ export class ViewCamera {
   // Moves towards the shot. With ease 1 it is there at once.
   moveTo(shot: Picture["shot"], ease: number): void {
     const { area } = shot;
+    const degreesUp = shot.kind === "whole home" && shot.isFromTown ? TOWN_DEGREES_UP : DEGREES_UP;
+    this.tilt(this.aim ? this.aim.degreesUp + (degreesUp - this.aim.degreesUp) * ease : degreesUp);
     const [wide, high] = [area.right - area.left, area.bottom - area.top];
-    let goal: Aim;
+    let goal: Omit<Aim, "degreesUp">;
     if (shot.kind === "whole home") {
       const metresPerPixel = Math.max(HOME_WIDE_M / wide, HOME_HIGH_M / high);
       goal = this.aimAt([HOME_WIDTH / 2, HOME_DEPTH / 2], area, metresPerPixel * this.height);
@@ -66,12 +73,12 @@ export class ViewCamera {
     } else {
       goal = this.aimAt(shot.at, area, Math.max(shot.high / high, shot.high / wide) * this.height);
     }
-    const aim = (this.aim ??= goal);
-    for (const key of ["right", "up", "high"] as const) aim[key] += (goal[key] - aim[key]) * ease;
+    const aim = (this.aim ??= { ...goal, degreesUp });
+    for (const [key, to] of Object.entries({ ...goal, degreesUp }) as [keyof Aim, number][]) aim[key] += (to - aim[key]) * ease;
   }
 
   // Puts a place on the floor in the middle of the free area of the page.
-  private aimAt([x, y]: Point, { left, right, top, bottom }: Area, high: number): Aim {
+  private aimAt([x, y]: Point, { left, right, top, bottom }: Area, high: number): Omit<Aim, "degreesUp"> {
     const spot = new THREE.Vector3(x, 0.4, y);
     const metresPerPixel = high / this.height;
     return {
@@ -86,7 +93,7 @@ export class ViewCamera {
     const { aim, camera, columns, rows, pixel } = this;
     const unit = (aim!.high / this.height) * pixel;
     const [column, row] = [Math.round(aim!.right / unit), Math.round(aim!.up / unit)];
-    camera.position.set(...TOWARDS_CAMERA).multiplyScalar(AWAY)
+    camera.position.set(...towardsCamera(aim!.degreesUp)).multiplyScalar(AWAY)
       .addScaledVector(this.right, column * unit)
       .addScaledVector(this.up, row * unit);
     [camera.left, camera.right] = [(-columns / 2) * unit, (columns / 2) * unit];

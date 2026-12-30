@@ -16,7 +16,8 @@ const MET_AT_M = 0.9;
 const HINT_M = 3;
 // The camera stays with the dog for this long before the end card shows.
 const CHEER_S = 3;
-const CHEER_HIGH_M = 5;
+const CHEER_HIGH_M = 4;
+const FROM_TOWN_S = 0.5;
 
 const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
 export const hiddenWhere = (label: string): string => `He was ${lowerFirst(label)}.`;
@@ -53,7 +54,6 @@ export class RaceView implements View {
   private readonly isStill: boolean;
   private readonly shortest: number;
   private hasToldGivenUp = false;
-  private hasBegun = false;
   private frames = 0;
   // Where the dog jumps to when a car finds him.
   private showPlace: Point | undefined;
@@ -111,17 +111,12 @@ export class RaceView implements View {
     write("shortest", metres(winner === "you" ? Math.min(this.shortest, player.driven) : this.shortest));
   }
 
-  // The name above Claude's car, or an arrow at the edge of the screen. The dog gets a mark when your
-  // car sees him, because a sofa can hide him from you.
+  // The name above Claude's car, or an arrow at the edge of the screen.
   private point(camera: ViewCamera): void {
-    const { player, claude, dog, showsTheDog } = this.race;
-    const mark = byId("dog-pin");
-    mark.hidden = !showsTheDog;
-    const [dogX, dogY] = camera.onPage(dog, 0.75);
-    mark.style.transform = `translate(${dogX}px, ${dogY}px) translate(-50%, -100%)`;
+    const { player, claude } = this.race;
     const pin = byId("pin");
     pin.style.visibility = distance(player.at, claude.at) < MET_AT_M ? "hidden" : "visible";
-    const [top, bottom] = isWidePage() ? [70, 120] : [210, 190];
+    const [top, bottom] = isWidePage() ? [140, 120] : [210, 190];
     const { x, y, arrow } = camera.pin(claude.at, 0.75, player.at, top, bottom);
     pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`;
     pin.classList.toggle("is-far", arrow !== undefined);
@@ -140,25 +135,22 @@ export class RaceView implements View {
     const { player, claude, dog, phase, clock, winner } = race;
     const friend = winner === "claude" ? claude.at : player.at;
     if (phase === "over") this.showPlace ??= placeToShow(dog, [player.at, claude.at]);
-    const found = this.showPlace && foundDog(dog, this.showPlace, friend, this.isStill ? 100 : clock);
+    const found = this.showPlace && foundDog(dog, this.showPlace, this.isStill ? 100 : clock);
     return {
       style: "home",
       player,
       claude,
-      ...(found ? { dog: found } : race.showsTheDog && { dog: { at: dog, towards: friend, mood: "sits" } }),
+      dog: found ?? { at: dog, towards: friend, mood: "sits", isHiding: true },
       shot: this.shot(),
     };
   }
 
   private shot(): Picture["shot"] {
-    const { player, phase } = this.race;
+    const { player, phase, clock } = this.race;
     if (this.isCheering) return { kind: "near", at: this.showPlace!, high: CHEER_HIGH_M, area: wholePage() };
     if (phase === "over") return { kind: "whole home", area: besidePanel() };
-    // The race begins with the whole home, and the camera flies down to your car.
-    if (!this.hasBegun) {
-      this.hasBegun = true;
-      return { kind: "whole home", area: wholePage() };
-    }
+    // The race begins with the whole home, as you see it from the town, and the camera flies down to your car.
+    if (phase === "count" && clock < FROM_TOWN_S && !this.isStill) return { kind: "whole home", area: wholePage(), isFromTown: true };
     return { kind: "near", at: player.at, area: wholePage(), isCar: phase === "race" };
   }
 }

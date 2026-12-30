@@ -113,7 +113,7 @@ export class World {
     this.now += dt;
     const { style, shot, player, claude } = picture;
     const isScan = style === "scan";
-    const isFar = shot.kind === "whole home";
+    const isFar = shot.kind === "whole home" && !shot.isFromTown;
     this.fit(isFar);
     this.house.visible = this.garden.visible = !isScan;
     // The lamps are off in the dark, or they would show rooms that Claude has not seen.
@@ -150,6 +150,7 @@ export class World {
     this.dogRing.draw(dog?.mood === "is happy" ? dog.at : undefined, isStill ? 0 : this.now);
     if (dog === undefined) return;
     const { group } = this.dog;
+    this.dog.showsThrough = !dog.isHiding;
     const hop = dog.mood === "is happy" && !isStill ? Math.abs(Math.sin(this.now * 5.9)) * 0.07 : 0;
     group.position.set(dog.at[0], (dog.high ?? 0) + hop, dog.at[1]);
     group.rotation.y = -Math.atan2(dog.towards[1] - dog.at[1], dog.towards[0] - dog.at[0]);

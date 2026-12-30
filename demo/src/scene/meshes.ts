@@ -91,8 +91,9 @@ export function withNoOutline<T extends THREE.Object3D>(object: T): T {
   return object;
 }
 
-// Where furniture or a wall is in front of a car or the dog, its shape shows through in one flat colour.
-export function showThrough(model: THREE.Object3D, colour: string): void {
+// Where furniture or a wall is in front of a car or the dog, its shape shows through in one flat colour,
+// while the returned material is visible.
+export function showThrough(model: THREE.Object3D, colour: string): THREE.Material {
   const flat = new THREE.MeshBasicMaterial({ color: colour, depthFunc: THREE.GreaterDepth, depthWrite: false });
   const parts: THREE.Mesh[] = [];
   model.traverse((part) => void (part instanceof THREE.Mesh && !part.material.transparent && parts.push(part)));
@@ -103,4 +104,5 @@ export function showThrough(model: THREE.Object3D, colour: string): void {
     behind.renderOrder = 1;
     part.add(behind);
   }
+  return flat;
 }

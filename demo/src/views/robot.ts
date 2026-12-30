@@ -61,7 +61,7 @@ export class RobotView implements View {
       player,
       seen,
       hits,
-      ...(this.showPlace ? { dog: foundDog(spot.at, this.showPlace, player.at, clock) } : seesTheDog && { dog: { at: spot.at, towards: player.at, mood: "sits" } }),
+      ...(this.showPlace ? { dog: foundDog(spot.at, this.showPlace, clock) } : seesTheDog && { dog: { at: spot.at, towards: player.at, mood: "sits" } }),
       shot: this.showsCard ? { kind: "whole home", area: besidePanel() } : { kind: "near", at: player.at, area: wholePage(), isCar: true },
     };
   }

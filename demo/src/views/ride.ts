@@ -81,7 +81,7 @@ export class RideView implements View {
     return {
       style: isFound ? "home" : "unseen is dark",
       claude: { at, heading, trail, looking },
-      dog: this.showPlace ? foundDog(run.dog, this.showPlace, at, this.isStill ? 100 : sinceArrival) : { at: run.dog, towards: at, mood: "sits" },
+      dog: this.showPlace ? foundDog(run.dog, this.showPlace, this.isStill ? 100 : sinceArrival) : { at: run.dog, towards: at, mood: "sits" },
       seen,
       goal: shown.goal,
       shot: this.showPlace

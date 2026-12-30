@@ -17,7 +17,7 @@ export function homeView(): View {
       player: { at: [X, Y - 0.35], heading: 0.5, trail: [] },
       claude: { at: [X + 1.75, Y - 0.85], heading: 1.2, trail: [] },
       dog: { at: DOG, towards: [DOG[0] + 1, DOG[1] + 1], mood: "sits" },
-      shot: { kind: "near", at: [X + 0.8, Y - 0.4], high: 7.5, area: besidePanel() },
+      shot: { kind: "near", at: [X + 0.8, Y - 0.4], high: 5.5, area: besidePanel() },
     }),
   };
 }

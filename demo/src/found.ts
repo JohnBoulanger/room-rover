@@ -16,9 +16,9 @@ export function placeToShow(dog: Point, cars: readonly Point[]): Point {
     .find(isOpen) ?? dog;
 }
 
-// The dog `seconds` after a car found him.
-export function foundDog(from: Point, to: Point, car: Point, seconds: number): NonNullable<Picture["dog"]> {
+// The dog `seconds` after a car found him. In the end he looks at the camera.
+export function foundDog(from: Point, to: Point, seconds: number): NonNullable<Picture["dog"]> {
   const part = Math.min(1, seconds / JUMP_S);
   const at: Point = [from[0] + (to[0] - from[0]) * part, from[1] + (to[1] - from[1]) * part];
-  return { at, towards: part < 1 ? to : car, mood: part < 1 ? "jumps" : "is happy", high: Math.sin(part * Math.PI) * JUMP_HIGH_M };
+  return { at, towards: part < 1 ? to : [to[0] + 1, to[1] + 1], mood: part < 1 ? "jumps" : "is happy", high: Math.sin(part * Math.PI) * JUMP_HIGH_M };
 }

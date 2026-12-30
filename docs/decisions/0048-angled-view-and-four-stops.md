@@ -8,10 +8,10 @@ My website becomes a small town that a visitor drives through, and the race demo
 
 ## Decision
 
-1. **The camera of the town.** The demo has the fixed camera of the town: turned 45 degrees, 30 degrees above the floor, with no perspective. The page draws the scene about 600 pixels high (`PIXEL_ROWS` in `demo/src/look.ts`) with an edge around each shape, in the light of a late afternoon. The panels have the cream paper and the dark border of the town.
+1. **A camera close to that of the town.** The camera is fixed as in the town: turned 45 degrees, with no perspective. It looks from 40 degrees above the floor, and the town has 30, because here a visitor must see the floor behind furniture. In a race, 5.8 m of the home fit in the height of a wide screen. A race starts with the whole home at the angle of the town, and the camera flies down to the car. The page draws the scene about 600 pixels high (`PIXEL_ROWS` in `demo/src/look.ts`) with an edge around each shape, in the light of a late afternoon. The panels have the cream paper and the dark border of the town.
 2. **Walls that do not hide the game.** Only the north and west walls have their full height of 2.65 m. The others are 0.45 m high. A car or a found dog behind furniture shows through it as a flat shape in one colour.
 3. **Up means up on the screen.** A push goes in the direction that the visitor sees, so the car crosses the map at an angle (`demo/src/view-angle.ts`). The small map is turned in the same way.
-4. **The hidden dog.** The dog hides where the camera cannot see him well, so a win shows nothing if he stays there. When a car finds him, he jumps out to a free place next to the car (`demo/src/found.ts`). A mark shows when he is in the view of the visitor's car but still too far away.
+4. **The hidden dog.** The dog sits in his place from the start of a race, and only the furniture hides him. In most places a part of him shows, and behind the den sofa he is almost in plain view. When a car finds him, he jumps out to a free place next to the car and looks at the camera (`demo/src/found.ts`). He is made of boxes with round edges, like the cars.
 5. **An empty hall.** The hall has no dressers and no shelf any more, and both cars start in its middle. The furniture stopped cars that slid along the wall.
 6. **Four stops.** "How it works" has four stops: what the car does, what Claude decides and what code decides, a mistake that I measured, and the results against a simple program. The camera goes to a place in the house, signs in the scene show the point, and one short text says it. Each stop has a link to more, and the race is one click away (`demo/src/explain.ts`).
 
@@ -21,6 +21,9 @@ This changes points 5 and 8 of decision 0047.
 
 - **The view from straight above.** Decision 0047 had it. It shows the floor best, but the furniture has no front, and the change from the town to the house was a jump.
 - **A camera straight on or behind the car.** I compared both with the angled one for the town and kept the angle. The house has the camera of the town.
+- **The angle and the distance of the town.** The first version had 30 degrees and 10.4 m in the height. The car and the dog were small, and furniture hid much of the floor.
+- **A dog that appears when your car sees him.** The first version had it, with a "!" above him. It looked like a dog that loads too late.
+- **A smooth dog.** The first build had one of about 19,000 triangles. Next to furniture made of boxes, he looked like a thing from another game.
 - **A close-up that turns around the dog.** The first build had it at the end of a race. The new camera has one angle, so the dog moves and not the camera.
 - **An explanation in 11 rooms.** The first build had it. It took 10 presses of Next to see all of it.
 - **Cards with all the text.** A card explains with words what the scene can show. Now the scene has the signs, and the text is short.
@@ -28,7 +31,7 @@ This changes points 5 and 8 of decision 0047.
 ## What this costs
 
 - More code for the eye: each kind of furniture has its own drawing in `demo/src/scene/furniture.ts`.
-- More work for the graphics card: about 460,000 triangles in one picture, with all passes. I did not measure the speed on a real phone.
+- More work for the graphics card: about 440,000 triangles in one picture, with all passes. I did not measure the speed on a real phone.
 - A visitor sees the front of low things but not the floor behind tall ones.
 
 ## How I explain it

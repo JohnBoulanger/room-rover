@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { driveOfKeys, driveOfStick } from "../src/controls.ts";
-import { distance, HIDING_SPOTS, PLAYER_START } from "../src/home.ts";
+import { HIDING_SPOTS, PLAYER_START } from "../src/home.ts";
 import { PlayerCar } from "../src/player.ts";
 import { Race } from "../src/race.ts";
 import { DT, driverTo, RUNS, runTo } from "./play.ts";
@@ -48,7 +48,6 @@ describe("a race", () => {
     const drive = driverTo(race.player, race.dog);
     for (let i = 0; i < 60 / DT && race.phase === "race"; i++) race.step(DT, drive());
     expect(race.winner).toBe("you");
-    expect(race.showsTheDog).toBe(true);
   });
 
   it.each(RUNS)("is lost to a run that finds him when you stand still: $id", (run) => {
@@ -56,13 +55,5 @@ describe("a race", () => {
     for (let i = 0; i < 600 / DT && race.phase === "race" && !race.claude.hasGivenUp; i++) race.step(DT, undefined);
     expect(race.winner).toBe(run.found_at === null ? undefined : "claude");
     expect(race.claude.hasGivenUp).toBe(run.found_at === null);
-  });
-
-  it("shows the dog only when your car sees him", () => {
-    const race = start("sofa");
-    const drive = driverTo(race.player, race.dog);
-    expect(race.showsTheDog).toBe(false);
-    while (!race.showsTheDog && race.phase === "race") race.step(DT, drive());
-    expect(distance(race.player.at, race.dog)).toBeLessThan(8);
   });
 });

@@ -4,7 +4,6 @@ import { isAtTheDog } from "./grid.ts";
 import type { Point } from "./home.ts";
 import { type Drive, PlayerCar } from "./player.ts";
 import type { Run } from "./run.ts";
-import { carSees } from "./shapes.ts";
 
 type Phase = "count" | "race" | "over";
 type Winner = "you" | "claude";
@@ -20,8 +19,6 @@ export class Race {
   readonly claude: ClaudeCar;
   readonly run: Run;
   readonly dog: Point;
-  // From above, no wall or sofa hides the dog. So he shows only when your car has a clear line to him.
-  showsTheDog = false;
 
   constructor(run: Run) {
     this.run = run;
@@ -40,14 +37,12 @@ export class Race {
     this.player.step(dt, drive);
     this.claude.step(dt);
     this.player.keepOff(this.claude.at);
-    this.showsTheDog ||= carSees(this.player.at, this.dog);
     if (isAtTheDog(this.player.at, this.dog)) this.finish("you");
     else if (this.claude.hasFound && isAtTheDog(this.claude.at, this.dog)) this.finish("claude");
   }
 
   private finish(winner: Winner): void {
     this.winner = winner;
-    this.showsTheDog = true;
     this.enter("over");
   }
 

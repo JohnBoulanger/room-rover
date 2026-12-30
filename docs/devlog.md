@@ -2,6 +2,16 @@
 
 Short entries: the date, what happened, the numbers, and what failed. The newest entry is first. Each entry shows its result with a picture from `docs/images/`, or has a line "No picture:" with the reason.
 
+## 2026-12-30 A closer camera and a new dog in the race demo
+
+- Change: in a race, 5.8 m of the home fit in the height of a wide screen, and it was 10.4 m. The camera looks from 40 degrees above the floor in place of 30, so the furniture hides less floor (decision 0048).
+- Failure: the dog appeared only when the car of the visitor saw him, and that looked like a dog that loads too late. He now sits in his place from the start, and the "!" above him is gone.
+- This makes the race easier: in most places a part of the dog shows, and behind the den sofa he is almost in plain view. The shorter view makes it harder again. I did not measure the sum of both.
+- Change: the dog is made of boxes with round edges, like the cars and the furniture.
+- Tests: 169 in `demo/tests/`. I looked at each page at 1440 x 900 or 1280 x 800 pixels and at five at 390 x 844 pixels, not on a real phone.
+
+![The dog behind the den sofa during a race, and the dog next to the car after the win](images/race-demo-dog.jpg)
+
 ## 2026-12-30 The race demo gets the angled view of my website
 
 - Change: the demo now has the same fixed camera, light, edges, and panels as the town of my website, so the house looks like a part of it. The house, the furniture, and the garden are drawn again, with about 600 rows of pixels in place of 240 (decision 0048).
